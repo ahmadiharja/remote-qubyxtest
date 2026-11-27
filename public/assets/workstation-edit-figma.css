@@ -1,0 +1,298 @@
+/* Workstation editor: Figma frames 36:1628, 41:2787, 41:3107 and 41:3275. */
+body [data-workstation-editor] > .ed-workstation-editor-panel {
+    width:min(448px,calc(100vw - 24px));
+}
+body [data-workstation-editor] .ed-edit-header {
+    height:83px;
+    min-height:83px;
+    padding:18.8px 22px;
+    background:#fff;
+}
+body [data-workstation-editor] .ed-edit-header .ed-kicker {
+    margin:0;
+    color:#6b7e9e;
+    font-size:10.8px;
+    font-weight:500;
+    line-height:15.12px;
+    letter-spacing:.65px;
+    text-transform:uppercase;
+}
+body [data-workstation-editor] .ed-edit-header h3 {
+    margin:6.3px 0 0;
+    color:#111a31;
+    font-size:18px;
+    font-weight:600;
+    line-height:23.4px;
+    letter-spacing:-.36px;
+}
+body [data-workstation-editor] .ed-edit-scroll {
+    padding:18px 21px 24px;
+    scrollbar-width:none;
+}
+body [data-workstation-editor] .ed-edit-scroll::-webkit-scrollbar {
+    display:none;
+}
+body [data-workstation-editor] .ws-editor-frame {
+    position:relative;
+    width:405px;
+    max-width:100%;
+    min-height:446px;
+    background-position:left top;
+    background-repeat:no-repeat;
+    isolation:isolate;
+}
+body [data-workstation-editor] .ws-editor-frame[data-ws-active=workstation-detail] {
+    background-image:url('../images/entity-edit/workstation-detail-union3.svg'),url('../images/entity-edit/workstation-detail-union2.svg'),url('../images/entity-edit/workstation-detail-union1.svg'),url('../images/entity-edit/workstation-detail-union.svg');
+}
+body [data-workstation-editor] .ws-editor-frame[data-ws-active=application] {
+    background-image:url('../images/entity-edit/workstation-application-union3.svg'),url('../images/entity-edit/workstation-application-union2.svg'),url('../images/entity-edit/workstation-application-union1.svg'),url('../images/entity-edit/workstation-application-union.svg');
+}
+body [data-workstation-editor] .ws-editor-frame[data-ws-active=location] {
+    background-image:url('../images/entity-edit/workstation-location-union3.svg'),url('../images/entity-edit/workstation-location-union2.svg'),url('../images/entity-edit/workstation-location-union1.svg'),url('../images/entity-edit/workstation-location-union.svg');
+}
+body [data-workstation-editor] .ws-editor-frame[data-ws-active=other] {
+    background-image:url('../images/entity-edit/workstation-other-union3.svg'),url('../images/entity-edit/workstation-other-union2.svg'),url('../images/entity-edit/workstation-other-union1.svg'),url('../images/entity-edit/workstation-other-union.svg');
+}
+body [data-workstation-editor] .ed-workstation-edit-tabs {
+    display:grid;
+    grid-template-columns:100px 105px 95px 105px;
+    gap:0;
+    height:31px;
+    padding:0;
+    border:0;
+}
+body [data-workstation-editor] .ed-workstation-edit-tabs button {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:31px;
+    min-width:0;
+    padding:0 8px 1px;
+    border:0;
+    border-radius:5px 5px 0 0;
+    background:transparent;
+    color:#18233b;
+    font-size:10.8px;
+    font-weight:600;
+    line-height:15.12px;
+}
+body [data-workstation-editor] .ed-workstation-edit-tabs button[aria-selected=true] {
+    color:#18233b;
+    background:transparent;
+}
+body [data-workstation-editor] .ed-workstation-edit-tabs button:hover {
+    color:#0069a8;
+}
+body [data-workstation-editor] #workstation-edit-form form,
+body [data-workstation-editor] #workstation-editor-section {
+    margin:0;
+    padding:0;
+    min-height:415px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-fields {
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    min-width:0;
+}
+body [data-workstation-editor] #workstation-edit-form :is(.ws-editor-detail,.ws-editor-other) {
+    position:absolute;
+    top:50%;
+    left:20px;
+    right:19px;
+    transform:translateY(-50%);
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-other {
+    gap:12px;
+}
+body [data-workstation-editor] #workstation-edit-form :is(.ws-editor-application,.ws-editor-location) {
+    margin:25px 19px 0 20px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-grid {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:15px;
+    row-gap:10px;
+}
+body [data-workstation-editor] #workstation-edit-form label.ws-editor-field {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:0;
+    margin:0;
+    padding:0;
+    color:#52627e;
+    font-size:10.8px;
+    font-weight:400;
+    line-height:14px;
+}
+body [data-workstation-editor] #workstation-edit-form label.ws-editor-field > span {
+    margin:0;
+    color:#52627e;
+    font-size:10.8px;
+    font-weight:400;
+    line-height:14px;
+}
+body [data-workstation-editor] #workstation-edit-form :is(input:not([type=checkbox]),select,textarea,.enterprise-select-trigger) {
+    box-sizing:border-box;
+    width:100%;
+    height:36px !important;
+    min-height:36px !important;
+    margin:0;
+    padding:5px 10px !important;
+    border:1px solid #e2e8f0;
+    border-radius:5px !important;
+    background:#fff;
+    color:#182943;
+    font-family:inherit;
+    font-size:11px !important;
+    font-weight:400 !important;
+    line-height:17.5px !important;
+}
+body [data-workstation-editor] #workstation-edit-form .enterprise-select-shell {
+    width:100%;
+    min-width:0;
+    height:36px !important;
+    min-height:36px !important;
+    border-radius:5px !important;
+}
+body [data-workstation-editor] #workstation-edit-form .enterprise-select-trigger svg {
+    width:14.4px;
+    height:14.4px;
+    color:#94a3b8;
+}
+body [data-workstation-editor] #workstation-edit-form :is(input,select):disabled {
+    color:#64748b;
+    cursor:not-allowed;
+    background:#f7fafc;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-checks {
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    margin-top:5px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-check {
+    display:flex;
+    align-items:center;
+    gap:11px;
+    box-sizing:border-box;
+    min-height:35px;
+    margin:0;
+    padding:9px 10px;
+    border:.5px solid #a7bfd6;
+    border-radius:5px;
+    background:#e6f6ff8f;
+    color:#34465e;
+    font-size:10px;
+    font-weight:400;
+    line-height:14px;
+}
+body [data-workstation-editor] #workstation-edit-form :is(.ws-editor-check,.ws-editor-energy-label) > span {
+    min-width:0;
+    margin:0;
+    color:#34465e;
+    font-size:10px;
+    font-weight:400;
+    line-height:14px;
+}
+body [data-workstation-editor] #workstation-edit-form input[type=checkbox] {
+    appearance:none;
+    box-sizing:border-box;
+    flex:0 0 14px;
+    width:14px !important;
+    height:14px !important;
+    min-height:14px !important;
+    margin:0;
+    padding:0;
+    border:1px solid #94a3b8;
+    border-radius:3px;
+    background:#fff;
+    box-shadow:none;
+    cursor:pointer;
+}
+body [data-workstation-editor] #workstation-edit-form input[type=checkbox]:checked {
+    background:#00a6f4;
+    box-shadow:inset 0 0 0 2px #fff;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-energy {
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:3px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-energy-label {
+    display:flex;
+    align-items:center;
+    gap:11px;
+    margin:0;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-energy-times {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:25px;
+    padding-left:25px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-energy-times label {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin:0;
+    color:#52627e;
+    font-size:10.8px;
+    font-weight:400;
+    line-height:14px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-energy-times input {
+    width:99px;
+    min-width:0;
+    height:23px !important;
+    min-height:23px !important;
+    padding:1px 6px !important;
+    text-align:center;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-footnote {
+    margin:5px 0 0;
+    color:#52627e;
+    font-size:9px;
+    font-weight:400;
+    line-height:13px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-auto-update {
+    align-items:flex-start;
+    min-height:50px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-auto-update > span {
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-auto-update strong {
+    color:#34465e;
+    font-size:10px;
+    font-weight:700;
+}
+body [data-workstation-editor] #workstation-edit-form .ws-editor-help {
+    font-size:9px;
+    line-height:13px;
+}
+body [data-workstation-editor] #workstation-edit-form label > .ws-editor-field-error {
+    color:#be123c;
+    font-size:10px;
+    line-height:14px;
+}
+body [data-workstation-editor] :is(button,input,select,textarea):focus-visible {
+    outline:2px solid #007ac2;
+    outline-offset:2px;
+}
+@media (max-width:479px) {
+    body [data-workstation-editor] .ed-edit-header { padding-left:18px; padding-right:18px; }
+    body [data-workstation-editor] .ed-edit-scroll { padding-left:12px; padding-right:12px; }
+    body [data-workstation-editor] .ws-editor-frame { background-size:100% 446px; }
+    body [data-workstation-editor] .ed-workstation-edit-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    body [data-workstation-editor] #workstation-edit-form :is(.ws-editor-detail,.ws-editor-other) { left:14px; right:14px; }
+    body [data-workstation-editor] #workstation-edit-form :is(.ws-editor-application,.ws-editor-location) { margin-left:14px; margin-right:14px; }
+    body [data-workstation-editor] #workstation-edit-form .ws-editor-grid { column-gap:10px; }
+    body [data-workstation-editor] #workstation-edit-form .ws-editor-energy-times { gap:12px; }
+}

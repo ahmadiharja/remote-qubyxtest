@@ -1,0 +1,196 @@
+/* Policies: a compact work surface and one shared modal layout. */
+.qaw-policies-page {
+    --qaw-line: #dce3e9;
+    --qaw-ink: #1d2d3d;
+    --qaw-muted: #647487;
+    --qaw-accent: #086b89;
+    --qaw-modal-radius: 16px;
+}
+body #desktop-main-content .qaw-policies-page .op-btn {
+    min-height: 36px; padding: 8px 13px; border-radius: 6px;
+    font-size: 13px; line-height: 18px; font-weight: 500; box-shadow: none;
+}
+#desktop-main-content .qaw-policies-page .op-btn-primary { background: #086b89; border-color: #086b89; color: #fff; }
+#desktop-main-content .qaw-policies-page .op-btn-primary:hover:not(:disabled) { background: #07556d; border-color: #07556d; }
+.qaw-policies-toolbar { display: flex; align-items: center; gap: 24px; flex: none; min-height: 40px; min-width: 0; }
+.qaw-policies-title { display: flex; align-items: center; gap: 10px; flex: none; }
+.qaw-policies-title > svg { width: 21px; height: 21px; color: var(--qaw-accent); }
+#desktop-main-content .qaw-policies-title h1 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.5px; }
+.qaw-policies-toolbar .qaw-kind { margin: 0; padding: 3px; border: 1px solid #e1e6eb; background: #eaf0f3; border-radius: 7px; }
+.qaw-policies-toolbar .qaw-kind a { min-width: 78px; text-align: center; padding: 7px 14px; white-space: nowrap; font-size: 13px; }
+.qaw-policy-actions { display: inline-flex; align-items: stretch; flex: none; margin-left: auto; }
+#desktop-main-content .qaw-policies-page .qaw-policy-actions > .op-btn,
+#desktop-main-content .qaw-policies-page .qaw-policy-more > .op-btn { border-radius: 0; white-space: nowrap; }
+#desktop-main-content .qaw-policies-page .qaw-policy-actions > .op-btn:first-child { border-radius: 6px 0 0 6px; }
+#desktop-main-content .qaw-policies-page .qaw-policy-more > .op-btn { border-radius: 0 6px 6px 0; }
+.qaw-policy-actions > .op-btn + .op-btn, .qaw-policy-more { margin-left: -1px; }
+.qaw-policy-actions .op-btn:focus-visible { position: relative; z-index: 2; }
+.qaw-policy-actions svg, .qaw-policy-menu svg, .qaw-secondary-action svg { width: 15px; height: 15px; flex: none; }
+.qaw-policy-more { position: relative; }
+.qaw-policy-menu, .qaw-footer-menu { position: absolute; z-index: 35; width: 252px; max-width: calc(100vw - 40px); padding: 5px; border: 1px solid var(--qaw-line); border-radius: 8px; background: #fff; color: var(--qaw-ink); box-shadow: 0 6px 20px #172b401a; }
+.qaw-policy-menu { right: 0; top: calc(100% + 8px); }
+.qaw-policy-menu a, .qaw-footer-menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px; border-radius: 4px; text-align: left; font-size: 13px; }
+.qaw-policy-menu a:hover, .qaw-footer-menu button:hover { background: #f0f5f7; }
+.qaw-menu-section { margin-top: 5px; padding: 12px 10px 5px; border-top: 1px solid var(--qaw-line); font-size: 11px; font-weight: 600; color: var(--qaw-muted); }
+.qaw-policy-menu p { margin: 6px 10px 8px; font-size: 12px; line-height: 1.5; color: var(--qaw-muted); }
+/* A flat list gives the preset name and actions a consistent reading order. */
+#desktop-main-content .qaw-policies-page .native-policy-list { padding: 0; gap: 0; }
+#desktop-main-content .qaw-policies-page .native-policy-card { gap: 5px; padding: 14px 16px; border: 0; border-bottom: 1px solid #e8edf1; border-radius: 0; background: #fff; }
+#desktop-main-content .qaw-policies-page .native-policy-card:hover { background: #f8fafb; }
+#desktop-main-content .qaw-policies-page .native-policy-card.is-selected { background: #edf6f9; box-shadow: inset 3px 0 #087da5; }
+#desktop-main-content .qaw-policies-page .native-policy-card-main strong { font-size: 13px; line-height: 1.5; font-weight: 600; }
+#desktop-main-content .qaw-policies-page .np-card-summary { margin: 0; font-size: 12px; line-height: 1.5; }
+#desktop-main-content .qaw-policies-page .np-library-heading { padding: 16px 16px 0; }
+#desktop-main-content .qaw-policies-page .np-library-search-row { margin: 12px 16px 14px; }
+#desktop-main-content .qaw-policies-page .np-library-heading .np-heading-icon { display: none; }
+#desktop-main-content .qaw-policies-page .native-policy-search input::placeholder { font-size: 13px; }
+.qaw-policies-page .native-policy-library-actions p { margin: 0; font-size: 11px; line-height: 1.4; }
+.qaw-preset-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 14px; border-top: 1px solid var(--qaw-line); font-size: 12px; color: var(--qaw-muted); }
+.qaw-preset-pages > div { display: flex; align-items: center; gap: 8px; }
+.qaw-preset-pages a, .qaw-preset-pages button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--qaw-line); border-radius: 5px; background: #fff; font-size: 20px; line-height: 1; }
+.qaw-preset-pages a:hover { background: #edf7fa; }
+.qaw-preset-pages button:disabled { opacity: .35; cursor: default; }
+/* Floating right panes all have the same inset and four rounded corners. */
+#desktop-main-content .qaw-policies-page dialog.qaw-policy-drawer {
+    position: fixed; inset: 8px 8px 8px auto; margin: 0; width: min(520px, calc(100% - 16px));
+    height: calc(100% - 16px); max-width: none; max-height: none; min-height: 0;
+    box-sizing: border-box; padding: 0; border: 1px solid var(--qaw-line); border-radius: var(--qaw-modal-radius);
+    background: #fff; color: var(--qaw-ink); box-shadow: 0 12px 40px #172b4026; overflow: hidden;
+}
+#desktop-main-content .qaw-policies-page dialog.qaw-policy-drawer:not([open]) { display: none; }
+#desktop-main-content .qaw-policies-page dialog.qaw-policy-drawer[open] { display: flex; flex-direction: column; animation: qaw-drawer-in 160ms ease-out; }
+#desktop-main-content .qaw-policies-page dialog.qaw-policy-configuration { width: min(680px, calc(100% - 16px)); }
+.qaw-policy-drawer::backdrop { background: rgba(22, 35, 48, .3); }
+#desktop-main-content .qaw-policies-page .native-policy-close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: #657589; font-size: 22px; }
+#desktop-main-content .qaw-policies-page .native-policy-close svg { width: 18px; height: 18px; }
+#desktop-main-content .qaw-policies-page .native-policy-close:hover { background: #edf1f4; color: #203448; }
+#desktop-main-content .qaw-policies-page .native-policy-eyebrow { font-size: 11px; letter-spacing: .06em; line-height: 1.5; font-weight: 500; color: var(--qaw-muted); text-transform: uppercase; }
+.qaw-drawer-heading, #desktop-main-content .qaw-policies-page .np-preview-top { display: flex; align-items: flex-start; justify-content: space-between; flex: none; gap: 16px; margin: 0; padding: 20px 24px; border-bottom: 1px solid var(--qaw-line); }
+#desktop-main-content .qaw-policies-page .qaw-drawer-heading h2 { margin: 5px 0 0; font-size: 20px; line-height: 1.4; letter-spacing: -.3px; font-weight: 600; }
+.qaw-drawer-heading .native-policy-eyebrow span { color: #82909e; }
+.qaw-drawer-content { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
+.qaw-drawer-content > .native-policy-editor { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.qaw-editor-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+#desktop-main-content .qaw-policies-page .native-policy-editor-body { padding: 24px; }
+#desktop-main-content .qaw-policy-configuration .native-policy-tabs { display: flex; flex: none; gap: 22px; padding: 0 24px; overflow-x: auto; flex-wrap: nowrap; border-bottom: 1px solid var(--qaw-line); background: #fff; }
+#desktop-main-content .qaw-policy-configuration .native-policy-tabs button { margin: 0; padding: 13px 0; white-space: nowrap; border-radius: 0; font-size: 13px; font-weight: 500; }
+#desktop-main-content .qaw-policies-page .native-policy-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+#desktop-main-content .qaw-policies-page .op-label { font-size: 13px; line-height: 20px; font-weight: 500; color: #35485b; margin-bottom: 6px; }
+#desktop-main-content .qaw-policies-page .op-input { border-radius: 6px; min-height: 38px; border-color: #cfd9e2; font-size: 13px; background: #fff; }
+#desktop-main-content .qaw-policies-page .native-policy-checkbox { grid-column: 1 / -1; align-items: center; padding: 0; margin: 0; min-height: 32px; }
+#desktop-main-content .qaw-policies-page .native-policy-checkbox strong { font-size: 13px; font-weight: 500; }
+#desktop-main-content .qaw-policies-page .qaw-section-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; }
+#desktop-main-content .qaw-policies-page .qaw-section-heading :is(h3,h4) { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: var(--qaw-ink); }
+#desktop-main-content .qaw-policies-page .native-policy-subsection { grid-column: 1 / -1; margin: 4px 0 -4px; padding-top: 18px; border-top: 1px solid #e6ecf0; }
+.qaw-field-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px; }
+#desktop-main-content .qaw-field-label .op-label { margin-bottom: 0; }
+#desktop-main-content .qaw-policies-page .qaw-form-disclosure { margin: 24px 0 0; padding: 18px 0 0; border: 0; border-top: 1px solid var(--qaw-line); border-radius: 0; background: transparent; }
+.qaw-form-disclosure > summary { cursor: pointer; color: #42596d; font-size: 13px; font-weight: 500; }
+.qaw-form-disclosure > summary span, .qaw-optional { color: #85919e; font-size: 12px; font-weight: 400; margin-left: 6px; }
+.qaw-form-disclosure[open] > summary { margin-bottom: 18px; }
+#desktop-main-content .qaw-policies-page .qaw-preset-metadata { margin: 0 24px 24px; }
+#desktop-main-content .qaw-policies-page .native-policy-editor-meta { display: grid; grid-template-columns: 1fr; gap: 18px; padding: 0; border: 0; background: transparent; }
+#desktop-main-content .qaw-policies-page .native-policy-reference-search { margin: 0; align-items: end; gap: 16px; }
+/* One stable action footer; duplicate and archive live in a secondary menu. */
+.qaw-drawer-footer, #desktop-main-content .qaw-policies-page .np-preview-actions { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 12px; padding: 16px 24px; margin: 0; border-top: 1px solid var(--qaw-line); background: #fff; }
+.qaw-footer-primary { display: inline-flex; align-items: center; justify-content: flex-end; flex: none; margin-left: auto; gap: 8px; }
+#desktop-main-content .np-preview-actions .op-btn { flex: none; }
+#desktop-main-content .np-preview-actions .qaw-preview-duplicate { width: auto; margin: 0; }
+.qaw-secondary-action { display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; color: #51687b; font-size: 12px; line-height: 20px; background: transparent; white-space: nowrap; }
+.qaw-secondary-action:hover { color: #086b89; }
+.qaw-footer-options { position: relative; }
+.qaw-footer-menu { left: 0; bottom: calc(100% + 8px); width: 190px; }
+.qaw-footer-menu .qaw-danger-action { color: #b12b3a; }
+.qaw-save-state { margin-left: auto; color: #7c6c43; font-size: 12px; }
+.qaw-drawer-discard { flex: none; padding: 18px 24px; background: #fff9ec; border-bottom: 1px solid #ecdbb7; font-size: 13px; }
+.qaw-drawer-discard p { margin: 5px 0 14px; color: var(--qaw-muted); }
+.qaw-drawer-discard > div { display: flex; gap: 8px; }
+#desktop-main-content .qaw-policies-page .np-preview-content { padding: 24px; }
+#desktop-main-content .qaw-policies-page .np-preview-content h3 { margin: 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
+#desktop-main-content .qaw-policies-page .np-preview-description { margin: 8px 0 22px; font-size: 13px; line-height: 1.55; color: var(--qaw-muted); }
+#desktop-main-content .qaw-policies-page .np-preview-content .qaw-section-heading { margin: 26px 0 8px; }
+#desktop-main-content .qaw-policies-page .np-preview-note { padding: 0; background: transparent; }
+/* Info is available with hover, keyboard focus, or a tap. */
+.qaw-info { position: relative; display: inline-flex; flex: none; vertical-align: middle; }
+#desktop-main-content .qaw-info-button { display: grid; place-items: center; width: 20px; height: 20px; padding: 1px; border: 0; border-radius: 50%; background: transparent; color: #8090a0; }
+.qaw-info-button svg { width: 17px; height: 17px; }
+#desktop-main-content .qaw-info-button:hover, #desktop-main-content .qaw-info-button:focus-visible { background: #eaf1f5; color: #086b89; }
+.qaw-info-tooltip { position: absolute; z-index: 50; top: calc(100% + 7px); right: 0; width: 258px; max-width: calc(100vw - 64px); padding: 10px 12px; border-radius: 6px; background: #23394a; color: #fff; box-shadow: 0 3px 12px #172b4026; font-size: 12px; font-weight: 400; line-height: 1.5; text-align: left; text-transform: none; letter-spacing: 0; white-space: normal; }
+.qaw-info-start .qaw-info-tooltip { left: 0; right: auto; }
+/* Create uses the same plain header, form spacing and floating frame. */
+#desktop-main-content .qaw-policies-page .native-policy-create-layer .native-policy-create-dialog { inset: 8px 8px 8px auto; width: min(680px, calc(100% - 16px)); border: 1px solid var(--qaw-line); border-radius: var(--qaw-modal-radius); box-shadow: 0 12px 40px #172b4026; }
+#desktop-main-content .qaw-policies-page .native-policy-modal-scrim { background: rgba(22,35,48,.3); backdrop-filter: none; }
+#desktop-main-content .qaw-policies-page .native-policy-create-dialog .native-policy-dialog-header { padding: 20px 24px 0; background: #fff; border-color: var(--qaw-line); }
+#desktop-main-content .qaw-policies-page .native-policy-create-dialog .native-policy-dialog-header::before { display: none; }
+#desktop-main-content .qaw-policies-page .native-policy-create-dialog .native-policy-dialog-header h3 { margin: 5px 0 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
+#desktop-main-content .qaw-policies-page .native-policy-create-dialog .native-policy-close { top: 16px; right: 16px; }
+#desktop-main-content .qaw-policies-page .native-policy-wizard-steps { margin: 18px 0 0; padding: 13px 0; gap: 12px; border: 0; border-top: 1px solid #edf0f3; border-radius: 0; background: #fff; }
+#desktop-main-content .qaw-policies-page .native-policy-wizard-steps span b { width: 18px; height: 18px; font-size: 11px; }
+#desktop-main-content .qaw-policies-page .native-policy-create-body { padding: 24px; }
+#desktop-main-content .qaw-policies-page .native-policy-create-step { gap: 20px; }
+#desktop-main-content .qaw-policies-page .native-policy-create-step > .qaw-section-heading { margin-bottom: 0; }
+#desktop-main-content .qaw-policies-page .native-policy-owner-value { padding: 0; border: 0; background: transparent; font-size: 13px; font-weight: 500; }
+#desktop-main-content .qaw-policies-page .native-policy-create-dialog .native-policy-dialog-actions { display: flex; flex: none; gap: 8px; padding: 16px 24px; background: #fff; border-color: var(--qaw-line); }
+#desktop-main-content .qaw-policies-page .qaw-wizard-back { margin-right: auto; }
+#desktop-main-content .qaw-policies-page .native-policy-room-guide { box-shadow: none; }
+/* Confirmation dialogs use the same quiet surfaces. */
+#desktop-main-content .qaw-policies-page .native-policy-dialog:not(.native-policy-create-dialog) { padding: 24px; border-radius: var(--qaw-modal-radius); border-color: var(--qaw-line); box-shadow: 0 12px 40px #172b4026; }
+#desktop-main-content .qaw-policies-page .native-policy-dialog-header h3 { font-size: 20px; font-weight: 600; line-height: 1.4; }
+.qaw-picker-context { display: flex; align-items: center; gap: 8px; padding: 16px 0; color: var(--qaw-muted); font-size: 13px; }
+.qaw-picker-context strong { font-weight: 500; color: var(--qaw-ink); }
+#desktop-main-content .qaw-policies-page .native-policy-picker-list { gap: 0; border: 1px solid var(--qaw-line); border-radius: 8px; overflow: hidden; }
+#desktop-main-content .qaw-policies-page .native-policy-picker-target { margin: 0; padding: 13px 14px; border: 0; border-bottom: 1px solid #e9eef2; border-radius: 0; background: #fff; }
+#desktop-main-content .qaw-policies-page .native-policy-picker-target:hover { background: #eff6f9; }
+#desktop-main-content .qaw-policies-page .native-policy-picker-target:last-child { border-bottom: 0; }
+#desktop-main-content .qaw-policies-page .native-policy-impact-stats { padding: 12px 0; gap: 0; border-top: 1px solid var(--qaw-line); border-bottom: 1px solid var(--qaw-line); }
+#desktop-main-content .qaw-policies-page .native-policy-impact-stats > div { padding: 8px 16px; border: 0; border-right: 1px solid var(--qaw-line); border-radius: 0; background: #fff; }
+#desktop-main-content .qaw-policies-page .native-policy-impact-stats > div:last-child { border-right: 0; }
+#desktop-main-content .qaw-policies-page .native-policy-impact-stats strong { font-size: 24px; font-weight: 600; }
+.qaw-impact-help { margin-top: 8px; }
+@media (min-width:761px) {
+    #desktop-scroll-area:has(.qa-workspace-shell.qaw-policies-page) { overflow: hidden; padding-top: 18px; padding-bottom: 18px; }
+    #desktop-main-content > .qa-workspace-shell.qaw-policies-page:has(.native-policy-workbench) { display: flex; flex-direction: column; gap: 16px; height: 100%; min-height: 0; padding-bottom: 0; }
+    #desktop-main-content > .qaw-policies-page > * { margin-top: 0; margin-bottom: 0; }
+    .qaw-policies-page > .native-policy-workbench.is-kind-active { flex: 1; min-height: 0; height: auto; }
+    .qaw-policies-page .native-policy-kind-workspace, .qaw-policies-page .native-policy-workspace-main { height: 100%; min-height: 0; }
+    .qaw-policies-page .native-policy-kind-workspace .native-policy-stage { flex: 1; height: 100%; min-height: 0; grid-template-columns: 340px minmax(0,1fr); }
+    .qaw-policies-page .native-policy-list { max-height: none; }
+}
+@media (min-width:761px) and (max-width:1100px) {
+    .qaw-policies-toolbar { gap: 14px; }
+    .qaw-policies-title .qaw-new { display: none; }
+    .qaw-policies-page .native-policy-kind-workspace .native-policy-stage { grid-template-columns: 300px minmax(0,1fr); }
+    .qaw-policies-title > svg { display: none; }
+}
+@media (max-width:760px) {
+    .qaw-policies-toolbar { flex-wrap: wrap; gap: 12px; }
+    .qaw-policies-title .qaw-new { display: none; }
+    #desktop-main-content .qaw-policies-title h1 { font-size: 22px; }
+    .qaw-policies-toolbar .qaw-kind { margin-left: auto; }
+    .qaw-policy-actions { width: 100%; margin-left: 0; }
+    .qaw-policy-actions > .op-btn { flex: 1; }
+    .qaw-policies-page .native-policy-kind-workspace .native-policy-stage { height: auto; min-height: 0; }
+    .qaw-policies-page .native-policy-library { height: 510px; }
+    .qaw-policies-page .native-policy-tree { height: 480px; min-height: 480px; }
+    .qaw-policies-page .native-policy-list { max-height: none; }
+    #desktop-main-content .qaw-policies-page .native-policy-fields { grid-template-columns: 1fr; }
+    #desktop-main-content .qaw-policies-page .qaw-save-state { display: none; }
+    #desktop-main-content .qaw-policies-page .native-policy-tabs { gap: 16px; padding: 0 18px; }
+    #desktop-main-content .qaw-policies-page :is(.qaw-drawer-heading,.native-policy-editor-body,.np-preview-content,.native-policy-create-body) { padding: 18px; }
+    #desktop-main-content .qaw-policies-page .qaw-drawer-footer { padding: 14px 18px; }
+    #desktop-main-content .qaw-policies-page .qaw-preset-metadata { margin: 0 18px 18px; }
+}
+@keyframes qaw-drawer-in { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@media (prefers-reduced-motion:reduce) { #desktop-main-content .qaw-policies-page dialog.qaw-policy-drawer[open] { animation: none; } }
+
+#desktop-main-content .qaw-policies-page .np-preview-settings { margin-top: 20px; }
+body:has(.qaw-policies-page) #qa-policy-guide { border-radius: 16px; }
+
+/* Keep the policy hierarchy independent of the shell's generic h2/h3 scale. */
+#desktop-main-content .qaw-policies-page :is(.qaw-drawer-heading h2,.native-policy-dialog-header h3,.np-preview-content h3) { font-size: 18px !important; line-height: 1.4; }
+#desktop-main-content .qaw-policies-page .qaw-section-heading :is(h3,h4) { font-size: 14px !important; }
+@media (max-width:760px) {
+    #desktop-main-content .qaw-policies-page .qaw-section-heading { position: relative; }
+    #desktop-main-content .qaw-policies-page .qaw-section-heading > .qaw-info { position: static; }
+    #desktop-main-content .qaw-policies-page .qaw-section-heading .qaw-info-tooltip { left: 0; right: auto; width: min(258px, calc(100vw - 72px)); }
+}

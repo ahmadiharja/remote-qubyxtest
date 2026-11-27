@@ -1,0 +1,2 @@
+@extends('administration.layout')
+@section('content')<section class="login"><h1>Administrator sign-in</h1><p class="muted">Manage email, access and application updates.</p><form method="post" action="{{ url('installation/login') }}">@csrf<label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form><p><a href="{{ url('login') }}">User sign-in →</a></p></section>@endsection

@@ -1,0 +1,82 @@
+.chroma-connection {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-block: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.chroma-connection h3 {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.chroma-connection p,
+.chroma-connection-note {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.chroma-connection-note {
+  margin-block-start: 12px;
+}
+
+#chroma-connection-fields {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+#chroma-connection-fields[hidden] {
+  display: none;
+}
+
+.chroma-connection-feedback:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.chroma-connection button[aria-disabled="true"] {
+  opacity: .65;
+  cursor: progress;
+}
+
+.chroma-connection-field label {
+  display: block;
+  margin-block-end: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chroma-connection-value {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chroma-connection-value input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 13px var(--mono, monospace);
+}
+
+.chroma-connection :is(button, input):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}

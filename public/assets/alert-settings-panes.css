@@ -1,0 +1,147 @@
+/* Alert recipient panes: Figma 42:4162, 42:4234 and 43:4501. */
+body.theme-lum #alert-settings-form-modal .alert-pane-content {
+    display:flex;
+    flex:1;
+    min-height:0;
+    flex-direction:column;
+    overflow:hidden;
+}
+body.theme-lum #alert-settings-form-modal #alert-form-box:not(.hidden) {
+    display:flex;
+    flex:1;
+    min-height:0;
+    flex-direction:column;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-form {
+    display:flex;
+    flex:1;
+    min-height:0;
+    width:100%;
+    flex-direction:column;
+    margin:0;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-field-scroll {
+    display:flex;
+    flex-direction:column;
+    padding:20px 21px 20px 22px;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-fields {
+    display:flex;
+    flex:none;
+    flex-direction:column;
+    gap:15px;
+    width:100%;
+    margin-block:auto;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-field {
+    display:flex;
+    min-width:0;
+    flex-direction:column;
+    gap:4px;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-field>label {
+    margin:0;
+    color:#52627e;
+    font-size:10.8px;
+    font-weight:400;
+    line-height:14px;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-input {
+    box-sizing:border-box;
+    width:100%;
+    min-width:0;
+    height:36px;
+    min-height:36px;
+    padding:5px 10px;
+    border:.839px solid #e2e8f0;
+    border-radius:5px !important;
+    background:#fff;
+    color:#182943;
+    font-family:inherit;
+    font-size:11px;
+    font-weight:400;
+    line-height:17.5px;
+    box-shadow:none;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-input::placeholder { color:#a1a7b1; opacity:1; }
+body.theme-lum #alert-settings-form-modal .alert-pane-option {
+    display:flex;
+    box-sizing:border-box;
+    min-height:50px;
+    align-items:flex-start;
+    gap:11px;
+    margin:0;
+    padding:10px;
+    border:.5px solid #a7bfd6;
+    border-radius:5px;
+    background:#e6f6ff8f;
+    color:#34465e;
+    cursor:pointer;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-option>input[type=checkbox] {
+    position:relative;
+    appearance:none;
+    box-sizing:border-box;
+    flex:none;
+    width:14px;
+    height:14px;
+    margin:0;
+    padding:0;
+    border:.839px solid #94a3b8;
+    border-radius:3px !important;
+    background:#fff;
+    box-shadow:none;
+    cursor:pointer;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-option>input[type=checkbox]:checked::after {
+    position:absolute;
+    inset:1.16px;
+    border-radius:1px;
+    background:#00a6f4;
+    content:"";
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-option>span { display:flex; min-width:0; flex-direction:column; gap:2px; }
+body.theme-lum #alert-settings-form-modal .alert-pane-option :is(strong,span>span) { font-size:10px; line-height:13px; }
+body.theme-lum #alert-settings-form-modal .alert-pane-option strong { font-weight:700; }
+body.theme-lum #alert-settings-form-modal .alert-pane-option span>span { font-weight:400; }
+body.theme-lum #alert-settings-form-modal .alert-pane-fixed-facility { display:none !important; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility { position:relative; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-trigger { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-trigger>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-trigger.is-placeholder>span { color:#8a96a8; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-trigger>img { flex:none; max-width:none; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-panel {
+    position:absolute;
+    z-index:20;
+    top:calc(100% + 5px);
+    left:0;
+    right:0;
+    box-sizing:border-box;
+    width:100%;
+    padding:9px;
+    border:1px solid #d9e2eb;
+    border-radius:5px;
+    background:#fff;
+    box-shadow:0 12px 28px #182c421a;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-panel [data-role=search] { margin-bottom:6px; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-options { max-height:190px; overflow:auto; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-options>button {
+    display:block;
+    box-sizing:border-box;
+    width:100%;
+    min-height:32px;
+    padding:7px 9px;
+    border:0;
+    border-radius:5px !important;
+    background:#fff;
+    color:#52627e;
+    text-align:left;
+    font-size:11px;
+    line-height:17.5px;
+}
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-options>button:hover { background:#edf8fe; color:#0074ac; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-options>button.hidden { display:none; }
+body.theme-lum #alert-settings-form-modal .alert-pane-facility-empty { padding:8px 9px; color:#6b7e9e; font-size:11px; line-height:17.5px; }
+body.theme-lum #alert-settings-form-modal :is(#alert-settings-form-loading,#alert-settings-form-error) { margin:20px 21px 20px 22px; font-size:11px; line-height:17.5px; }
+body.theme-lum #alert-settings-form-modal #alert-settings-form-error { border-radius:5px; }

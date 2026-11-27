@@ -1,0 +1,100 @@
+/* Edit uses the same preset pane tokens as Create; these rules only arrange its retained tools. */
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .qaw-drawer-content {
+    display:flex;
+    flex:1;
+    min-height:0;
+    overflow:hidden;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .native-policy-editor {
+    display:flex;
+    flex:1;
+    flex-direction:column;
+    min-height:0;
+    gap:0;
+    margin:0;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .native-policy-editor-body {
+    display:flex;
+    flex-direction:column;
+    gap:30px;
+    min-width:0;
+    margin:0;
+    padding:0;
+    border:0;
+    background:transparent;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-details { gap:14px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-settings[data-policy-kind=qa] { padding-top:32px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-settings[data-policy-kind=calibration] { padding-top:6px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .native-policy-fields,
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-fields {
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    min-width:0;
+    margin:0;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-field {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:0;
+    margin:0;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-section .np-preset-heading { margin:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-details>.np-preset-heading { margin:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-native-key {
+    padding-right:30px;
+    background-image:url('../images/policy-preset-panes/62ede16c-29e0-467e-b7d2-2370c203affa.svg');
+    background-repeat:no-repeat;
+    background-position:right 12px center;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-native-key::-webkit-calendar-picker-indicator { opacity:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-target-value:has(input:disabled:not([style*="display: none"]))>.op-label { color:#52627e80; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-reference {
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+    min-width:0;
+    margin:0;
+    color:#52627e;
+    font-size:10.8px;
+    line-height:15px;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-reference h4 {
+    margin:0;
+    color:#52627e;
+    font-size:10.8px;
+    font-weight:700;
+    line-height:15px;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-reference p { margin:0; font-size:10.8px; line-height:15px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-reference ol { display:flex; flex-direction:column; gap:7px; margin:0; padding:0; list-style:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-reference li { display:grid; grid-template-columns:32px minmax(0,1fr); column-gap:6px; row-gap:7px; margin:0; padding:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-reference li>img { grid-column:1/-1; max-width:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-reference li>strong { color:#00a6f4; font-weight:700; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .qaw-form-disclosure { margin:0; padding-top:12px; border-color:#dce8f4; font-size:10.8px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .qaw-form-disclosure summary { font-size:10.8px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .native-policy-reference-search,
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .native-policy-catalog-bar { display:flex; flex-direction:column; gap:10px; min-width:0; margin-top:10px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-more { flex:none; margin-right:auto; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-more>.qaw-secondary-action { gap:5px; min-height:32px; padding:5px 0; font-size:10px; line-height:16px; border:0; border-radius:5px; color:#52627e; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-more>.qaw-secondary-action svg { width:11px; height:11px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .qaw-footer-menu { bottom:calc(100% + 8px); left:0; width:210px; border-radius:5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .qaw-footer-menu button { padding:8px; font-size:11px; line-height:16px; border-radius:5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-revision { margin:0 0 4px; padding:5px 8px 9px; border-bottom:1px solid #dce8f4; color:#6b7e9e; font-size:10px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .qaw-footer-primary { display:flex; align-items:center; gap:11px; margin-left:auto; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-actions .qaw-footer-primary>.op-btn { min-width:68px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-actions .qaw-footer-primary>.np-preset-primary[type=submit] { min-width:128px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-save-state { position:absolute; right:21px; bottom:74px; margin:0; color:#52627e; font-size:10px; line-height:14px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .native-policy-historical { flex:1; padding:26px 21px; overflow:auto; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane [data-edit-preset-aux] { font-size:11px; line-height:17px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane [data-edit-preset-aux] :is(h3,h4) { font-size:11px; line-height:16px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane [data-edit-preset-aux] :is(.native-policy-qa-task,.native-policy-assignment-row,.native-policy-revision-row,.native-policy-schedule-row) { padding:10px; margin:0; border-radius:5px; font-size:11px; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane [data-edit-preset-aux] .native-policy-qa-nextdate-form { display:flex; flex-direction:column; gap:10px; }
+@media(max-width:480px) {
+    body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-more>.qaw-secondary-action { width:24px; overflow:hidden; font-size:0; }
+    body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-edit-more>.qaw-secondary-action svg { width:14px; height:14px; }
+}
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-end { display:block; height:.5px; margin:-8px 0 -5px; overflow:hidden; }
+body.theme-lum #desktop-main-content .qaw-policies-page #policy-configuration.np-preset-pane .np-preset-room-end>img { max-width:none; }

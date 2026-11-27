@@ -1,0 +1,110 @@
+/* Task detail shares the Investigate drawer's geometry, with semantic urgency. */
+#dashboard-task-detail-modal { --task-tone:#b8143b; --task-tint:#fff1f4; --task-line:#f4d5de; --task-card-start:#fce2e8; --task-card-end:#ffeaf0; --task-shape:#f6b3c1; --task-badge:#ffd8e2; --task-button-end:#c93660; }
+#dashboard-task-detail-modal[data-urgency="warning"] { --task-tone:#a96912; --task-tint:#fff7e8; --task-line:#f1dfb8; --task-card-start:#ffedce; --task-card-end:#fff5e6; --task-shape:#f4d18c; --task-badge:#fbe4b5; --task-button-end:#bb8427; }
+#dashboard-task-detail-modal[data-urgency="success"] { --task-tone:#237858; --task-tint:#edf7f3; --task-line:#cde7dc; --task-card-start:#def0e7; --task-card-end:#f0f8f4; --task-shape:#a8d5c0; --task-badge:#cfe8dc; --task-button-end:#3a9270; }
+#dashboard-task-detail-modal [data-dashboard-task-overlay] { background:rgba(26,31,52,.28); backdrop-filter:blur(3px); }
+#dashboard-task-detail-modal .dashboard-task-detail-panel {
+    position:fixed; inset:8px 8px 8px auto; width:min(440px,calc(100vw - 16px));
+    display:flex; flex-direction:column; overflow:hidden; min-height:0;
+    border:1px solid #e5e7f0; border-radius:16px; background:#fff;
+    box-shadow:0 16px 54px rgba(28,35,63,.18);
+    transform:translateX(calc(100% + 16px)); transition:transform 200ms cubic-bezier(.2,.7,.3,1);
+}
+#dashboard-task-detail-modal[data-drawer-open="1"] .dashboard-task-detail-panel { transform:translateX(0); }
+#dashboard-task-detail-modal .dashboard-task-detail-header {
+    position:relative; isolation:isolate; flex:none; padding:26px 30px 22px; overflow:hidden;
+    background:linear-gradient(112deg,#fff 8%,var(--task-tint) 100%); border-radius:0 0 14px 14px;
+}
+#dashboard-task-detail-modal .dashboard-task-detail-header::before {
+    content:''; position:absolute; inset:0; pointer-events:none; z-index:-1;
+    background:repeating-radial-gradient(ellipse at -10% -75%,transparent 0 70px,var(--task-line) 71px,transparent 72px 116px);
+    opacity:.32; mask-image:linear-gradient(90deg,transparent,#000);
+}
+#dashboard-task-detail-modal .dashboard-task-detail-header::after {
+    content:''; position:absolute; right:-55px; bottom:-85px; z-index:-1; width:220px; height:155px; border-radius:55% 45% 0 0; background:var(--task-line); opacity:.22; transform:rotate(-25deg); pointer-events:none;
+}
+#dashboard-task-detail-modal .dashboard-task-detail-symbol { display:grid; place-items:center; width:38px; height:38px; margin-bottom:14px; border:1px solid var(--task-line); border-radius:8px; background:var(--task-tint); color:var(--task-tone); }
+#dashboard-task-detail-modal .dashboard-task-detail-symbol svg { width:21px; height:21px; }
+#dashboard-task-detail-modal .dashboard-task-detail-label { color:#71839e; font-size: var(--type-caption); font-weight: var(--type-weight-medium); line-height:1.5; letter-spacing: .06em; text-transform:uppercase; }
+#dashboard-task-detail-modal .dashboard-task-detail-header > .dashboard-task-detail-label { color:var(--task-tone); }
+#dashboard-task-detail-modal #dashboard-task-title { margin:7px 0 0; color:#151d34; font-size: var(--type-card); font-weight: var(--type-weight-strong); line-height:1.35; letter-spacing:-.025em; overflow-wrap:anywhere; }
+#dashboard-task-detail-modal .dashboard-task-detail-subtitle { margin-top:5px; color:#7486a0; font-size: var(--type-caption); line-height:1.5; }
+#dashboard-task-detail-modal .dashboard-task-detail-close { position:absolute; top:24px; right:20px; display:grid; place-items:center; width:30px; height:30px; border:1px solid #e5e7f0; border-radius:8px; background:rgba(255,255,255,.8); color:#70809a; }
+#dashboard-task-detail-modal .dashboard-task-detail-close svg { width:16px; height:16px; }
+#dashboard-task-detail-modal .dashboard-task-detail-close:hover { background:#fff; color:var(--task-tone); border-color:var(--task-line); }
+#dashboard-task-detail-modal .dashboard-task-detail-body { flex:1; min-height:0; overflow:auto; scrollbar-width:thin; scrollbar-color:#d9dfea transparent; overscroll-behavior:contain; }
+#dashboard-task-detail-modal .dashboard-task-detail-section { position:relative; padding:20px 24px; }
+#dashboard-task-detail-modal .dashboard-task-detail-section:not(:first-child)::after { content:''; position:absolute; left:24px; right:24px; bottom:0; border-bottom:1px solid #e9eef5; }
+#dashboard-task-detail-modal .dashboard-task-detail-section:first-child { padding:20px 12px 10px; }
+#dashboard-task-detail-modal .dashboard-task-detail-section:last-child::after { display:none; }
+#dashboard-task-detail-modal .dashboard-task-urgency {
+    position:relative; isolation:isolate; overflow:hidden; padding:18px 20px 24px; border-radius:10px;
+    background:linear-gradient(120deg,var(--task-card-start),var(--task-card-end));
+}
+#dashboard-task-detail-modal .dashboard-task-urgency::before {
+    content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(ellipse at -9% 128%,var(--task-shape) 0 16%,transparent 16.5%),radial-gradient(ellipse at 8% 80%,var(--task-shape) 0 37%,transparent 37.5%),radial-gradient(ellipse at 91% 124%,var(--task-shape) 0 18%,transparent 18.5%); opacity:.35;
+}
+#dashboard-task-detail-modal .dashboard-task-urgency::after { content:''; position:absolute; right:-20px; bottom:-30px; z-index:-1; width:105px; height:62px; border-radius:65% 0 0 0; background:linear-gradient(135deg,transparent,var(--task-tone)); opacity:.6; transform:rotate(-18deg); pointer-events:none; }
+#dashboard-task-detail-modal .dashboard-task-urgency-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:22px; }
+#dashboard-task-detail-modal .dashboard-task-urgency .dashboard-table-badge { padding:5px 10px; border-radius:999px; font-size: var(--type-caption); background:var(--task-badge); color:var(--task-tone); }
+#dashboard-task-detail-modal .dashboard-task-urgency .dashboard-table-badge::before { width:6px; height:6px; }
+#dashboard-task-detail-modal .dashboard-task-urgency-details { display:grid; grid-template-columns:minmax(0,1fr) 96px; gap:16px; align-items:center; }
+#dashboard-task-detail-modal .dashboard-task-due { display:flex; align-items:center; gap:12px; min-width:0; }
+#dashboard-task-detail-modal .dashboard-task-due > svg { width:24px; height:24px; flex:none; color:var(--task-tone); }
+#dashboard-task-detail-modal .dashboard-task-due > div { min-width:0; }
+#dashboard-task-detail-modal #dashboard-task-due { display:block; margin-top:5px; color:var(--task-tone); font-size: var(--type-modal); font-weight: var(--type-weight-strong); line-height:1.25; letter-spacing:-.035em; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#dashboard-task-detail-modal .dashboard-task-schedule { min-width:0; padding-left:16px; border-left:1px solid var(--task-line); }
+#dashboard-task-detail-modal .dashboard-task-schedule > div { display:flex; align-items:center; gap:8px; margin-top:7px; }
+#dashboard-task-detail-modal .dashboard-task-schedule svg { width:17px; height:17px; flex:none; color:#7896aa; }
+#dashboard-task-detail-modal #dashboard-task-schedule { color:#233d53; font-size: var(--type-small); font-weight: var(--type-weight-medium); line-height:1.4; overflow-wrap:anywhere; }
+#dashboard-task-detail-modal .dashboard-task-display { display:flex; align-items:center; gap:12px; margin-top:12px; padding:10px 12px; border:1px solid #dceafb; border-radius:7px; background:linear-gradient(105deg,#f4faff,#eef6ff); }
+#dashboard-task-detail-modal .dashboard-task-display .dashboard-entity-tile { background:#e5f4fa; border-color:#dceff5; color:#178ca3; }
+#dashboard-task-detail-modal .dashboard-task-display strong { color:#263e53; font-size: var(--type-small); font-weight: var(--type-weight-medium); line-height:1.5; overflow-wrap:anywhere; }
+#dashboard-task-detail-modal .dashboard-task-location, #dashboard-task-detail-modal .dashboard-task-location ol { list-style:none; padding:0; margin:0; }
+#dashboard-task-detail-modal .dashboard-task-location { margin-top:12px; }
+#dashboard-task-detail-modal .dashboard-task-location li { position:relative; }
+#dashboard-task-detail-modal .dashboard-task-location ol { position:relative; margin:4px 0 0 15px; padding-left:28px; }
+#dashboard-task-detail-modal .dashboard-task-location ol::before { content:''; position:absolute; left:0; top:-8px; height:30px; border-left:1px solid #d4e2f2; }
+#dashboard-task-detail-modal .dashboard-task-location ol > li::before { content:''; position:absolute; left:-28px; top:22px; width:20px; border-top:1px solid #d4e2f2; }
+#dashboard-task-detail-modal .dashboard-task-location-node { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; min-height:44px; padding:6px 0; }
+#dashboard-task-detail-modal .dashboard-task-location-icon { display:grid; place-items:center; width:32px; height:32px; flex:none; border-radius:8px; background:#f0f6fd; color:#6b89a2; }
+#dashboard-task-detail-modal .dashboard-task-location-icon svg { width:19px; height:19px; }
+#dashboard-task-detail-modal .dashboard-task-location-icon[data-kind="facility"] { background:#e9f7fe; color:#21a5d1; }
+#dashboard-task-detail-modal .dashboard-task-location-copy { display:flex; align-items:baseline; flex-wrap:wrap; flex:1; min-width:0; gap:4px 10px; }
+#dashboard-task-detail-modal .dashboard-task-location-copy > button { max-width:100%; text-align:left; color:#263e53; font-size: var(--type-small); font-weight: var(--type-weight-medium); line-height:1.5; overflow-wrap:anywhere; }
+#dashboard-task-detail-modal .dashboard-task-location-copy > button:hover { color:#087d91; }
+#dashboard-task-detail-modal .dashboard-task-location-copy > span { color:#8193a8; font-size: var(--type-caption); font-weight: var(--type-weight-regular); }
+#dashboard-task-detail-modal .dashboard-task-detail-footer { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex:none; padding:16px 20px; border-top:1px solid #e8edf5; }
+#dashboard-task-detail-modal .dashboard-task-detail-footer button { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:40px; padding:9px 16px; border:1px solid #d3dff0; border-radius:7px; color:#405474; font-size: var(--type-caption); font-weight: var(--type-weight-medium); }
+#dashboard-task-detail-modal .dashboard-task-detail-footer svg { width:14px; height:14px; }
+#dashboard-task-detail-modal #dashboard-task-display-link { color:#fff; background:linear-gradient(105deg,var(--task-tone),var(--task-button-end)); border-color:var(--task-tone); }
+#dashboard-task-detail-modal #dashboard-task-display-link:hover { filter:brightness(.93); }
+#dashboard-task-detail-modal button:focus-visible { outline:2px solid var(--task-tone); outline-offset:3px; }
+@media (max-width:600px) {
+    #dashboard-task-detail-modal .dashboard-task-detail-panel { inset:8px; width:auto; border-radius:14px; }
+    #dashboard-task-detail-modal .dashboard-task-detail-header { padding:24px; }
+    #dashboard-task-detail-modal .dashboard-task-urgency-details { grid-template-columns:minmax(0,1fr) 88px; gap:12px; }
+    #dashboard-task-detail-modal #dashboard-task-due { font-size:clamp(16px,5.3vw,22px); }
+    #dashboard-task-detail-modal .dashboard-task-due { gap:9px; }
+    #dashboard-task-detail-modal .dashboard-task-due > svg { width:22px; height:22px; }
+    #dashboard-task-detail-modal .dashboard-task-schedule { padding-left:12px; }
+    #dashboard-task-detail-modal .dashboard-task-detail-footer { padding:14px 16px; }
+}
+@media (max-width:380px) {
+    #dashboard-task-detail-modal .dashboard-task-urgency { padding-left:16px; padding-right:16px; }
+    #dashboard-task-detail-modal .dashboard-task-urgency-details { grid-template-columns:minmax(0,1fr) 80px; gap:10px; }
+    #dashboard-task-detail-modal .dashboard-task-schedule { padding-left:10px; }
+    #dashboard-task-detail-modal .dashboard-task-schedule > div { gap:4px; }
+    #dashboard-task-detail-modal .dashboard-task-schedule svg { width:14px; height:14px; }
+    #dashboard-task-detail-modal #dashboard-task-schedule { font-size: var(--type-caption); }
+}
+@media (max-width:350px) {
+    #dashboard-task-detail-modal .dashboard-task-urgency-details { grid-template-columns:minmax(0,1fr); gap:16px; }
+    #dashboard-task-detail-modal .dashboard-task-schedule { display:flex; align-items:center; justify-content:space-between; padding:12px 0 0 31px; border-left:0; border-top:1px solid var(--task-line); }
+    #dashboard-task-detail-modal .dashboard-task-schedule > div { margin-top:0; }
+    #dashboard-task-detail-modal #dashboard-task-due { font-size: var(--type-modal); }
+}
+@media (prefers-reduced-motion:reduce) {
+    #dashboard-task-detail-modal, #dashboard-task-detail-modal * { transition:none!important; }
+}

@@ -1,0 +1,139 @@
+/* Settings panes follow the existing 448px entity-editor / Figma contract. */
+body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal {
+    position:fixed;
+    inset:0;
+    padding:12px !important;
+    background:#14243866;
+}
+body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal.hidden {
+    display:none !important;
+}
+body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal .sp-pane {
+    position:fixed !important;
+    inset:12px 12px 12px auto !important;
+    box-sizing:border-box;
+    display:flex;
+    flex-direction:column;
+    width:min(448px,calc(100vw - 24px)) !important;
+    max-width:none !important;
+    height:calc(100dvh - 24px) !important;
+    max-height:none !important;
+    margin:0 !important;
+    overflow:hidden;
+    border:0;
+    border-radius:12.6px !important;
+    background:#fff;
+    color:#182943;
+    box-shadow:0 16px 48px #0f172a26;
+    font-family:inherit;
+    font-size:11px;
+    line-height:17.5px;
+    transform:none !important;
+    pointer-events:auto;
+}
+body.theme-lum .sp-modal .sp-header {
+    display:flex;
+    flex:none;
+    align-items:flex-start;
+    justify-content:space-between;
+    box-sizing:border-box;
+    min-height:83px;
+    height:83px;
+    gap:16px;
+    padding:18.8px 21px 18px 22px;
+    border-bottom:1px solid #e2e8f0;
+    background:#fff;
+}
+body.theme-lum .sp-modal .sp-kicker {
+    margin:0;
+    color:#6b7e9e;
+    font-size:10.8px;
+    font-weight:500;
+    line-height:15.12px;
+    letter-spacing:.65px;
+    text-transform:uppercase;
+}
+body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal .sp-title {
+    margin:6.3px 0 0;
+    color:#111a31;
+    font-size:18px !important;
+    font-weight:600;
+    line-height:23.4px !important;
+    letter-spacing:-.36px;
+}
+body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal .sp-close {
+    display:grid;
+    place-items:center;
+    flex:none;
+    box-sizing:border-box;
+    width:27px;
+    height:27px;
+    min-height:27px;
+    padding:0;
+    border:.839px solid #d9e2eb;
+    border-radius:7.2px !important;
+    background:#fff;
+    color:#405a73;
+}
+.sp-modal .sp-close-glyph { position:relative; display:block; width:14.4px; height:14.4px; }
+.sp-modal .sp-close-glyph>img { position:absolute; top:50%; left:50%; max-width:none; transform:translate(-50%,-50%); }
+body.theme-lum .sp-modal .sp-scroll {
+    flex:1;
+    min-height:0;
+    overflow:auto;
+    overscroll-behavior:contain;
+    padding:23px 21px 24px 22px;
+    scrollbar-width:none;
+}
+body.theme-lum .sp-modal .sp-scroll::-webkit-scrollbar { display:none; width:0; height:0; }
+body.theme-lum .sp-modal .sp-footer {
+    display:flex;
+    flex:none;
+    align-items:center;
+    justify-content:flex-end;
+    gap:11px;
+    margin:0;
+    padding:20px 21px 27px 22px;
+    border:0;
+    background:#fff;
+}
+body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal .sp-footer>button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    flex:none;
+    height:32px;
+    min-height:32px;
+    min-width:68px;
+    padding:6px 14px;
+    border:0;
+    border-radius:5px !important;
+    background:#0000000d;
+    color:#4a5565;
+    font-family:inherit;
+    font-size:11.7px;
+    font-weight:600;
+    line-height:17.55px;
+    white-space:nowrap;
+    box-shadow:none;
+    transition:background-color 160ms;
+}
+body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal .sp-footer>.sp-primary {
+    min-width:69px;
+    background:#00a6f4;
+    color:#fff;
+}
+body.theme-lum .sp-modal .sp-footer>button:hover { filter:brightness(.96); }
+body.theme-lum .sp-modal .sp-footer>button:disabled { opacity:.5; cursor:not-allowed; filter:none; }
+body.theme-lum .sp-modal :is(button,input,select,textarea):focus-visible { outline:2px solid #0878ff; outline-offset:2px; }
+@media(min-width:1024px) {
+    body.theme-lum[data-compact-desktop] .sp-modal .sp-pane { zoom:1.111111111; }
+}
+@media(max-width:480px) {
+    body.theme-lum :is(#user-edit-modal,#user-view-modal,#alert-settings-form-modal).sp-modal .sp-pane {
+        inset:8px 8px 8px auto !important;
+        width:calc(100vw - 16px) !important;
+        height:calc(100dvh - 16px) !important;
+    }
+}

@@ -1,0 +1,282 @@
+/* PerfectLum page-table actions. Existing entity editors, report panes and
+   confirmation contracts remain the source of truth for their own layouts. */
+@media (min-width:1024px) {
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        .facility-row-action, .workgroup-row-action, .workstation-row-action,
+        .display-row-action, [data-user-action], [data-scheduler-task-toggle],
+        [data-calibration-task-toggle], .dashboard-task-icon-action
+    ) {
+        box-sizing:border-box;
+        width:28px !important;
+        height:28px !important;
+        min-width:28px !important;
+        min-height:28px !important;
+        max-width:28px !important;
+        padding:0 !important;
+        border:1px solid #d9e2ea !important;
+        border-radius:5px !important;
+        background:#fff !important;
+        color:#607184 !important;
+        box-shadow:none !important;
+        line-height:1 !important;
+        vertical-align:middle;
+        transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        .facility-row-action, .workgroup-row-action, .workstation-row-action,
+        .display-row-action, [data-user-action], [data-scheduler-task-toggle],
+        [data-calibration-task-toggle], .dashboard-task-icon-action
+    ) svg { width:15px !important; height:15px !important; flex:none; }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        .facility-row-action, .workgroup-row-action, .workstation-row-action,
+        .display-row-action, [data-user-action], [data-scheduler-task-toggle],
+        [data-calibration-task-toggle], .dashboard-task-icon-action
+    ):is(:hover,[aria-expanded=true],.is-active) {
+        color:#007c9c !important;
+        background:#eaf5f8 !important;
+        border-color:#b7d2dc !important;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        .facility-row-action, .workgroup-row-action, .workstation-row-action,
+        .display-row-action, [data-user-action], [data-scheduler-task-toggle],
+        [data-calibration-task-toggle], .dashboard-task-icon-action
+    ):focus-visible { outline:2px solid #007c9c !important; outline-offset:2px; }
+
+    /* Secondary/legacy page tables keep their existing direct actions. The
+       page-table opt-in prevents these selectors from touching dialog tables. */
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        #alerts-grid, #search-displays-grid, #search-tasks-grid,
+        #search-calibration-grid, #due-tasks-grid, #facility-workgroups-grid,
+        #workgroup-workstations-grid, #workstation-displays-grid
+    ) .pl-editorial-table > tbody > tr > td:last-child > .flex {
+        justify-content:flex-end;
+        gap:6px !important;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        #alerts-grid, #search-displays-grid, #search-tasks-grid,
+        #search-calibration-grid, #due-tasks-grid, #facility-workgroups-grid,
+        #workgroup-workstations-grid, #workstation-displays-grid
+    ) .pl-editorial-table > tbody > tr > td:last-child :is(button,a) {
+        box-sizing:border-box;
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        flex:none;
+        width:28px !important;
+        height:28px !important;
+        min-width:28px !important;
+        min-height:28px !important;
+        padding:0 !important;
+        border:1px solid #d9e2ea !important;
+        border-radius:5px !important;
+        background:#fff !important;
+        color:#607184 !important;
+        font-size:12px !important;
+        font-weight:500 !important;
+        line-height:17px !important;
+        text-decoration:none;
+        vertical-align:middle;
+        box-shadow:none !important;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        #alerts-grid, #search-displays-grid, #search-tasks-grid,
+        #search-calibration-grid, #due-tasks-grid, #facility-workgroups-grid,
+        #workgroup-workstations-grid, #workstation-displays-grid
+    ) .pl-editorial-table > tbody > tr > td:last-child :is(button,a) svg {
+        width:15px !important;
+        height:15px !important;
+        flex:none;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        #alerts-grid, #search-displays-grid, #search-tasks-grid,
+        #search-calibration-grid, #due-tasks-grid, #facility-workgroups-grid,
+        #workgroup-workstations-grid, #workstation-displays-grid
+    ) .pl-editorial-table > tbody > tr > td:last-child :is(button,a):hover {
+        color:#007c9c !important;
+        background:#eaf5f8 !important;
+        border-color:#b7d2dc !important;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        #alerts-grid, #search-displays-grid, #search-tasks-grid,
+        #search-calibration-grid, #due-tasks-grid, #facility-workgroups-grid,
+        #workgroup-workstations-grid, #workstation-displays-grid
+    ) .pl-editorial-table > tbody > tr > td:last-child :is(button,a):focus-visible {
+        outline:2px solid #007c9c !important;
+        outline-offset:2px;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content #facility-workgroups-grid .pl-editorial-table > tbody > tr > td:last-child button {
+        width:auto !important;
+        padding:4px 8px !important;
+        white-space:nowrap;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        #alerts-grid, #search-displays-grid, #search-tasks-grid,
+        #search-calibration-grid, #due-tasks-grid, #facility-workgroups-grid
+    ) .pl-editorial-table > tbody > tr > td:last-child :is([aria-label^="Delete"], [onclick^="deleteFacilityWorkgroup"]) {
+        color:#c13952 !important;
+    }
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        #alerts-grid, #search-displays-grid, #search-tasks-grid,
+        #search-calibration-grid, #due-tasks-grid, #facility-workgroups-grid
+    ) .pl-editorial-table > tbody > tr > td:last-child :is([aria-label^="Delete"], [onclick^="deleteFacilityWorkgroup"]):hover {
+        background:#fff1f4 !important;
+        border-color:#ebbbc5 !important;
+    }
+
+    /* These menus are portaled to body or the top layer. Keep their existing
+       positioning, visibility, permissions and keyboard handlers intact. */
+    body.theme-lum[data-compact-desktop] :is(
+        #facility-action-menu, #workgroup-action-menu, #workstation-action-menu,
+        #display-action-menu, #user-action-menu, #desktop-global-action-menu,
+        #scheduler-floating-action-menu, #calibration-floating-action-menu,
+        #dashboard-task-actions-menu
+    ) {
+        box-sizing:border-box;
+        width:190px !important;
+        max-width:calc(100vw - 24px) !important;
+        padding:4px !important;
+        border:1px solid #d9e2ea !important;
+        border-radius:8px !important;
+        background:#fff !important;
+        color:#233347 !important;
+        box-shadow:0 6px 18px #2333471a !important;
+        font-family:inherit;
+        font-size:12px !important;
+        line-height:17px !important;
+    }
+    body.theme-lum[data-compact-desktop] :is(
+        #facility-action-menu, #workgroup-action-menu, #workstation-action-menu,
+        #display-action-menu, #user-action-menu, #desktop-global-action-menu,
+        #scheduler-floating-action-menu, #calibration-floating-action-menu,
+        #dashboard-task-actions-menu
+    ) > :is(button,a) {
+        box-sizing:border-box;
+        width:100%;
+        min-height:32px !important;
+        height:auto;
+        margin:0 !important;
+        padding:7px 9px !important;
+        gap:8px !important;
+        border:0 !important;
+        border-radius:5px !important;
+        background:transparent;
+        font-family:inherit;
+        font-size:12px !important;
+        font-weight:500 !important;
+        line-height:17px !important;
+        text-align:left;
+        white-space:normal !important;
+        overflow-wrap:anywhere;
+        box-shadow:none !important;
+        transition:background-color 160ms ease,color 160ms ease;
+    }
+    body.theme-lum[data-compact-desktop] :is(
+        #facility-action-menu, #workgroup-action-menu, #workstation-action-menu,
+        #display-action-menu, #user-action-menu, #desktop-global-action-menu,
+        #scheduler-floating-action-menu, #calibration-floating-action-menu,
+        #dashboard-task-actions-menu
+    ) > :is(button,a):hover { background:#eaf5f8 !important; }
+    body.theme-lum[data-compact-desktop] :is(
+        #facility-action-menu, #workgroup-action-menu, #workstation-action-menu,
+        #display-action-menu, #user-action-menu, #desktop-global-action-menu,
+        #scheduler-floating-action-menu, #calibration-floating-action-menu,
+        #dashboard-task-actions-menu
+    ) > :is(button,a):focus-visible {
+        background:#eaf5f8 !important;
+        outline:2px solid #007c9c !important;
+        outline-offset:-2px !important;
+    }
+    body.theme-lum[data-compact-desktop] :is(
+        #facility-action-menu, #workgroup-action-menu, #workstation-action-menu,
+        #display-action-menu, #user-action-menu, #desktop-global-action-menu,
+        #scheduler-floating-action-menu, #calibration-floating-action-menu,
+        #dashboard-task-actions-menu
+    ) svg { width:15px !important; height:15px !important; flex:none; }
+
+    body.theme-lum[data-compact-desktop] :is(
+        #facility-action-delete, #workgroup-action-delete,
+        #workstation-action-delete, #display-action-delete, #user-action-delete,
+        #desktop-global-action-menu [data-desktop-global-action=delete],
+        #scheduler-floating-action-menu [data-scheduler-task-delete-action],
+        #calibration-floating-action-menu [data-calibration-task-delete],
+        #dashboard-task-actions-menu [data-dashboard-due-task-delete]
+    ) { color:#c13952 !important; }
+    body.theme-lum[data-compact-desktop] :is(
+        #facility-action-delete, #workgroup-action-delete,
+        #workstation-action-delete, #display-action-delete, #user-action-delete,
+        #desktop-global-action-menu [data-desktop-global-action=delete],
+        #scheduler-floating-action-menu [data-scheduler-task-delete-action],
+        #calibration-floating-action-menu [data-calibration-task-delete],
+        #dashboard-task-actions-menu [data-dashboard-due-task-delete]
+    ):hover { background:#fff1f4 !important; }
+
+    /* The generic task-information surface is shared by Scheduler, Calibrate
+       Display and task links. Match the compact panes without altering data. */
+    body.theme-lum[data-compact-desktop] #task-information-drawer {
+        inset:12px 12px 12px auto;
+        height:calc(100dvh - 24px);
+        border-radius:12.6px;
+        color:#233347;
+        font-size:12px;
+        line-height:17px;
+    }
+    body.theme-lum[data-compact-desktop] #task-information-drawer::backdrop {
+        background:#18293e60;
+        backdrop-filter:none;
+        -webkit-backdrop-filter:none;
+    }
+    body.theme-lum[data-compact-desktop] #task-information-drawer > header {
+        padding:18px 22px;
+        gap:16px;
+        background:#f5f7f9;
+        border-color:#d9e2ea;
+    }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-eyebrow {
+        margin:0 0 5px;
+        font-size:11px;
+        line-height:15px;
+        font-weight:500;
+        letter-spacing:.5px;
+    }
+    body.theme-lum[data-compact-desktop] #task-information-drawer h2 {
+        font-size:18px;
+        line-height:24px;
+        font-weight:600;
+        letter-spacing:-.2px;
+    }
+    body.theme-lum[data-compact-desktop] #task-information-drawer [data-task-subtitle] {
+        margin-top:5px;
+        font-size:12px;
+        line-height:17px;
+        color:#607184;
+    }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-drawer-body { padding:18px 22px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-detail-section { margin-top:18px; padding-top:16px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-detail-section h3 { margin-bottom:10px; font-size:13px; line-height:18px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-facts { gap:14px 18px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer :is(.sync-facts dt,.sync-location span,.sync-help) { font-size:11px; line-height:16px; color:#607184; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer :is(.sync-facts dd,.sync-state-overview > div > span:first-child,.sync-location li,.sync-evidence-link,.sync-text-link) { font-size:12px; line-height:17px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-facts dd { margin-top:4px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-state-overview { gap:8px; padding:12px; border:1px solid #e8edf1; border-radius:5px; background:#f5f7f9; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer .sync-state { min-height:20px; padding:2px 7px; font-size:11px; line-height:16px; border-radius:4px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer > footer { gap:8px; padding:12px 22px; border-color:#d9e2ea; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer > footer > span { font-size:11px; line-height:15px; color:#607184; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer > footer > button { height:32px; padding:6px 11px; border-radius:5px; font-size:12px; line-height:18px; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer > header > button { display:grid; place-items:center; width:28px; height:28px; padding:0; flex:none; border-radius:5px; font-size:20px; line-height:1; }
+    body.theme-lum[data-compact-desktop] #task-information-drawer :is(button,a):focus-visible { outline:2px solid #007c9c; outline-offset:2px; }
+
+    /* Keep the existing urgency illustration and detail hierarchy. Only the
+       shared pane frame and footer controls need matching dimensions. */
+    body.theme-lum[data-compact-desktop] #dashboard-task-detail-modal [data-dashboard-task-overlay] { backdrop-filter:none; -webkit-backdrop-filter:none; }
+    body.theme-lum[data-compact-desktop] #dashboard-task-detail-modal .dashboard-task-detail-panel { inset:12px 12px 12px auto; border-radius:12.6px; }
+    body.theme-lum[data-compact-desktop] #dashboard-task-detail-modal .dashboard-task-detail-footer { gap:8px; padding:12px 20px; }
+    body.theme-lum[data-compact-desktop] #dashboard-task-detail-modal .dashboard-task-detail-footer button { min-height:32px; padding:6px 11px; border-radius:5px; font-size:12px; line-height:18px; }
+}
+
+@media (min-width:1024px) and (prefers-reduced-motion:reduce) {
+    body.theme-lum[data-compact-desktop] #desktop-main-content :is(
+        .facility-row-action, .workgroup-row-action, .workstation-row-action,
+        .display-row-action, [data-user-action], [data-scheduler-task-toggle],
+        [data-calibration-task-toggle], .dashboard-task-icon-action
+    ) { transition:none; }
+}

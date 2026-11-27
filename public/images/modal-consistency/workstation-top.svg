@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="11.1285" height="8.05862" viewBox="0 0 11.1285 8.05862" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group 122144">
+<path id="Union" d="M7.70141 7.7802C7.77815 7.7802 7.84009 7.84312 7.84009 7.91985C7.83987 7.9964 7.77801 8.05852 7.70141 8.05852H3.48755C3.41095 8.05852 3.34812 7.9964 3.3479 7.91985C3.3479 7.84312 3.41081 7.7802 3.48755 7.7802H4.83032V5.55755H6.35864V7.7802H7.70141Z" fill="#003CFF"/>
+<foreignObject x="-29.9999" y="-30" width="71.1284" height="66.9073"><div xmlns="http://www.w3.org/1999/xhtml" style="backdrop-filter:blur(15px);clip-path:url(#bgblur_0_0_31_clip_path);height:100%;width:100%"></div></foreignObject><path id="Rectangle 68" data-figma-bg-blur-radius="30" d="M9.68711e-05 0.383738C9.68711e-05 0.171805 0.171902 0 0.383834 0H10.7447C10.9567 0 11.1285 0.171805 11.1285 0.383737V6.52353C11.1285 6.73547 10.9567 6.90727 10.7447 6.90727H0.383834C0.171902 6.90727 9.68711e-05 6.73547 9.68711e-05 6.52353V0.383738Z" fill="url(#paint0_linear_0_31)" fill-opacity="0.3"/>
+</g>
+<defs>
+<clipPath id="bgblur_0_0_31_clip_path" transform="translate(29.9999 30)"><path d="M9.68711e-05 0.383737C9.68711e-05 0.171805 0.171902 0 0.383834 0H10.7447C10.9567 0 11.1285 0.171805 11.1285 0.383737V6.52353C11.1285 6.73547 10.9567 6.90727 10.7447 6.90727H0.383834C0.171902 6.90727 9.68711e-05 6.73547 9.68711e-05 6.52353V0.383737Z"/>
+</clipPath><linearGradient id="paint0_linear_0_31" x1="1.19096" y1="0.637278" x2="10.1725" y2="8.12984" gradientUnits="userSpaceOnUse">
+<stop stop-color="#5A81FF" stop-opacity="0.9"/>
+<stop offset="0.447036" stop-color="#567DFF" stop-opacity="0.955296"/>
+<stop offset="1" stop-color="#4E78FF" stop-opacity="0.9"/>
+</linearGradient>
+</defs>
+</svg>

@@ -1,0 +1,573 @@
+/* Schedules and results share the workspace type and colour scales. */
+body.clean-operations #main :is(.task-tabs, .reports-tabs) {
+  gap: 8px 20px;
+  overflow: visible;
+}
+
+body.clean-operations #main :is(.task-tabs, .reports-tabs) a,
+body.clean-operations #main :is(.task-tabs, .reports-tabs) a[aria-current="page"] {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 6px 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pc-muted);
+  white-space: normal;
+}
+
+body.clean-operations #main :is(.task-tabs, .reports-tabs) a[aria-current="page"] {
+  border-bottom-color: var(--pc-accent);
+  color: var(--pc-accent);
+  font-weight: 650;
+}
+
+#main :is(.task-tabs, .reports-tabs) a > span {
+  padding: 0;
+  background: transparent;
+  color: var(--pc-muted);
+  opacity: 1;
+}
+
+#main .task-toolbar-note,
+#main .reports-summary {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--pc-muted);
+  font-size: 12px;
+}
+
+#main .task-toolbar-note > span:last-child,
+#main .reports-summary > small {
+  display: inline;
+  color: inherit;
+}
+
+#main .task-list {
+  border-color: var(--pc-line);
+  border-radius: var(--pc-radius);
+}
+
+#main :is(.task-list-heading, .task-list-row) {
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 16px;
+  gap: 12px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+
+#main .task-list-heading {
+  background: var(--pc-tint);
+  color: var(--pc-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#main :is(.task-list-heading > span:nth-child(3), .task-list-row .task-next) {
+  display: block;
+}
+
+#main .task-list-row {
+  color: var(--pc-ink);
+  border-radius: 0;
+  border-color: var(--pc-line);
+}
+
+#main .task-list-icon {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--pc-accent);
+}
+
+#main .task-list-row :is(.task-identity, .task-schedule) small {
+  color: var(--pc-muted);
+  font-size: 12px;
+}
+
+#main .task-list .task-state {
+  max-width: 100%;
+  border: 1px solid var(--pc-line);
+  background: var(--pc-paper);
+  color: var(--pc-ink);
+  white-space: normal;
+}
+
+#main .task-list .task-state.tone-success {
+  color: #236444;
+}
+
+#main .task-list .task-state.tone-warning {
+  color: #79501f;
+}
+
+#main .task-empty {
+  justify-items: start;
+  align-items: flex-start;
+  padding: var(--pc-space);
+  text-align: left;
+}
+
+/* The shared table tools add fixed column widths in the DOM. Keep their order
+   and visibility while fitting the table to the workspace. */
+#main .reports-category-bar {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+#main .reports-category-bar > .text-button {
+  display: inline-flex;
+}
+
+#main .reports-summary strong {
+  color: var(--pc-ink);
+  font-size: 13px;
+}
+
+#main .reports-results {
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+#main .reports-results .tw-workspace {
+  border-radius: var(--pc-radius);
+}
+
+#main .reports-results .tw-rail {
+  justify-content: flex-start;
+}
+
+#main .reports-results .tw-tool:not(:disabled) {
+  color: var(--pc-muted);
+}
+
+#main .reports-table {
+  width: 100%;
+  min-width: 0 !important;
+  table-layout: fixed;
+}
+
+#main .reports-table col {
+  width: auto !important;
+}
+
+#main .reports-table [data-tw-cell="c0"] {
+  width: 24% !important;
+}
+
+#main .reports-table [data-tw-cell="c5"] {
+  width: 48px !important;
+  padding-inline: 6px !important;
+}
+
+#main .reports-table :is(th, td) {
+  padding-inline: clamp(8px, 1.1vw, 16px) !important;
+  color: var(--pc-ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#main .reports-table th {
+  background: var(--pc-tint) !important;
+  font-weight: 600;
+}
+
+#main .reports-table td small,
+#main .reports-table .reports-unlinked {
+  color: var(--pc-muted);
+}
+
+#main .reports-table .report-open {
+  width: 100%;
+}
+
+#main .reports-table .text-button {
+  min-height: 0;
+  padding-block: 2px;
+  line-height: 1.45;
+}
+
+#main .reports-table .reports-empty {
+  padding: var(--pc-space);
+  text-align: left;
+}
+
+/* Standalone and device-scoped report histories use the same filter and list. */
+#main .op-history-surface .history-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)) auto auto;
+  align-items: end;
+  gap: 12px;
+}
+
+#main .op-history-surface .history-toolbar :is(label, input, .pc-control-button) {
+  min-width: 0;
+}
+
+#main .op-history-surface .history-toolbar .pc-control-button {
+  height: auto;
+  min-height: 38px;
+  gap: 6px;
+  padding-block: 8px;
+}
+
+#main .op-history-surface .history-toolbar .pc-control-button > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#main .op-history-surface .list-range {
+  color: var(--pc-muted);
+}
+
+#main .op-help summary {
+  color: var(--pc-muted);
+}
+
+#main .op-history-surface .op-report-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) max-content 16px;
+  grid-template-areas: "name date status arrow";
+  overflow-wrap: anywhere;
+}
+
+#main .op-history-surface .op-report-symbol { display: none; }
+#main .op-history-surface .op-report-name { grid-area: name; }
+#main .op-history-surface .op-report-row time { grid-area: date; }
+#main .op-history-surface .op-report-row .op-status { grid-area: status; }
+#main .op-history-surface .op-report-row > svg { grid-area: arrow; }
+
+#main .op-history-surface .history-list {
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+  overflow: hidden;
+}
+
+#main .op-history-surface .profile-event-row {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  border-color: var(--pc-line);
+}
+
+#main .op-history-surface .profile-event-row:last-child {
+  border-bottom: 0;
+}
+
+#main :is(.op-history-surface, .reports-page) .pagination {
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--pc-muted);
+}
+
+/* Evidence first: report scores form one strip, beside the reference context. */
+#main .detail-heading {
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+#main .detail-heading .heading-actions {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#main .detail-heading .heading-actions :is(button, a) {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+#main .result-banner {
+  align-items: flex-start;
+  border-width: 0 0 0 3px;
+  border-radius: 0;
+  padding: 12px 16px;
+}
+
+#main .result-banner strong {
+  font-size: 14px;
+}
+
+#main .result-banner p {
+  font-size: 13px;
+}
+
+#main .report-task-context {
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--pc-line);
+  border-radius: 0;
+  gap: 4px 16px;
+  margin: 8px 0 16px;
+  padding: 4px 0 8px;
+}
+
+#main .report-task-context .text-button {
+  padding-inline: 0;
+}
+
+#main :is(.report-task-context, .report-check) small {
+  color: var(--pc-muted);
+}
+
+#main .report-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 16px 0 24px;
+  padding: 0;
+  border-block: 1px solid var(--pc-line);
+  background: var(--pc-paper);
+}
+
+#main .report-metric {
+  min-width: 0;
+  padding: 12px 16px;
+  border-color: var(--pc-line);
+  overflow-wrap: anywhere;
+}
+
+#main .report-metric:first-child {
+  padding-inline: 16px;
+}
+
+#main .report-metric strong {
+  margin-top: 4px;
+  color: var(--pc-ink);
+  font-size: clamp(20px, 2.6vw, 32px);
+  line-height: 1.15;
+}
+
+#main .report-metric :is(.metric-label, small) {
+  color: var(--pc-muted);
+  font-size: 12px;
+}
+
+#main .report-metric.alert strong {
+  color: #87521e;
+}
+
+#main .detail-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(224px, 0.31fr);
+  gap: var(--pc-space);
+  align-items: start;
+}
+
+#main .detail-layout > * {
+  min-width: 0;
+}
+
+#main .detail-layout .chart-panel {
+  border-color: var(--pc-line);
+  border-radius: var(--pc-radius);
+  padding: var(--pc-space);
+}
+
+#main .chart-top,
+#main .chart-legend {
+  flex-wrap: wrap;
+}
+
+#main .chart-foot,
+#main .chart-legend :is(button, span) {
+  color: var(--pc-muted);
+}
+
+#main .chart-top .segmented {
+  background: var(--pc-tint);
+  border-color: var(--pc-line);
+}
+
+#main .chart-top .segmented button {
+  color: var(--pc-muted);
+}
+
+#main .chart-top .segmented button.active {
+  background: var(--pc-paper);
+  color: var(--pc-accent);
+}
+
+#main .graph text {
+  fill: var(--pc-muted);
+  font-size: 12px;
+}
+
+#main .detail-layout .context-panel {
+  display: block;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 2px solid var(--pc-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+#main .context-panel :is(dd, dt) {
+  overflow-wrap: anywhere;
+}
+
+#main :is(.step-table, .measurement-table) {
+  table-layout: fixed;
+}
+
+#main :is(.step-table, .measurement-table) :is(th, td) {
+  color: var(--pc-ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 12px;
+}
+
+#main :is(.step-table, .measurement-table) th {
+  background: var(--pc-tint);
+}
+
+#main .step-table td.outside {
+  color: #87521e;
+}
+
+#main .generic-report {
+  padding: var(--pc-space);
+  border-radius: var(--pc-radius);
+}
+
+@media (max-width: 1100px) {
+  #main .op-history-surface .history-toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  #main .detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  #main .task-list-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) 16px;
+    grid-template-areas: "identity identity arrow" "schedule next next" "delivery delivery delivery";
+    gap: 8px 12px;
+  }
+
+  #main .task-list-row .task-identity { grid-area: identity; }
+  #main .task-list-row .task-schedule { grid-area: schedule; }
+  #main .task-list-row .task-next { grid-area: next; }
+  #main .task-list-row .task-delivery { grid-area: delivery; }
+  #main .task-list-row > svg { grid-area: arrow; }
+
+  #main .op-history-surface .op-report-row {
+    grid-template-columns: minmax(0, 1fr) max-content 16px;
+    grid-template-areas: "name status arrow" "date status arrow";
+  }
+
+  #main .report-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #main .report-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--pc-line);
+  }
+
+  #main .report-metric:nth-child(odd) {
+    border-inline-start: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  #main .reports-results .tw-workspace {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #main .reports-results .tw-rail {
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
+    padding: 0 4px;
+    border-right: 0;
+    border-bottom: 1px solid var(--pc-line);
+  }
+
+  #main .reports-results .tw-separator {
+    block-size: 16px;
+    margin: 0 2px;
+    border: 0;
+    border-inline-start: 1px solid var(--pc-line);
+  }
+
+  #main .reports-results .tw-pane {
+    inset: 45px 0 0;
+    width: auto;
+  }
+
+  #main .reports-table > colgroup {
+    display: none;
+  }
+
+  #main .reports-table tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 12px 10px;
+  }
+
+  #main .reports-table tbody :is(td, [data-tw-cell]) {
+    grid-area: auto;
+    align-self: start;
+    justify-self: stretch;
+    width: auto !important;
+    min-width: 0;
+    padding: 0 !important;
+    overflow: visible;
+  }
+
+  #main .reports-table tbody td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  #main .reports-table .report-title-link {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+
+  #main .reports-table .report-cell-open {
+    justify-self: end;
+  }
+
+  #main .reports-table .report-open {
+    width: 32px;
+    margin-inline-start: auto;
+  }
+
+  #main .op-history-surface .history-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #main .op-history-surface .history-toolbar .filter-search {
+    grid-column: 1 / -1;
+  }
+
+  #main .op-history-surface .history-toolbar > :is(button, a) {
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  #main .graph text {
+    font-size: 21px;
+  }
+
+  #main :is(.step-table, .measurement-table) :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  #main :is(.step-table, .measurement-table) th {
+    overflow-wrap: normal;
+    font-size: 11px;
+  }
+
+  #main .generic-report .step-table th:first-child {
+    width: 30%;
+  }
+}

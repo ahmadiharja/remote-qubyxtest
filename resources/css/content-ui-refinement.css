@@ -1,0 +1,267 @@
+/* Operational content contract: neutral reading surfaces, clear hierarchy,
+   semantic statuses and density appropriate to each page family. */
+body.app-body {
+    --workspace-table-head: #f6f8fb;
+    --workspace-table-head-line: #e1e8f0;
+    --workspace-toolbar: #f6f8fb;
+    --workspace-line: #e1e8f0;
+    --ui-surface: #fff;
+    --ui-surface-soft: #f6f8fb;
+    --ui-surface-hover: #f0f6fb;
+    --ui-border: #e1e8f0;
+    --ui-text: #25354b;
+    --ui-title: #142238;
+    --ui-muted: #5d6e84;
+    --ui-accent: #087eb6;
+    --ui-focus: #148cbd;
+    --ui-success-bg: #e9f6ef;
+    --ui-success-text: #14774c;
+    --ui-danger-bg: #fcecf0;
+    --ui-danger-text: #b72c4a;
+    --ui-warning-bg: #fff4df;
+    --ui-warning-text: #98610d;
+    --ui-info-bg: #eaf4fb;
+    --ui-info-text: #096a9d;
+}
+body.app-body.theme-chroma {
+    --workspace-table-head: #182334;
+    --workspace-table-head-line: #304057;
+    --workspace-toolbar: #182334;
+    --workspace-line: #304057;
+    --ui-surface: #111827;
+    --ui-surface-soft: #182334;
+    --ui-surface-hover: #203047;
+    --ui-border: #304057;
+    --ui-text: #d8e2f0;
+    --ui-title: #f3f7fd;
+    --ui-muted: #acbbcf;
+    --ui-accent: #70c9ef;
+    --ui-focus: #67c9ee;
+    --ui-success-bg: #143d31;
+    --ui-success-text: #83dab5;
+    --ui-danger-bg: #492338;
+    --ui-danger-text: #ffabc0;
+    --ui-warning-bg: #44371e;
+    --ui-warning-text: #f1cd88;
+    --ui-info-bg: #193a51;
+    --ui-info-text: #91d6f8;
+    --type-color-label: #b4c3d8;
+    --type-color-muted: #acbbcf;
+}
+
+body.app-body #desktop-main-content .ui-content-flow { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+body.app-body #desktop-main-content .ui-filter-panel { display: grid; align-items: end; gap: 12px; padding: 14px 16px; }
+body.app-body #desktop-main-content .qa-filter-panel { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+body.app-body #desktop-main-content .ui-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 14px 16px; border-bottom: 1px solid var(--ui-border); }
+.ui-section-heading p { margin: 3px 0 0; }
+.ui-result-count { color: var(--ui-muted); font-size: var(--type-small); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ui-table-primary { color: var(--ui-title); font-weight: 500; }
+.ui-table-secondary { display: block; color: var(--ui-muted); font-size: var(--type-small); line-height: 1.45; }
+.ui-truncate { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-date { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.ui-table-scroll-hint { display: none; margin: 0; padding: 8px 16px; color: var(--ui-muted); font-size: var(--type-small); }
+.ui-active-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 8px; background: var(--ui-info-bg); color: var(--ui-info-text); font-size: var(--type-small); }
+.ui-active-filter a { display: inline-flex; align-items: center; gap: 5px; }
+.ui-active-filter svg { width: 14px; height: 14px; }
+.ui-detail-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 4px 8px; border: 1px solid var(--ui-border); border-radius: 6px; background: var(--ui-surface); color: var(--ui-accent); font-size: var(--type-small); cursor: pointer; white-space: nowrap; }
+.ui-detail-button svg { width: 14px; height: 14px; transition: transform 150ms ease; }
+.ui-detail-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ui-detail-button:hover { background: var(--ui-surface-hover); }
+.ui-icon-button { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border: 1px solid var(--ui-border); border-radius: 6px; background: var(--ui-surface); color: var(--ui-muted); cursor: pointer; }
+.ui-icon-button svg { width: 16px; height: 16px; }
+:is(.ui-detail-button,.ui-icon-button,.qa-summary-card):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+[data-ui-disclosure-panel][hidden] { display: none !important; }
+.ui-empty-state { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7px; padding: 26px 16px; text-align: center; color: var(--ui-muted); font-size: var(--type-small); }
+.ui-empty-state > svg { width: 28px; height: 28px; margin-bottom: 3px; color: var(--ui-accent); opacity: .7; }
+.ui-empty-state strong { color: var(--ui-title); font-size: var(--type-body); font-weight: 500; }
+.ui-empty-state > span, .ui-empty-state > p { max-width: 62ch; margin: 0; }
+.ui-empty-state a, .ui-empty-state button { margin-top: 5px; }
+.ui-table-error { color: var(--ui-danger-text); }
+
+/* Keep directory rows efficient; only the shared table chrome changes here. */
+body.app-body #desktop-main-content :is(.op-table,.facility-table,.workgroup-table,.workstation-table,.display-table,.users-table,.history-table,.scheduler-table,.calibration-table,.gridjs-table,.dashboard-editorial-table) {
+    color: var(--ui-text); background: var(--ui-surface); font-variant-numeric: tabular-nums;
+}
+body.app-body #desktop-main-content :is(.op-table,.facility-table,.workgroup-table,.workstation-table,.display-table,.users-table,.history-table,.scheduler-table,.calibration-table,.gridjs-table,.dashboard-editorial-table) th {
+    height: 40px; padding: 10px 14px; background: var(--ui-surface-soft); border-color: var(--ui-border); text-transform: none; letter-spacing: 0 !important; color: var(--ui-muted) !important; vertical-align: middle;
+}
+body.app-body #desktop-main-content :is(.op-table,.facility-table,.workgroup-table,.workstation-table,.display-table,.users-table,.history-table,.scheduler-table,.calibration-table,.gridjs-table,.dashboard-editorial-table) tbody td {
+    background: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-border);
+}
+body.app-body #desktop-main-content :is(.op-table,.facility-table,.workgroup-table,.workstation-table,.display-table,.users-table,.history-table,.scheduler-table,.calibration-table,.gridjs-table,.dashboard-editorial-table) tbody tr:not(.is-selected):not([aria-selected="true"]):is(:hover,:focus-within) > td { background: var(--ui-surface-hover); }
+body.app-body #desktop-main-content :is(.op-table,.facility-table,.workgroup-table,.workstation-table,.display-table,.users-table,.history-table,.scheduler-table,.calibration-table,.gridjs-table,.dashboard-editorial-table) :is(a,button,summary):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+body.app-body #desktop-main-content :is(.facility-table-footer,.workgroup-table-footer,.workstation-table-footer,.display-table-footer,.users-table-footer,.history-table-footer,.scheduler-table-footer,.calibration-table-footer,.enterprise-table-pagination,.gridjs-footer) { background: var(--ui-surface-soft); border-color: var(--ui-border); color: var(--ui-muted); }
+body.app-body #desktop-main-content :is(.facility-page-btn,.workgroup-page-btn,.workstation-page-btn,.display-page-btn,.users-page-btn,.history-page-btn,.scheduler-page-btn,.calibration-page-btn,.enterprise-table-page-button) { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; border-radius: 6px; border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-text); padding: 4px 10px; font-size: var(--type-small); font-weight: 400; }
+body.app-body #desktop-main-content :is(.facility-page-btn,.workgroup-page-btn,.workstation-page-btn,.display-page-btn,.users-page-btn,.history-page-btn,.scheduler-page-btn,.calibration-page-btn,.enterprise-table-page-button):disabled { color: var(--ui-muted); opacity: .55; cursor: default; }
+body.app-body #desktop-main-content :is(.facility-page-btn,.workgroup-page-btn,.workstation-page-btn,.display-page-btn,.users-page-btn,.history-page-btn,.scheduler-page-btn,.calibration-page-btn,.enterprise-table-page-button):is(:hover,:focus-visible):not(:disabled) { background: var(--ui-surface-hover); color: var(--ui-accent); border-color: var(--ui-accent); }
+body.app-body #desktop-main-content :is(.op-btn,.op-input,.enterprise-select-trigger) { min-height: 40px; border-radius: 8px; }
+body.app-body #desktop-main-content .op-label { color: var(--ui-muted); font-size: var(--type-small); letter-spacing: 0; }
+body.app-body #desktop-main-content .op-muted { color: var(--ui-muted); }
+body.app-body #desktop-main-content :is(.op-badge,.ui-status-badge) { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 2px 8px; border: 0; border-radius: 5px; background: var(--ui-surface-soft); color: var(--ui-muted); font-size: var(--type-caption); font-weight: 500; line-height: 1.4; white-space: nowrap; }
+body.app-body #desktop-main-content :is(.op-badge,.ui-status-badge):is([data-tone="good"],[data-tone="success"]) { background: var(--ui-success-bg); color: var(--ui-success-text); }
+body.app-body #desktop-main-content :is(.op-badge,.ui-status-badge):is([data-tone="bad"],[data-tone="danger"]) { background: var(--ui-danger-bg); color: var(--ui-danger-text); }
+body.app-body #desktop-main-content :is(.op-badge,.ui-status-badge):is([data-tone="warn"],[data-tone="warning"]) { background: var(--ui-warning-bg); color: var(--ui-warning-text); }
+body.app-body #desktop-main-content :is(.op-badge,.ui-status-badge)[data-tone="info"] { background: var(--ui-info-bg); color: var(--ui-info-text); }
+
+/* QA: short scan rows, with the complete evidence retained in an expandable row. */
+body.app-body #desktop-main-content .qa-summary-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+body.app-body #desktop-main-content .qa-summary-card { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 84px; padding: 12px 16px; color: var(--ui-title); text-decoration: none; box-shadow: var(--card-experiment-shadow); }
+body.app-body #desktop-main-content .qa-overview .qa-summary-card { min-height: 84px; padding: 12px 16px; }
+body.app-body #desktop-main-content .qa-summary-card .qa-summary-symbol { position: static; flex: none; width: 36px; height: 36px; border-radius: 9px; }
+.qa-summary-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+body.app-body #desktop-main-content .qa-summary-card .qa-summary-value { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.1; }
+.qa-summary-action { width: 15px; height: 15px; margin-left: auto; color: var(--ui-muted); opacity: .55; }
+body.app-body #desktop-main-content .qa-summary-card:hover { background: var(--ui-surface-hover); }
+body.app-body #desktop-main-content .qa-overview .qa-summary-card[data-active="true"] { box-shadow: inset 0 -2px 0 var(--ui-accent),var(--card-experiment-shadow); }
+.qa-evidence-panel { overflow: hidden; }
+.qa-evidence-table { min-width: 1180px; table-layout: fixed; }
+.qa-col-display { width: 18%; }.qa-col-scope { width: 16%; }.qa-col-clinical { width: 10%; }.qa-col-result { width: 10%; }.qa-col-schedule { width: 13%; }.qa-col-contact { width: 13%; }.qa-col-policy { width: 12%; }.qa-col-details { width: 8%; }
+body.app-body #desktop-main-content .qa-evidence-table tbody td { padding: 11px 12px; vertical-align: middle; }
+.qa-evidence-table .ui-date { margin-top: 4px; font-size: var(--type-small); }
+.qa-evidence-table a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.qa-evidence-table .ui-table-primary { font-weight: 500; text-decoration: none; }
+.qa-evidence-table .ui-clinical-use { font-size: var(--type-small); }
+.qa-test-count { margin-top: 4px; font-size: var(--type-caption); white-space: nowrap; }
+body.app-body #desktop-main-content .qa-evidence-row > td { padding: 0; }
+.qa-evidence-detail { margin: 8px 12px 12px; padding: 14px 16px; border-radius: 8px; background: var(--ui-surface-soft); }
+.qa-evidence-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.qa-evidence-detail-heading h3 { margin: 0; color: var(--ui-title); font-size: var(--type-body); }
+.qa-evidence-detail-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin: 0 0 14px; }
+.qa-evidence-detail-grid dt { margin-bottom: 5px; color: var(--ui-muted); font-size: var(--type-small); font-weight: 500; }
+.qa-evidence-detail-grid dd { margin: 0 0 4px; color: var(--ui-text); font-size: var(--type-small); overflow-wrap: anywhere; }
+
+/* Neutral cadence/type chips do not borrow the warning color of overdue tasks. */
+body.app-body #desktop-main-content .scheduler-task-pill { border-color: var(--ui-border); background: var(--ui-surface-soft); color: var(--ui-muted); border-radius: 5px; font-weight: 400; }
+body.app-body #desktop-main-content .scheduler-task-meta { gap: 5px; }
+body.app-body #desktop-main-content .scheduler-task-meta .scheduler-task-meta-separator { opacity: .55; }
+body.app-body #desktop-main-content :is(.task-workflow-heading,.task-workflow-compact) :is(input,.location-picker-trigger,.scheduler-table-filter-trigger,.task-display-control>button:first-child) { border-radius: 8px; }
+body.app-body #desktop-main-content :is(.scheduler-empty,.calibration-empty,.history-empty,.users-empty) { padding: 24px 16px; }
+body.app-body #desktop-main-content .history-table { table-layout: fixed; }
+body.app-body #desktop-main-content .history-table :is(th,td):nth-child(1) { width: 24%; }
+body.app-body #desktop-main-content .history-table :is(th,td):nth-child(2) { width: 13%; }
+body.app-body #desktop-main-content .history-table :is(th,td):nth-child(3) { width: 35%; }
+body.app-body #desktop-main-content .history-table tbody td { padding-top: 10px; padding-bottom: 10px; }
+body.app-body #desktop-main-content .history-scope-meta { flex-wrap: nowrap; overflow: hidden; gap: 4px; }
+.history-scope-meta-button { flex: 0 1 auto; overflow: hidden; }
+.history-scope-meta-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-pattern-label { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ui-review-disclosure > summary { list-style: none; }
+.ui-review-disclosure > summary::-webkit-details-marker { display: none; }
+.ui-review-form { min-width: 190px; max-width: 260px; padding-top: 10px; }
+.ui-review-form label { font-size: var(--type-small); }
+.ui-review-form form + form { padding-top: 10px; border-top: 1px solid var(--ui-border); }
+.ui-review-form .op-input { margin-bottom: 6px; }
+.ui-review-disclosure[open] > summary { color: var(--ui-accent); }
+.ui-event-metadata { margin-top: 5px; color: var(--ui-muted); font-size: var(--type-small); }
+.ui-event-metadata summary { cursor: pointer; width: fit-content; }
+.ui-event-metadata pre { max-width: 50ch; margin: 8px 0 0; padding: 10px; background: var(--ui-surface-soft); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--type-caption); }
+body.app-body #desktop-main-content .desktop-display-status-pill { min-height: 22px; border-radius: 5px; font-size: var(--type-caption); }
+body.app-body #desktop-main-content .desktop-display-status-pill.success { background: var(--ui-success-bg); color: var(--ui-success-text); }
+body.app-body #desktop-main-content .desktop-display-status-pill.danger { background: var(--ui-danger-bg); color: var(--ui-danger-text); }
+body.app-body #desktop-main-content :is(.facility-row-action,.workgroup-row-action,.workstation-row-action,.display-row-action,.users-row-action) { box-shadow: none; border-color: var(--ui-border); background: var(--ui-surface); color: var(--ui-muted); }
+body.app-body #desktop-main-content :is(.facility-row-action,.workgroup-row-action,.workstation-row-action,.display-row-action,.users-row-action):hover { background: var(--ui-surface-hover); color: var(--ui-title); }
+body.app-body #desktop-main-content :is(.desktop-display-issue-note,.desktop-display-updated-time) { color: var(--ui-muted); }
+
+/* Widget contents fit their saved GridStack cells; saved geometry is untouched. */
+body.app-body #desktop-main-content .my-dashboard .md-card-head { height: auto; min-height: 48px; margin-bottom: 10px; padding-bottom: 10px; }
+body.app-body #desktop-main-content .my-dashboard .md-card-body { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+body.app-body #desktop-main-content .my-dashboard .md-card-body > :is(.md-note,.md-link) { margin-top: 10px; padding-top: 0; }
+body.app-body #desktop-main-content .my-dashboard .md-label { margin-bottom: 7px; color: var(--ui-muted); }
+body.app-body #desktop-main-content .my-dashboard :is(.md-scope,.md-note,.md-empty-copy,.md-incident-meta) { color: var(--ui-muted); font-size: var(--type-small); line-height: 1.45; }
+body.app-body #desktop-main-content .my-dashboard .md-status-matrix { margin: 6px 0 0; border-spacing: 5px; }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-clock { height: 42px; color: #fff !important; }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-clock[data-contact="recent"] { background: var(--ui-info-bg); color: var(--ui-info-text) !important; }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-clock[data-contact="stale"] { background: var(--ui-warning-bg); color: var(--ui-warning-text) !important; }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-clock[data-contact="unknown"] { background: var(--ui-surface-soft); color: var(--ui-muted) !important; }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-clock svg { display: inline-block; width: 17px; height: 17px; vertical-align: middle; }
+.my-dashboard .md-contact-label { display: block; margin-top: 2px; font-size: var(--type-caption); font-weight: 500; }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-result[data-result="ok"] { background: var(--ui-success-bg); color: var(--ui-success-text); }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-result[data-result="not_ok"] { background: var(--ui-danger-bg); color: var(--ui-danger-text); }
+body.app-body #desktop-main-content .my-dashboard .md-matrix-count { background: var(--ui-surface-soft); color: var(--ui-text); }
+body.app-body #desktop-main-content .dashboard-page .dashboard-page-table .dashboard-editorial-table tbody td { padding-top: 12px; padding-bottom: 12px; }
+body.app-body #desktop-main-content .dashboard-page .dashboard-scope-path { flex-wrap: nowrap; overflow: hidden; }
+body.app-body #desktop-main-content .dashboard-failed-name-row { min-width: 0; }
+body.app-body #desktop-main-content .dashboard-page .dashboard-identity-copy { min-width: 0; }
+body.app-body #desktop-main-content .dashboard-page .dashboard-primary-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.app-body #desktop-main-content .dashboard-page .dashboard-identity-heading { flex-wrap: nowrap; }
+body.app-body #desktop-main-content .dashboard-page .dashboard-device-code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Workspace names and targets retain their selection/managed/drag state. */
+body.app-body #desktop-main-content .native-policy-kind-workspace { --np-muted: var(--ui-muted); }
+body.app-body #desktop-main-content .native-policy-card-main strong { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: var(--type-body); line-height: 1.4; overflow-wrap: anywhere; }
+body.app-body #desktop-main-content .np-card-summary { font-size: var(--type-small); }
+body.app-body #desktop-main-content .native-policy-card-count { color: var(--ui-muted); }
+body.app-body #desktop-main-content .native-policy-card-attach { min-height: 30px; padding-inline: 9px; border-radius: 6px; }
+body.app-body #desktop-main-content .native-policy-card-main:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 4px; }
+body.app-body #desktop-main-content .orgx-page :is(.op-muted,.orgx-section-copy) { color: var(--ui-muted); }
+body.app-body.theme-lum #desktop-main-content .orgx-installer .op-muted { color: #e4f2ff; }
+body.app-body #desktop-main-content .scope-explorer { --scope-line: var(--ui-border); --scope-ink: var(--ui-title); --scope-muted: var(--ui-muted); background: var(--ui-surface); }
+body.app-body #desktop-main-content .scope-tree-note { color: var(--ui-muted); }
+body.app-body #desktop-main-content .scope-facility-select, body.app-body #desktop-main-content .scope-search input { height: 40px; }
+body.app-body #desktop-main-content .scope-search svg { top: 12px; }
+body.app-body.theme-chroma #desktop-main-content :is(.scope-detail-pane,.scope-toast,.scope-dialog) { background: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-border); }
+body.app-body.theme-chroma #desktop-main-content :is(.scope-row,.scope-btn,.scope-state strong,.scope-detail-pane h2,.scope-detail-pane p,.scope-detail-row,.scope-row-name,.scope-row-meta) { color: var(--ui-text); }
+body.app-body.theme-chroma #desktop-main-content :is(.scope-row:hover,.scope-btn:hover) { background: var(--ui-surface-hover); }
+body.app-body.theme-chroma #desktop-main-content .scope-row.active { background: var(--ui-info-bg); box-shadow: inset 3px 0 var(--ui-accent); }
+body.app-body.theme-chroma #desktop-main-content .scope-btn { background: var(--ui-surface); border-color: var(--ui-border); }
+body.app-body #desktop-main-content :is(.scope-tree-heading,.scope-detail-row) { border-color: var(--ui-border); }
+body.app-body #desktop-main-content :is(.scope-tree-heading strong,.scope-tree-hint,.scope-detail-row > span) { color: var(--ui-muted); }
+body.app-body #desktop-main-content .scope-detail-row strong { color: var(--ui-text); }
+body.app-body.theme-chroma #desktop-main-content .scope-title-icon { background: var(--ui-info-bg); color: var(--ui-info-text); }
+
+/* Theme adapters for the older server views and dynamically rendered cells. */
+body.app-body.theme-chroma #desktop-main-content :is(.bg-white,.gridjs-tr,.gridjs-td) { background-color: var(--ui-surface); }
+body.app-body.theme-chroma #desktop-main-content :is(.bg-slate-50,.bg-gray-50,.bg-slate-100,.gridjs-th) { background-color: var(--ui-surface-soft); }
+body.app-body.theme-chroma #desktop-main-content :is(.text-slate-900,.text-gray-900,.text-gray-800,.text-slate-800,.text-slate-700,.text-gray-700,.text-gray-600) { color: var(--ui-text); }
+body.app-body.theme-chroma #desktop-main-content :is(.text-slate-500,.text-slate-400,.text-gray-500,.text-slate-600) { color: var(--ui-muted); }
+body.app-body.theme-chroma #desktop-main-content :is(.directory-controls,.task-create-steps,.task-workflow-row,.history-table-toolbar) { background: var(--ui-surface-soft); border-color: var(--ui-border); }
+body.app-body.theme-chroma #desktop-main-content :is(.enterprise-select-trigger,input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea) { background-color: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-border); }
+body.app-body.theme-chroma #desktop-main-content input::placeholder { color: var(--ui-muted); }
+body.app-body.theme-chroma #desktop-main-content .settings-current-password > span { color: var(--ui-text); }
+body.app-body.theme-chroma #desktop-main-content .op-btn-primary { background: #0877ab; border-color: #0877ab; color: #fff; }
+
+@media (max-width: 1199px) {
+    body.app-body #desktop-main-content .qa-filter-panel { grid-template-columns: repeat(3,minmax(0,1fr)) auto; }
+    body.app-body #desktop-main-content .qa-summary-card { padding: 12px; gap: 8px; }
+    .qa-evidence-detail-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .ui-table-scroll-hint { display: block; }
+}
+@media (max-width: 767px) {
+    body.app-body #desktop-main-content .qa-filter-panel { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    body.app-body #desktop-main-content .qa-summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .qa-summary-action { display: none; }
+    .ui-section-heading { align-items: flex-start; }
+    .ui-section-heading p { max-width: 40ch; }
+    .qa-evidence-detail-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+    body.app-body #desktop-main-content .qa-filter-panel { grid-template-columns: 1fr; }
+    body.app-body #desktop-main-content .qa-summary-card .qa-summary-symbol { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ui-detail-button svg { transition: none; }
+}
+@media (forced-colors: active) {
+    .qa-summary-card[data-active="true"] { outline: 2px solid Highlight; }
+    :is(.op-badge,.ui-status-badge) { border: 1px solid CanvasText; }
+}
+
+/* Assigned facility is readable scope information, with no dropdown affordance. */
+[data-fixed-facility]:is(input,button) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: default;
+    opacity: 1;
+    color: var(--ui-ink, #334155);
+    background: var(--ui-control-surface, #f8fafc);
+}
+.location-picker-fixed-facility {
+    min-width: 0;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #47617a;
+}

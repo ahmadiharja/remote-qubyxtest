@@ -1,0 +1,151 @@
+/* Reversible surface experiment. Remove its app.js import to restore the previous skin. */
+:root {
+    --card-experiment-canvas-light:
+        radial-gradient(ellipse 82% 78% at 4% 0%, #c3d9fb 0%, rgb(204 226 250 / 62%) 35%, transparent 72%),
+        radial-gradient(ellipse 68% 84% at 0% 100%, #e0cfe4 0%, rgb(224 205 226 / 58%) 38%, transparent 76%),
+        radial-gradient(ellipse 70% 60% at 55% 100%, rgb(194 217 250 / 78%) 0%, transparent 72%),
+        radial-gradient(ellipse 65% 95% at 100% 55%, rgb(234 225 244 / 70%) 0%, transparent 72%),
+        linear-gradient(125deg, #eff3fa 0%, #f7fbff 55%, #f3f0f7 100%);
+}
+
+body.app-body {
+    --card-experiment-canvas: var(--card-experiment-canvas-light);
+    --card-experiment-surface: #fff;
+    --card-experiment-shadow: 0 2px 5px rgb(35 48 73 / 3.5%), 0 10px 26px rgb(35 48 73 / 4.5%);
+    --card-experiment-shadow-small: 0 2px 7px rgb(35 48 73 / 4%);
+    --card-experiment-shadow-hover: 0 3px 7px rgb(35 48 73 / 4%), 0 12px 28px rgb(35 48 73 / 6%);
+    --card-experiment-list: #f5f7fb;
+}
+
+body.app-body.theme-chroma {
+    --card-experiment-canvas: linear-gradient(135deg, #10141e 0%, #111a23 52%, #102025 100%);
+    --card-experiment-surface: #111827;
+    --card-experiment-shadow: 0 2px 5px rgb(0 0 0 / 12%), 0 10px 26px rgb(0 0 0 / 18%);
+    --card-experiment-shadow-small: 0 2px 7px rgb(0 0 0 / 15%);
+    --card-experiment-shadow-hover: 0 3px 7px rgb(0 0 0 / 14%), 0 12px 28px rgb(0 0 0 / 22%);
+    --card-experiment-list: #0e1521;
+}
+
+/* The wash belongs to the content canvas behind the cards, throughout its scroll area. */
+body.app-body #desktop-page-stage {
+    background: var(--card-experiment-canvas);
+}
+
+/* Explicit outer surfaces: keep border width and card geometry, remove only the neutral ink. */
+body.app-body #desktop-main-content :is(
+    .bento-card, .bento-lum, .bento-chroma,
+    .op-panel,
+    .facility-table-shell, .workgroup-table-shell,
+    .workstation-directory-shell, .display-directory-shell,
+    .calibration-create-shell, .calibration-jobs-shell,
+    .scheduler-create-shell, .scheduler-jobs-shell, .scheduler-calendar-shell,
+    .history-create-shell, .history-jobs-shell, .users-jobs-shell,
+    .dashboard-calibrate-card, .qa-summary-card,
+    .native-policy-library, .native-policy-tree,
+    .dashboard-page > section.shadow-sm,
+    .site-settings-page aside > section,
+    .site-settings-page div.space-y-6 > section,
+    .alert-settings-page .alert-settings-surface,
+    .alert-settings-page > div[x-show].border,
+    .profile-settings-page > section,
+    .settings-editor > .grid > aside,
+    .settings-editor > .grid > section
+) {
+    border-color: transparent !important;
+    background-color: var(--card-experiment-surface);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--card-experiment-shadow);
+}
+
+/* GridStack's arrange mode retains its existing blue boundary and keyboard focus outline. */
+body.app-body #desktop-main-content .my-dashboard:not([data-arranging]) .grid-stack-item-content.md-card {
+    border-color: transparent;
+    background-color: var(--card-experiment-surface);
+    box-shadow: var(--card-experiment-shadow);
+}
+body.app-body #desktop-main-content .my-dashboard:not([data-arranging]) .grid-stack-item-content.md-card:is(:hover, :focus-within) {
+    box-shadow: var(--card-experiment-shadow-hover);
+}
+
+/* Product and status cards keep their existing colors and artwork. */
+body.app-body #desktop-main-content :is(.native-policy-kind-card, .orgx-installer, .dashboard-stat-card) {
+    border-color: transparent !important;
+}
+
+/* Small policy cards sit on a calm inset list; selected and drag states keep their boundary. */
+body.app-body #desktop-main-content .native-policy-kind-workspace .native-policy-list {
+    background-color: var(--card-experiment-list);
+}
+body.app-body #desktop-main-content .native-policy-kind-workspace .native-policy-card:not(.is-selected):not(.is-dragging):not(.is-managed) {
+    border-color: transparent;
+    box-shadow: var(--card-experiment-shadow-small);
+}
+
+/* Nested groups use their existing tint instead of adding another elevated frame. */
+body.app-body #desktop-main-content :is(
+    .site-settings-page div[class~="rounded-[1.5rem]"],
+    .profile-settings-page > section > form > .grid > div,
+    .settings-editor #settings-browser-panel
+) {
+    border-color: transparent;
+    box-shadow: none;
+}
+body.app-body #desktop-main-content .profile-settings-page > section > form > .grid > div.bg-white {
+    background-color: #f8fafc;
+}
+body.app-body.theme-chroma #desktop-main-content .profile-settings-page > section > form > .grid > div.bg-white {
+    background-color: #172131;
+}
+
+/* Drawer cards follow the same treatment; fields and semantic alert/choice borders stay intact. */
+body.app-body [data-hierarchy-modal-root] :is(
+    .hierarchy-display-overview-card,
+    .hierarchy-display-detail-health,
+    .hierarchy-display-detail-sidebar > div:first-child
+) {
+    border-color: transparent;
+    box-shadow: var(--card-experiment-shadow-small);
+}
+body.app-body [data-hierarchy-modal-root] :is(.display-settings-section, .display-settings-subpanel) {
+    border-color: transparent;
+}
+body.app-body #task-editor-panel .schedule-single-run-panel {
+    border-color: transparent;
+}
+
+/* The native mobile shell shares the wash in its main content, with opaque readable cards. */
+body[data-surface="mobile"] #mobile-main-content {
+    background: var(--card-experiment-canvas-light) !important;
+}
+body[data-surface="mobile"] #mobile-main-content > .mobile-dashboard-screen {
+    background: transparent !important;
+}
+body[data-surface="mobile"] #mobile-main-content :is(.mobile-card, .mobile-panel) {
+    border-color: transparent;
+    background-color: #fff;
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), 0 2px 5px rgb(35 48 73 / 3.5%), 0 10px 26px rgb(35 48 73 / 4.5%);
+}
+
+/* System high contrast restores card boundaries without changing interactive focus styles. */
+@media (forced-colors: active) {
+    body.app-body #desktop-page-stage { background: Canvas; }
+    body[data-surface="mobile"] #mobile-main-content { background: Canvas !important; }
+    body[data-surface="mobile"] #mobile-main-content :is(.mobile-card, .mobile-panel) { border-color: CanvasText; }
+    body.app-body #desktop-main-content :is(
+        .bento-card, .bento-lum, .bento-chroma, .op-panel,
+        .facility-table-shell, .workgroup-table-shell, .workstation-directory-shell, .display-directory-shell,
+        .calibration-create-shell, .calibration-jobs-shell, .scheduler-create-shell, .scheduler-jobs-shell,
+        .scheduler-calendar-shell, .history-create-shell, .history-jobs-shell, .users-jobs-shell,
+        .dashboard-calibrate-card, .qa-summary-card, .native-policy-library, .native-policy-tree,
+        .native-policy-card, .native-policy-kind-card, .dashboard-stat-card,
+        .site-settings-page aside > section, .site-settings-page div.space-y-6 > section,
+        .alert-settings-page .alert-settings-surface, .alert-settings-page > div[x-show].border, .profile-settings-page > section,
+        .settings-editor > .grid > aside, .settings-editor > .grid > section,
+        .my-dashboard .grid-stack-item-content.md-card
+    ),
+    body.app-body [data-hierarchy-modal-root] :is(
+        .hierarchy-display-overview-card, .hierarchy-display-detail-health,
+        .hierarchy-display-detail-sidebar > div:first-child, .display-settings-section, .display-settings-subpanel
+    ) {
+        border-color: CanvasText !important;
+    }
+}

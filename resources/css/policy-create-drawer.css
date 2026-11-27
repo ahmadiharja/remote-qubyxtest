@@ -1,0 +1,44 @@
+/* Policy creation uses the Dashboard Investigate drawer's frame and surfaces. */
+.native-policy-create-layer { display: block; padding: 0; overflow: hidden; }
+.native-policy-create-dialog { --np-accent: #008dd0; }
+.native-policy-create-layer .native-policy-modal-scrim { background: rgba(26,31,52,.28); backdrop-filter: blur(3px); }
+.native-policy-create-layer .native-policy-create-dialog { position: absolute; inset: 8px 8px 8px auto; display: flex; flex-direction: column; width: min(640px,calc(100% - 16px)); max-height: none; min-height: 0; overflow: hidden; padding: 0; border: 1px solid #e5e7f0; border-radius: 16px; background: #fff; box-shadow: 0 16px 54px rgba(28,35,63,.18); }
+.np-create-enter, .np-create-leave { transition: transform 200ms cubic-bezier(.2,.7,.3,1); }
+.np-create-hidden { transform: translateX(calc(100% + 8px)); }
+.np-create-visible { transform: translateX(0); }
+.native-policy-create-dialog .native-policy-dialog-header { position: relative; isolation: isolate; display: block; flex: none; padding: 38px 30px 22px; border-bottom: 1px solid #e8edf5; background: linear-gradient(180deg,rgba(232,230,255,.56),rgba(255,255,255,.98)),linear-gradient(110deg,#f3f5ff 12%,#fff 45%,#e3dcff 100%); }
+.native-policy-create-dialog .native-policy-dialog-header::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-linear-gradient(142deg,transparent 0 26px,rgba(155,158,218,.08) 27px,transparent 28px 56px),linear-gradient(32deg,transparent 43%,rgba(255,255,255,.32) 43% 63%,transparent 63%),linear-gradient(145deg,transparent 57%,rgba(220,211,255,.2) 57% 75%,transparent 75%); mask-image: linear-gradient(180deg,#000,transparent); }
+.native-policy-create-dialog .native-policy-dialog-header > div:first-child { padding-right: 32px; }
+.native-policy-create-dialog .native-policy-eyebrow { color: #71839e; font-size: var(--type-caption); font-weight: var(--type-weight-medium); line-height: 1.5; letter-spacing: .06em; }
+.native-policy-create-dialog .native-policy-dialog-header h3 { margin: 8px 0 0; color: #151d34; line-height: 1.35; letter-spacing: -.025em; }
+.native-policy-create-dialog .native-policy-close { position: absolute; top: 24px; right: 20px; width: 30px; height: 30px; border: 1px solid rgba(255,255,255,.9); border-radius: 8px; background: rgba(255,255,255,.6); color: #70809a; }
+.native-policy-create-dialog .native-policy-close svg { width: 16px; height: 16px; }
+.native-policy-create-dialog .native-policy-close:hover { color: #354d73; background: #fff; }
+.native-policy-create-dialog .native-policy-wizard-steps { margin: 18px 0 0; padding: 10px 12px; border-color: #e2e8f3; border-radius: 7px; background: rgba(255,255,255,.65); }
+.native-policy-create-dialog .native-policy-create-form { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 0; }
+.native-policy-create-dialog .native-policy-create-body { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 30px; background: #fff; scrollbar-width: thin; scrollbar-color: #d9dfea transparent; overscroll-behavior: contain; }
+.native-policy-create-body > .native-policy-callout { margin: 0 0 16px; }
+.native-policy-create-dialog .native-policy-dialog-intro { margin: 0 0 5px; }
+.native-policy-create-dialog .native-policy-create-step { gap: 16px; }
+.native-policy-create-dialog .native-policy-dialog-actions { position: static; flex: none; margin: 0; padding: 16px 20px; gap: 10px; border-top: 1px solid #e8edf5; border-radius: 0; background: #fff; }
+.native-policy-create-dialog .native-policy-dialog-actions .op-btn { min-height: 40px; padding: 9px 16px; border-color: #d3dff0; border-radius: 7px; color: #344568; }
+.native-policy-create-dialog .native-policy-dialog-actions .op-btn:hover { border-color: #afcde8; background: #f4f9ff; }
+.native-policy-create-dialog .native-policy-dialog-actions .op-btn-primary { border-color: #008dd0; background: #008dd0; color: #fff; }
+.native-policy-create-dialog .native-policy-dialog-actions .op-btn-primary:hover:not(:disabled) { border-color: #007cb9; background: #007cb9; color: #fff; }
+.native-policy-create-dialog :is(button,a,input,select,textarea):focus-visible { outline: 2px solid #159bd5; outline-offset: 3px; }
+.theme-chroma .native-policy-create-layer .native-policy-create-dialog { border-color: #314452; background: #13212d; }
+.theme-chroma .native-policy-create-dialog .native-policy-dialog-header { border-color: #314452; background: linear-gradient(120deg,#203045,#182733); }
+.theme-chroma .native-policy-create-dialog .native-policy-dialog-header h3 { color: #e8f0f5; }
+.theme-chroma .native-policy-create-dialog .native-policy-eyebrow { color: #9fb2c0; }
+.theme-chroma .native-policy-create-dialog .native-policy-close { border-color: #475569; background: #203441; color: #a6c2d1; }
+.theme-chroma .native-policy-create-dialog .native-policy-wizard-steps { border-color: #314452; background: #182733; }
+.theme-chroma .native-policy-create-dialog :is(.native-policy-create-body,.native-policy-dialog-actions) { border-color: #314452; background: #13212d; }
+.theme-chroma .native-policy-create-dialog .native-policy-dialog-actions .op-btn:not(.op-btn-primary) { border-color: #475569; background: #203441; color: #e8f0f5; }
+@media (max-width: 600px) {
+    .native-policy-create-layer .native-policy-create-dialog { inset: 8px; width: auto; border-radius: 14px; }
+    .native-policy-create-dialog .native-policy-dialog-header { padding: 34px 28px 18px; }
+    .native-policy-create-dialog .native-policy-create-body { padding: 18px 28px; }
+    .native-policy-create-dialog .native-policy-dialog-actions { margin: 0; padding: 14px 18px; }
+}
+@media (max-width: 350px) { .native-policy-create-dialog .native-policy-create-body { padding-left: 22px; padding-right: 22px; } }
+@media (prefers-reduced-motion: reduce) { .native-policy-create-layer, .native-policy-create-layer *, .native-policy-create-layer *::before { transition-duration: .01ms !important; animation: none !important; } }

@@ -1,0 +1,110 @@
+/* PerfectLum table filters. Native controls and their existing handlers stay in place. */
+body.theme-lum #desktop-main-content :is(.tw-filter-fields,#history-filter-modal) {
+    --tf-ink:#233347; --tf-muted:#607184; --tf-line:#d9e2ea; --tf-accent:#007c9c;
+    color:var(--tf-ink); font-family:'DM Sans Variable',sans-serif; font-size:12px; line-height:17px;
+}
+
+/* Filter content flows to its natural height; toolbar-sized flex bases must not survive the move. */
+body.theme-lum #desktop-main-content .tw-pane-body[data-tw-filter] { padding:12px; gap:12px; overflow:auto; }
+body.theme-lum #desktop-main-content .tw-filter-fields { flex:0 0 auto; min-height:0; gap:12px; }
+body.theme-lum #desktop-main-content .tw-filter-fields > * { flex:0 0 auto !important; min-height:0; }
+body.theme-lum #desktop-main-content .tw-filter-fields :is(.tw-filter-quick,.tw-filter-controls,form,.ui-filter-panel) {
+    min-width:0; min-height:0 !important; height:auto !important; margin:0 !important; gap:12px !important;
+}
+body.theme-lum #desktop-main-content .tw-filter-controls :is(.directory-controls,.directory-controls-left,.directory-controls-right,[class$="-table-controlbar"],[class$="-controls-left"],[class$="-toolbar-trailing"],[class$="-table-toolbar-side"]) {
+    flex:0 0 auto !important; height:auto !important; min-height:0 !important; max-height:none !important;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields :is([class*="filter-picker"],[class$="-filters"]) {
+    flex:0 0 auto !important; width:100% !important; min-width:0 !important; max-width:none !important;
+    height:auto !important; min-height:0 !important; margin:0 !important; gap:12px;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields > form { align-items:stretch !important; }
+body.theme-lum #desktop-main-content .tw-filter-fields form > label {
+    display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:6px; min-width:0; margin:0;
+    color:var(--tf-muted); font-size:11px; line-height:15px; font-weight:500;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields .op-label { margin:0; color:var(--tf-muted); font-size:11px; line-height:15px; font-weight:500; }
+
+/* One field width, type scale, radius and control height across native and enhanced selects. */
+body.theme-lum #desktop-main-content :is(.tw-filter-fields,#history-filter-modal) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select:not(.enterprise-select-native),.enterprise-select-trigger,button[class*="-filter-trigger"]) {
+    box-sizing:border-box; width:100% !important; min-width:0 !important; max-width:none !important;
+    height:32px !important; min-height:32px !important; max-height:32px !important; margin:0;
+    padding:6px 10px !important; border:1px solid #cfdbe7; border-radius:5px !important;
+    background:#fff; color:var(--tf-ink); font-family:inherit; font-size:12px !important; font-weight:400 !important; line-height:17px !important;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields .enterprise-select-shell {
+    flex:0 0 auto !important; width:100% !important; min-width:0 !important; max-width:none !important;
+    height:32px !important; min-height:32px !important; margin:0 !important; border-radius:5px !important;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields :is(.enterprise-select-trigger,button[class*="-filter-trigger"]) {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields :is(.enterprise-select-trigger,button[class*="-filter-trigger"]) > :is(span,svg) { min-width:0; font-size:inherit; line-height:inherit; }
+body.theme-lum #desktop-main-content .tw-filter-fields :is(.enterprise-select-trigger,button[class*="-filter-trigger"]) > svg { flex:none; width:14px; height:14px; }
+
+/* Search stays first; Reset and the result count share one quiet row. */
+body.theme-lum #desktop-main-content :is(.tw-filter-summary,#history-filter-modal .history-toolbar-trailing) {
+    display:flex !important; flex:0 0 auto !important; align-items:center !important; justify-content:space-between !important;
+    width:100%; min-height:32px; height:auto !important; gap:8px; margin:0; padding:0;
+}
+body.theme-lum #desktop-main-content :is(.tw-filter-summary > button,#history-filter-modal #reset-history-filters) { order:0 !important; }
+body.theme-lum #desktop-main-content :is(.tw-filter-summary > [id]:not(button),#history-filter-modal #history-table-meta) {
+    order:1 !important; flex:0 1 auto; min-width:0 !important; margin:0 !important; padding:0 !important; background:transparent;
+    color:var(--tf-muted); font-size:11px !important; font-weight:400 !important; line-height:15px !important; text-align:right !important;
+}
+body.theme-lum #desktop-main-content :is(.tw-filter-summary > [id]:not(button),#history-filter-modal #history-table-meta):empty { display:none; }
+body.theme-lum #desktop-main-content :is(.tw-filter-summary > button,#history-filter-modal #reset-history-filters,.tw-filter-fields .op-btn,.tw-filter-fields .tw-button,.tw-filter-fields button[type=submit],.tw-filter-fields #asset-filter .asset-button) {
+    box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    flex:0 0 auto; height:32px !important; min-height:32px !important; max-height:32px !important;
+    padding:6px 9px !important; border-radius:5px !important; font-family:inherit; font-size:12px !important; font-weight:500 !important; line-height:17px !important;
+    box-shadow:none !important; white-space:nowrap;
+}
+body.theme-lum #desktop-main-content :is(.tw-filter-summary > button,#history-filter-modal #reset-history-filters) { border:1px solid var(--tf-line); background:#fff; color:var(--tf-muted); }
+body.theme-lum #desktop-main-content .tw-filter-fields :is(button[type=submit],.op-btn-primary) { width:100%; }
+
+/* Status choices are a real two-row grid, never a fixed-height horizontal tab bar. */
+body.theme-lum #desktop-main-content .tw-filter-controls [class*="-status-group"] {
+    display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; grid-auto-rows:minmax(32px,auto);
+    align-items:stretch; flex:0 0 auto !important; width:100% !important; height:auto !important;
+    min-height:0 !important; max-height:none !important; gap:6px !important; padding:0 !important; margin:0 !important;
+}
+body.theme-lum #desktop-main-content .tw-filter-controls [class*="-status-indicator"] { display:none !important; }
+body.theme-lum #desktop-main-content .tw-filter-controls [class*="-status-pill"] {
+    box-sizing:border-box; display:flex !important; align-items:center; justify-content:flex-start !important;
+    gap:6px; width:100% !important; height:32px !important; min-height:32px !important; max-height:none !important;
+    margin:0 !important; padding:6px 8px !important; border:1px solid var(--tf-line) !important; border-radius:5px !important;
+    background:#fff; color:var(--tf-muted); font-family:inherit; font-size:12px !important; font-weight:400 !important; line-height:17px !important;
+    white-space:nowrap; box-shadow:none !important; transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+body.theme-lum #desktop-main-content .tw-filter-controls [class*="-status-pill"] svg { flex:none; width:14px; height:14px; }
+body.theme-lum #desktop-main-content .tw-filter-controls [class*="-status-pill"]:hover { background:#f5f9fa; border-color:#abc7d1 !important; }
+body.theme-lum #desktop-main-content .tw-filter-controls [class*="-status-pill"][class*="is-active"] { background:#eaf5f8; border-color:#9dc9d5 !important; color:#006b87; font-weight:500 !important; }
+
+/* Scheduler scope switches and the operator checkbox follow the same compact field rhythm. */
+body.theme-lum #desktop-main-content .tw-filter-fields [class*="scope-toggle"] {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; gap:4px; margin:0; padding:3px;
+    border:1px solid var(--tf-line); border-radius:5px; background:#f5f7f9;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields [class*="scope-toggle"] > button { min-width:0; height:28px !important; min-height:28px !important; padding:4px 8px !important; border-radius:3px !important; font-size:12px !important; line-height:17px !important; }
+body.theme-lum #desktop-main-content .tw-filter-fields .users-operator-toggle {
+    display:flex; flex:0 0 auto; align-items:center; gap:8px; min-height:32px; margin:0 !important; padding:6px 9px;
+    border:1px solid var(--tf-line); border-radius:5px; color:var(--tf-ink); font-size:12px; line-height:17px;
+}
+body.theme-lum #desktop-main-content .tw-filter-fields :is(input[type=checkbox],input[type=radio]) { flex:none; width:14px; height:14px; margin:0; accent-color:var(--tf-accent); }
+
+/* History retains its searchable location/display trees and its separate Apply action. */
+body.theme-lum #desktop-main-content #history-filter-modal .history-inline-panel-body { gap:12px; padding:12px; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-filter-section { min-height:145px; border-color:var(--tf-line); border-radius:5px; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-filter-section-head { padding:10px; background:#f8fafb; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-filter-section-head h3 { margin:0; color:var(--tf-ink); font-size:12px; font-weight:500; line-height:17px; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-filter-section-head :is(span,input) { font-size:11px; font-weight:400; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-filter-option { min-height:32px; gap:7px; padding:6px; border-radius:4px; font-size:12px; line-height:17px; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-filter-option input { width:14px; height:14px; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-filter-display-meta { font-size:11px; line-height:15px; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-inline-panel-foot { padding:12px; }
+body.theme-lum #desktop-main-content #history-filter-modal .history-panel-action { border-radius:5px; font-size:12px; line-height:17px; }
+body.theme-lum #desktop-main-content #history-filter-modal #history-table-search { padding-right:36px !important; }
+body.theme-lum #desktop-main-content .tw-pane-head .tw-close { border-radius:5px; font-size:18px; line-height:1; }
+
+body.theme-lum #desktop-main-content :is(.tw-filter-fields,#history-filter-modal) :is(button,input,select):focus-visible { outline:2px solid var(--tf-accent); outline-offset:2px; }
+body.theme-lum #desktop-main-content :is(.tw-filter-fields,#history-filter-modal) [hidden] { display:none !important; }

@@ -1,0 +1,248 @@
+{
+  "TG18-CH": {
+    "file": "tg18-ch.webp",
+    "sourceVersion": "PerfectLum 4.0 build 2267",
+    "width": 200,
+    "height": 200,
+    "fullFile": "tg18-ch-full.webp",
+    "fullWidth": 1024,
+    "fullHeight": 1024
+  },
+  "TG18-KN": {
+    "file": "tg18-kn.webp",
+    "sourceVersion": "PerfectLum 4.0 build 2267",
+    "width": 200,
+    "height": 200,
+    "fullFile": "tg18-kn-full.webp",
+    "fullWidth": 1024,
+    "fullHeight": 1024
+  },
+  "TG18-MM01": {
+    "file": "tg18-mm01.webp",
+    "sourceVersion": "PerfectLum 4.0 build 2267",
+    "width": 200,
+    "height": 200,
+    "fullFile": "tg18-mm01-full.webp",
+    "fullWidth": 1024,
+    "fullHeight": 1024
+  },
+  "TG18-MM02": {
+    "file": "tg18-mm02.webp",
+    "sourceVersion": "PerfectLum 4.0 build 2267",
+    "width": 200,
+    "height": 200,
+    "fullFile": "tg18-mm02-full.webp",
+    "fullWidth": 1024,
+    "fullHeight": 1024
+  },
+  "FULLBLACK": {
+    "file": "fullblack.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "fullblack-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "FULLWHITE": {
+    "file": "fullwhite.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "fullwhite-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "8bit_Grayramp": {
+    "file": "8bit-grayramp.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "8bit-grayramp-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-QC": {
+    "file": "tg18-qc.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-qc-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "SMPTE": {
+    "file": "smpte.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "smpte-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-BR": {
+    "file": "tg18-br.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-br-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "GRAYSCALE": {
+    "file": "grayscale.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "grayscale-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "IEC_DIN6868_57": {
+    "file": "iec-din6868-57.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "iec-din6868-57-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "RESOLUTION": {
+    "file": "resolution.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "resolution-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-AD": {
+    "file": "tg18-ad.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-ad-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-CT": {
+    "file": "tg18-ct.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-ct-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-MP": {
+    "file": "tg18-mp.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-mp-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-PDC": {
+    "file": "tg18-pdc.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-pdc-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "QBX-4COLORS": {
+    "file": "qbx-4colors.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "qbx-4colors-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG270-sQC": {
+    "file": "tg270-sqc.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg270-sqc-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-UNL10": {
+    "file": "tg18-unl10.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-unl10-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "TG18-UNL80": {
+    "file": "tg18-unl80.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "tg18-unl80-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "AVEC": {
+    "file": "avec.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "avec-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "Brightness": {
+    "file": "brightness.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "brightness-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "Contrast": {
+    "file": "contrast.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "contrast-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  },
+  "GamutStripes": {
+    "file": "gamutstripes.webp",
+    "sourceVersion": "PerfectLum 4.1.27",
+    "sourceType": "client-rendered-preview",
+    "width": 200,
+    "height": 112,
+    "fullFile": "gamutstripes-full.webp",
+    "fullWidth": 740,
+    "fullHeight": 414
+  }
+}

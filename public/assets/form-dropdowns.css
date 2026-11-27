@@ -1,0 +1,27 @@
+/* Only form-choice panels: never action menus, navigation menus, or dialogs. */
+body.theme-lum[data-compact-desktop] :is(.enterprise-select-panel,.qbx-dropdown-panel),
+body.auth-page[data-compact-desktop] :is(.enterprise-select-panel,.qbx-dropdown-panel,.auth-timezone-menu,.signup-timezone-menu) {
+    box-sizing:border-box !important;
+    min-width:0 !important;
+    border-radius:5px !important;
+}
+body.theme-lum[data-compact-desktop] :is(.enterprise-select-panel,.qbx-dropdown-panel) input:is([type="search"],[type="text"]),
+body.auth-page[data-compact-desktop] :is(.enterprise-select-panel,.qbx-dropdown-panel) input:is([type="search"],[type="text"]) {
+    min-width:0 !important;
+    max-width:100% !important;
+    border-radius:5px !important;
+}
+body.theme-lum[data-compact-desktop] .enterprise-select-option,
+body.auth-page[data-compact-desktop] .enterprise-select-option {
+    min-width:0;
+    border-radius:5px;
+}
+body.theme-lum[data-compact-desktop] .enterprise-select-option > span,
+body.auth-page[data-compact-desktop] .enterprise-select-option > span {
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+/* The task editor owns its own correctly measured select portal. */
+body.theme-lum[data-compact-desktop] #task-mobile-picker-overlay.is-desktop #task-mobile-picker-sheet {
+    border-radius:5px !important;
+}

@@ -1,0 +1,174 @@
+/* Supplemental page tables. Report/PDF markup and product shells keep their styles. */
+@font-face {
+    font-family: 'DM Sans Table';
+    font-style: normal;
+    font-weight: 100 1000;
+    font-display: swap;
+    src: url('./fonts/dm-sans-table.woff2') format('woff2');
+}
+
+/* Existing status labels in these two page tables share the compact dot treatment. */
+@media (min-width: 1024px) {
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-records .md-status,
+    body.theme-lum[data-compact-desktop] #desktop-main-content #workstation-displays-grid .pl-editorial-table .gridjs-td .inline-flex.rounded-full {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+        min-height: 17px;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        color: #607184;
+        font-size: 11px !important;
+        font-weight: 400 !important;
+        line-height: 15px !important;
+        white-space: nowrap;
+        box-shadow: none !important;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-records .md-status::before,
+    body.theme-lum[data-compact-desktop] #desktop-main-content #workstation-displays-grid .pl-editorial-table .gridjs-td .inline-flex.rounded-full::before {
+        content: '';
+        flex: 0 0 6px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-records .md-status[data-result=pass],
+    body.theme-lum[data-compact-desktop] #desktop-main-content #workstation-displays-grid .pl-editorial-table .gridjs-td .inline-flex.rounded-full.text-emerald-500 {
+        color: #087f65;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-records .md-status[data-result=failed],
+    body.theme-lum[data-compact-desktop] #desktop-main-content #workstation-displays-grid .pl-editorial-table .gridjs-td .inline-flex.rounded-full.text-rose-500 {
+        color: #c13952;
+    }
+}
+
+@media (min-width: 1024px) {
+    body.admin-console main .surface:has(> .installation-activity-table) {
+        border-color: #d9e2ea;
+        border-radius: 8px;
+        background: #fff;
+    }
+
+    body.admin-console main .installation-activity-table {
+        width: 100%;
+        margin: 0;
+        border-collapse: separate;
+        border-spacing: 0;
+        color: #233347;
+        font-family: 'DM Sans Table', 'DM Sans Variable', sans-serif;
+        font-size: 12px;
+        line-height: 17px;
+    }
+
+    body.admin-console main .installation-activity-table > thead > tr > th {
+        height: 34px;
+        padding: 9px 12px;
+        border-bottom: 1px solid #d9e2ea;
+        background: #f5f7f9;
+        color: #607184;
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 15px;
+        text-align: left;
+    }
+
+    body.admin-console main .installation-activity-table > tbody > tr > td {
+        height: 36px;
+        padding: 9px 12px;
+        border-bottom: 1px solid #d9e2ea;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+    }
+
+    body.admin-console main .installation-activity-table > tbody > tr:last-child > td {
+        border-bottom: 0;
+    }
+
+    body.admin-console main .installation-activity-table > tbody > tr > td:first-child:not([colspan]) {
+        width: 190px;
+        color: #607184;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body :is(.md-status-matrix, .md-records) {
+        width: 100%;
+        margin: 0;
+        border-collapse: separate;
+        border-spacing: 0;
+        border: 1px solid #d9e2ea;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #fff;
+        color: #233347;
+        font-family: 'DM Sans Variable', sans-serif;
+        font-size: 12px;
+        line-height: 17px;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body :is(.md-status-matrix, .md-records) > thead > tr > th {
+        height: 34px;
+        padding: 9px 12px !important;
+        border-radius: 0;
+        border-bottom: 1px solid #d9e2ea;
+        background: #f5f7f9 !important;
+        color: #607184;
+        font-size: 11px !important;
+        font-weight: 500;
+        line-height: 15px;
+        vertical-align: middle;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body :is(.md-status-matrix, .md-records) > tbody > tr > :is(th, td) {
+        height: 36px;
+        padding: 9px 12px !important;
+        border-radius: 0;
+        border-bottom: 1px solid #d9e2ea;
+        font-size: 12px !important;
+        line-height: 17px;
+        vertical-align: middle;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-status-matrix > tbody > tr > td {
+        background: #fff;
+        font-variant-numeric: tabular-nums;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-status-matrix > :is(thead, tbody) > tr > th:first-child {
+        width: 34%;
+        text-align: left;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body :is(.md-status-matrix, .md-records) > tbody > tr:last-child > :is(th, td) {
+        border-bottom: 0;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-records :is(small, .md-link) {
+        font-size: 12px;
+        line-height: 17px;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .tw-compact-wrap:has(> .md-records) {
+        border-color: #d9e2ea !important;
+        border-radius: 8px !important;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .tw-compact-wrap > .md-records {
+        border: 0;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-records small {
+        color: #607184;
+    }
+
+    body.theme-lum[data-compact-desktop] #desktop-main-content .my-dashboard .md-card-body .md-records .md-link {
+        color: #007c9c;
+    }
+}

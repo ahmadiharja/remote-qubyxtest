@@ -1,0 +1,488 @@
+/* Overview, inventory, and device details share the workspace's scan rhythm. */
+body.clean-operations #main .ss-workspace-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 28%);
+  gap: var(--pc-space);
+}
+
+body.clean-operations #main .ss-main-column > .ss-section-heading {
+  align-items: end;
+  gap: 16px;
+}
+
+body.clean-operations #main .ss-main-column .station-picker {
+  margin: 0;
+  min-width: 0;
+}
+
+body.clean-operations #main .ss-device-grid {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 0;
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+  background: var(--pc-paper);
+}
+
+body.clean-operations #main .ss-device-grid > .ss-device {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 2.3fr);
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+body.clean-operations #main .ss-device-grid > .ss-device + .ss-device {
+  border-block-start: 1px solid var(--pc-line);
+}
+
+body.clean-operations #main .ss-device-grid > .ss-device:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+body.clean-operations #main .ss-device-grid > .ss-device:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+body.clean-operations #main .ss-device-grid > .ss-device:hover,
+body.clean-operations #main .ss-quick-actions > .ss-tile:hover {
+  background: var(--pc-tint);
+}
+
+body.clean-operations #main .ss-device .ss-device-preview {
+  grid-template: auto auto / 44px minmax(0, 1fr);
+  justify-items: start;
+  align-content: center;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 0;
+  padding: 12px 16px;
+  background: transparent;
+  border-inline-end: 1px solid var(--pc-line);
+}
+
+body.clean-operations #main .ss-device .ss-device-preview > .entity-icon {
+  grid-area: 1 / 1 / 3 / 2;
+  width: 44px;
+  height: 36px;
+}
+
+body.clean-operations #main .ss-device .ss-device-manufacturer,
+body.clean-operations #main .ss-device .ss-resolution {
+  grid-column: 2;
+  color: var(--pc-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+body.clean-operations #main .ss-device .ss-tile-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(172px, auto);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  min-height: 0;
+  background: transparent;
+}
+
+body.clean-operations #main .ss-device .ss-tile-footer h3 {
+  color: var(--pc-ink);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+body.clean-operations #main .ss-device .ss-device-states {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin: 0;
+  color: var(--pc-muted);
+  font-size: 12px;
+}
+
+body.clean-operations #main .ss-empty-tile {
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  min-height: 104px;
+  padding: 16px 20px;
+  border-radius: inherit;
+  color: var(--pc-ink);
+}
+
+body.clean-operations #main .ss-device-grid > .ss-latest-tile {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template: auto / minmax(100px, .8fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-block-start: 1px solid var(--pc-line);
+  border-radius: 0 0 var(--pc-radius) var(--pc-radius);
+  background: var(--pc-tint);
+}
+
+body.clean-operations #main .ss-latest-tile:hover {
+  box-shadow: inset 3px 0 var(--pc-accent);
+}
+
+body.clean-operations #main .ss-latest-tile .ss-latest-value,
+body.clean-operations #main .ss-latest-tile .ss-latest-bottom {
+  grid-area: auto;
+  align-self: center;
+  margin: 0;
+  min-width: 0;
+}
+
+body.clean-operations #main .ss-latest-value > strong {
+  color: var(--pc-accent);
+  font-size: clamp(20px, 2.2vw, 28px);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+body.clean-operations #main .ss-latest-tile .ss-latest-value > span,
+body.clean-operations #main .ss-latest-bottom > span:not(.op-status) {
+  color: var(--pc-muted);
+}
+
+body.clean-operations #main .ss-quick-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin-block-start: 16px;
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+  background: var(--pc-paper);
+}
+
+body.clean-operations #main .ss-quick-actions > .ss-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+body.clean-operations #main .ss-quick-actions > .ss-tile + .ss-tile {
+  border-inline-start: 1px solid var(--pc-line);
+}
+
+body.clean-operations #main .ss-quick-actions .ss-tile-footer {
+  margin: 0;
+}
+
+body.clean-operations #main .ss-quick-actions .ss-tile-footer h3,
+body.clean-operations #main .ss-quick-actions .ss-tile-footer p,
+body.clean-operations #main .ss-utility-value small,
+body.clean-operations #main .ss-utility-symbol {
+  color: var(--pc-muted);
+}
+
+body.clean-operations #main .ss-target-column .ss-target-tile {
+  min-height: 64px;
+  padding-block: 10px;
+}
+
+body.clean-operations #main .ss-target-column :is(.ss-delivery, .ss-target-top, .ss-scope-note) {
+  color: var(--pc-muted);
+  font-size: 12px;
+}
+
+body.clean-operations #main .ss-target-column .ss-target-tile > strong {
+  color: var(--pc-ink);
+  font-size: 19px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+body.clean-operations #main .ss-target-column .ss-target-actions {
+  align-items: stretch;
+}
+
+body.clean-operations #main .ss-target-column .ss-target-actions > .text-button {
+  font-size: 12px;
+}
+
+/* Inventory rows use shared surfaces and retain full labels and status text. */
+body.clean-operations #main .entity-row {
+  grid-template-columns: 34px minmax(0, 1fr) auto 14px;
+  gap: 8px 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+}
+
+body.clean-operations #main :is(.entity-row, .op-device-name) .entity-icon {
+  --entity-icon-size: 34px;
+  width: 34px;
+  height: 34px;
+}
+
+body.clean-operations #main .entity-main strong,
+body.clean-operations #main .op-device-name strong {
+  color: var(--pc-ink);
+  font-size: 14px;
+}
+
+body.clean-operations #main :is(.entity-main small, .entity-count, .op-device-name small, .op-device-result > small) {
+  color: var(--pc-muted);
+  overflow-wrap: anywhere;
+}
+
+body.clean-operations #main .op-summary-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block-end: var(--pc-space);
+}
+
+body.clean-operations #main .op-summary-three > a {
+  min-width: 0;
+  padding: 12px 16px;
+}
+
+body.clean-operations #main .op-summary-three > a > span {
+  color: var(--pc-muted);
+  overflow-wrap: anywhere;
+}
+
+body.clean-operations #main .inventory-toolbar :is(label, .filter-search, .pc-control-button) {
+  min-width: 0;
+}
+
+/* Workstation and display detail tabs share a primary column and a quiet aside. */
+body.clean-operations #main .entity-tabs + .op-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(232px, 26%);
+  gap: var(--pc-space);
+}
+
+body.clean-operations #main .entity-tabs + .op-layout > * {
+  min-width: 0;
+}
+
+body.clean-operations #main .entity-tabs + .op-layout .op-primary {
+  display: grid;
+  gap: var(--pc-space);
+}
+
+body.clean-operations #main .entity-tabs + .op-layout .op-primary > .op-surface {
+  margin: 0;
+}
+
+body.clean-operations #main .op-device-row {
+  grid-template-columns: minmax(0, 1fr) minmax(92px, auto) minmax(92px, auto) 14px;
+  gap: 10px 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+}
+
+body.clean-operations #main .op-device-row > .op-device-name {
+  grid-column: auto;
+}
+
+body.clean-operations #main .op-actions > button {
+  padding: 12px 16px;
+  color: var(--pc-ink);
+}
+
+body.clean-operations #main .op-display-results > div {
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+body.clean-operations #main .op-display-results > div > span:first-child {
+  color: var(--pc-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+body.clean-operations #main :is(.op-display-results small, .op-actions small) {
+  color: var(--pc-muted);
+}
+
+body.clean-operations #main .op-detail-surface {
+  padding: 16px;
+}
+
+body.clean-operations #main .op-detail-surface .definition-list {
+  gap: 0 24px;
+}
+
+body.clean-operations #main .op-detail-surface .definition-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--pc-line);
+}
+
+body.clean-operations #main .op-detail-surface .definition-list dt {
+  color: var(--pc-muted);
+}
+
+body.clean-operations #main .op-detail-surface .definition-list dd {
+  max-width: none;
+  color: var(--pc-ink);
+  font-weight: 550;
+}
+
+body.clean-operations #main .station-targets {
+  max-width: 920px;
+}
+
+body.clean-operations #main .station-targets .target-context {
+  margin: 0 0 16px;
+  padding-block: 4px;
+  border-inline-start-color: var(--pc-accent);
+}
+
+body.clean-operations #main .station-targets .target-delivery {
+  margin-block-end: 8px;
+}
+
+body.clean-operations #main .sync-summary .definition-list {
+  margin-block: 12px 16px;
+}
+
+body.clean-operations #main .sync-summary :is(.subtitle, .result-note) {
+  max-width: 68ch;
+}
+
+@media (min-width: 901px) {
+  body.clean-operations #main .ss-workspace-layout > .ss-target-column {
+    position: sticky;
+    inset-block-start: 0;
+    align-self: start;
+  }
+}
+
+@media (min-width: 701px) {
+  body.clean-operations #main :is(.station-targets, .op-detail-surface:has(> .sync-summary)) .definition-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  body.clean-operations #main .ss-device .ss-tile-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.clean-operations #main .entity-tabs + .op-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  body.clean-operations #main .ss-workspace-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.clean-operations #main .ss-target-column {
+    margin-block-start: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  body.clean-operations #main .ss-main-column > .ss-section-heading {
+    align-items: start;
+    gap: 8px;
+  }
+
+  body.clean-operations #main .ss-device-grid > .ss-device {
+    grid-template-columns: minmax(76px, .7fr) minmax(0, 1.6fr);
+  }
+
+  body.clean-operations #main .ss-device .ss-device-preview {
+    display: flex;
+    align-items: start;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  body.clean-operations #main .ss-device .ss-device-preview > .entity-icon {
+    flex: 0 0 28px;
+    width: 34px;
+    height: 28px;
+  }
+
+  body.clean-operations #main .ss-device .ss-tile-footer {
+    padding: 8px 10px;
+  }
+
+  body.clean-operations #main .ss-device .ss-device-states {
+    gap: 4px;
+  }
+
+  body.clean-operations #main .ss-device-grid > .ss-latest-tile {
+    grid-template: auto auto / minmax(0, 1fr) minmax(0, 1fr);
+    padding-inline: 10px;
+  }
+
+  body.clean-operations #main .ss-latest-tile > .ss-target-top {
+    grid-column: 1 / -1;
+  }
+
+  body.clean-operations #main .ss-quick-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.clean-operations #main .ss-quick-actions > .ss-tile {
+    display: grid;
+    grid-template-columns: minmax(64px, 1fr) minmax(0, 2fr);
+    align-items: center;
+    text-align: start;
+  }
+
+  body.clean-operations #main .ss-quick-actions > .ss-tile + .ss-tile {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--pc-line);
+  }
+
+  body.clean-operations #main .ss-target-column .ss-target-actions {
+    flex-direction: column;
+  }
+
+  body.clean-operations #main .entity-row {
+    grid-template-columns: 28px minmax(0, 1fr) 12px;
+    gap: 5px 8px;
+    padding: 8px 10px;
+  }
+
+  body.clean-operations #main .entity-row .entity-icon {
+    --entity-icon-size: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  body.clean-operations #main .entity-row > .entity-count {
+    grid-area: 2 / 2;
+  }
+
+  body.clean-operations #main .entity-row > svg:last-child {
+    grid-area: 1 / 3 / 3;
+  }
+
+  body.clean-operations #main .op-summary-three > a {
+    padding: 10px 8px;
+  }
+
+  body.clean-operations #main .op-device-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 12px;
+  }
+
+  body.clean-operations #main .op-device-row > .op-device-name {
+    grid-column: 1 / -1;
+  }
+
+  body.clean-operations #main .op-display-results > div {
+    gap: 6px;
+    padding: 12px;
+  }
+}

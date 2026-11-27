@@ -1,0 +1,646 @@
+<?php
+namespace Tests\Feature;
+use App\Http\Controllers\TasksController;
+use App\Http\Controllers\Synchronize;
+use App\Models\Workstation;
+use App\Services\Operations\NativeTaskCapabilities;
+use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+foreach (\Composer\Autoload\ClassLoader::getRegisteredLoaders() as $loader) {
+    $loader->addPsr4('App\\', realpath(__DIR__.'/../../app'), true);
+    $loader->addPsr4('Tests\\', realpath(__DIR__.'/..'), true);
+}
+class Tg18QcSchedulerTest extends TestCase
+{
+    protected function setUp(): void {
+        parent::setUp();
+        Carbon::setTestNow('2026-10-14 07:00:00 UTC');
+        config(['app.offline'=>true]);
+        Schema::create('users', function (Blueprint $table) {
+            $table->id(); $table->unsignedBigInteger('facility_id')->nullable();
+            $table->boolean('enabled'); $table->boolean('status'); $table->softDeletes();
+        });
+        Schema::create('roles', function (Blueprint $table) {
+            $table->id(); $table->string('name'); $table->string('guard_name');
+        });
+        Schema::create('model_has_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('role_id'); $table->string('model_type'); $table->unsignedBigInteger('model_id');
+        });
+        Schema::create('facilities', function (Blueprint $table) {
+            $table->id(); $table->string('name'); $table->string('location')->nullable();
+            $table->string('timezone')->nullable(); $table->softDeletes();
+        });
+        Schema::create('workgroups', function (Blueprint $table) {
+            $table->id(); $table->unsignedBigInteger('facility_id'); $table->string('name');
+            $table->string('address')->nullable(); $table->string('phone')->nullable(); $table->softDeletes();
+        });
+        Schema::create('workstations', function (Blueprint $table) {
+            $table->id(); $table->unsignedBigInteger('workgroup_id'); $table->string('name');
+            $table->timestamp('last_connected')->nullable(); $table->softDeletes();
+        });
+        Schema::create('workstation_preferences', function (Blueprint $table) {
+            $table->id(); $table->integer('workstation_id'); $table->string('name'); $table->string('value');
+        });
+        DB::table('workstation_preferences')->insert(['workstation_id'=>111,'name'=>'appversion','value'=>'4.1.20']);
+        Schema::create('displays', function (Blueprint $table) {
+            $table->id(); $table->unsignedBigInteger('workstation_id');
+            $table->boolean('is_deleted')->default(false); $table->string('manufacturer')->nullable();
+            $table->string('model')->nullable(); $table->string('serial')->nullable();
+            $table->integer('status')->default(1); $table->softDeletes();
+        });
+
+        DB::table('users')->insert([
+            ['id' => 1, 'facility_id' => 1, 'enabled' => 1, 'status' => 1],
+            ['id' => 2, 'facility_id' => 2, 'enabled' => 1, 'status' => 1],
+            ['id' => 3, 'facility_id' => null, 'enabled' => 1, 'status' => 1],
+            ['id' => 4, 'facility_id' => 1, 'enabled' => 1, 'status' => 1],
+        ]);
+        DB::table('roles')->insert([
+            ['id' => 1, 'name' => 'admin', 'guard_name' => 'web'],
+            ['id' => 2, 'name' => 'super', 'guard_name' => 'web'],
+            ['id' => 3, 'name' => 'user', 'guard_name' => 'web'],
+        ]);
+        DB::table('model_has_roles')->insert([
+            ['role_id' => 1, 'model_type' => 'App\\Models\\User', 'model_id' => 1],
+            ['role_id' => 1, 'model_type' => 'App\\Models\\User', 'model_id' => 2],
+            ['role_id' => 2, 'model_type' => 'App\\Models\\User', 'model_id' => 3],
+            ['role_id' => 3, 'model_type' => 'App\\Models\\User', 'model_id' => 4],
+        ]);
+        DB::table('facilities')->insert([['id' => 1, 'name' => 'A'], ['id' => 2, 'name' => 'B']]);
+        DB::table('workgroups')->insert([
+            ['id' => 11, 'facility_id' => 1, 'name' => 'A group'],
+            ['id' => 21, 'facility_id' => 2, 'name' => 'B group'],
+        ]);
+        DB::table('workstations')->insert([
+            ['id' => 111, 'workgroup_id' => 11, 'name' => 'A station'],
+            ['id' => 211, 'workgroup_id' => 21, 'name' => 'B station'],
+        ]);
+        DB::table('displays')->insert([
+            ['id' => 1111, 'workstation_id' => 111, 'manufacturer' => 'A display'],
+            ['id' => 2111, 'workstation_id' => 211, 'manufacturer' => 'B display'],
+        ]);
+        Schema::create('tasks', function (Blueprint $t) { $t->boolean('activation_known')->default(true);
+            $t->id(); $t->unsignedBigInteger('display_id'); $t->unsignedBigInteger('client_id')->nullable();
+            $t->string('type')->nullable(); $t->string('testpattern')->nullable(); $t->integer('schtype')->nullable();
+            $t->string('startdate')->nullable(); $t->string('starttime')->nullable(); $t->integer('dayofmonth')->nullable();
+            $t->string('daysofweek')->nullable(); $t->string('everynday')->nullable(); $t->integer('everynweek')->nullable();
+            $t->string('monthes')->nullable(); $t->boolean('nthflag')->nullable(); $t->integer('weekofmonth')->nullable();
+            $t->integer('status')->default(0); $t->bigInteger('nextrun')->default(0); $t->bigInteger('lastrun')->default(0);
+            $t->boolean('deleted')->default(0); $t->boolean('disabled')->default(0); $t->unsignedBigInteger('user_id')->nullable();
+            $t->boolean('sync')->default(0); $t->timestamps(); $t->softDeletes();
+        });
+        Schema::create('alerts', fn(Blueprint $t) => [$t->id(), $t->integer('facility_id'), $t->integer('user_id')->nullable(), $t->boolean('actived')]);
+        Schema::create('histories', function(Blueprint $t) {
+            $t->id(); $t->integer('display_id'); $t->bigInteger('time'); $t->integer('type'); $t->integer('result');
+            $t->string('name'); $t->boolean('disabled')->default(0); $t->string('regulation'); $t->string('classification');
+            foreach (['header','steps','levels','measurements','scores'] as $field) $t->text($field);
+            $t->timestamps(); $t->softDeletes();
+        });
+        Schema::create('history_sync_resolutions', function(Blueprint $t) {
+            $t->id(); foreach (['history_id','workstation_id','resolved_display_id'] as $key) $t->integer($key);
+            foreach (['requested_client_id','method','confidence','notes','context'] as $key) $t->text($key)->nullable();
+            $t->timestamps();
+        });
+
+        Schema::table('tasks', function(Blueprint $t) { foreach(['displayId','serverTaskId','taskId'] as $key) $t->integer($key)->nullable(); });
+        Schema::table('displays', function(Blueprint $t) { $t->integer('client_id')->default(7001); $t->text('errors')->nullable(); $t->timestamps(); });
+        Schema::create('settings_names', function(Blueprint $t) { $t->id(); $t->integer('workstation_id'); $t->string('setting_name'); $t->text('setting_value'); });
+        Schema::create('task_types', function(Blueprint $t) { $t->id(); $t->string('key'); $t->string('title'); $t->integer('client_id'); $t->integer('ord'); $t->integer('status'); });
+        Schema::create('test_patterns', function(Blueprint $t) { $t->id(); $t->string('value'); $t->string('title'); $t->integer('status'); });
+        Schema::create('schedule_types', function(Blueprint $t) { $t->id(); $t->integer('client_id'); $t->string('title'); });
+        Schema::create('operations_native_schedule_targets', function(Blueprint $t) { $t->id(); $t->integer('task_id'); $t->string('state'); $t->string('reason')->nullable(); $t->timestamps(); });
+        DB::table('facilities')->update(['timezone'=>'Asia/Jakarta']);
+        DB::table('schedule_types')->insert([['client_id'=>0,'title'=>'Start-up'],['client_id'=>1,'title'=>'Once']]);
+        DB::table('task_types')->insert(['key'=>'dtp','title'=>'Display Test Pattern','client_id'=>41,'ord'=>1,'status'=>1]);
+        $this->migration()->up();
+        (require database_path('migrations/2026_10_14_000001_track_native_task_delivery_and_history.php'))->up();
+        foreach ([\App\Services\Operations\NativePolicyMaterializer::class=>'reconcileWorkstation',
+            \App\Services\Operations\RemoteActionService::class=>'markLegacySent',
+            \App\Services\Operations\NativeCalibrationScheduleService::class=>'markSent'] as $class=>$method) {
+            $mock=\Mockery::mock(); $mock->shouldReceive($method)->andReturnNull(); $this->app->instance($class,$mock);
+        }
+    }
+    protected function tearDown(): void { Carbon::setTestNow(); parent::tearDown(); }
+
+    public function test_alert_delivery_rechecks_current_owner_authority(): void
+    {
+        foreach ([[1,1],[2,1],[3,2],[4,1],[null,1]] as $index => [$owner,$facility]) {
+            DB::table('alerts')->insert(['id'=>$index+1,'user_id'=>$owner,'facility_id'=>$facility,'actived'=>1]);
+        }
+        $allowed = fn () => \App\Models\Alert::forDelivery()->orderBy('id')->pluck('id')->all();
+        $this->assertSame([1,3], $allowed()); // Own admin and cross-facility super only.
+        DB::table('users')->where('id',1)->update(['enabled'=>0]);
+        $this->assertSame([3], $allowed());
+        DB::table('users')->where('id',1)->update(['enabled'=>1,'facility_id'=>2]);
+        $this->assertSame([3], $allowed()); // Old subscription cannot follow reassigned admin.
+        DB::table('facilities')->where('id',2)->update(['deleted_at'=>now()]);
+        $this->assertSame([], $allowed());
+    }
+    private function migration() { return require database_path('migrations/2026_10_14_000000_add_tg18_qc_scheduler_task_type.php'); }
+    private function catalog(int $station=111, string $value='{"tqq":"TG18-QC QA Test"}'): void {
+        DB::table('settings_names')->updateOrInsert(['workstation_id'=>$station,'setting_name'=>'taskName'],['setting_value'=>$value]);
+    }
+    private function request(array $data): Request {
+        $r=Request::create('/update-task','POST',$data);
+        $r->headers->set('Accept','application/json');
+        $r->setLaravelSession($this->app['session.store']); $r->session()->put('id',1);
+        return $r;
+    }
+    private function saveTask(array $extra=[]) {
+        return (new TasksController)->update_task($this->request(array_merge(['id'=>0,'displays'=>'1111','tasktype'=>'tqq','scheduletype'=>1,'startdate'=>'2026-10-14','starttime'=>'14:00'],$extra)));
+    }
+    private function sync(string $action,array $data): array {
+        $c=new Synchronize(); $c->workstation=Workstation::findOrFail(111); $c->facility=$c->workstation->workgroup->facility;
+        $c->req_data=$data; $c->res_data=[]; $c->logger=new \Monolog\Logger('test',[new \Monolog\Handler\NullHandler]);
+        (new \ReflectionMethod($c,$action))->invoke($c); return $c->res_data;
+    }
+    public function test_support_requires_every_selected_client_and_live_display(): void {
+        $service=app(NativeTaskCapabilities::class);
+        $this->assertFalse($service->supportsTg18Qc([1111]));
+        foreach(['broken','{"tqq":"Other"}','{"other":"TG18-QC QA Test"}'] as $bad) { $this->catalog(111,$bad); $this->assertFalse($service->supportsTg18Qc([1111])); }
+        $this->catalog(); $this->assertTrue($service->supportsTg18Qc([1111,1111]));
+        foreach([[],[0],[1111,999],[1111,2111]] as $ids) $this->assertFalse($service->supportsTg18Qc($ids));
+        $this->catalog(211); $this->assertTrue($service->supportsTg18Qc([1111,2111]));
+        DB::table('displays')->where('id',1111)->update(['is_deleted'=>1]); $this->assertFalse($service->supportsTg18Qc([1111]));
+        DB::table('displays')->where('id',1111)->update(['is_deleted'=>0]);
+        DB::table('workstations')->where('id',111)->update(['deleted_at'=>now()]); $this->assertFalse($service->supportsTg18Qc([1111]));
+    }
+    public function test_forged_save_and_foreign_facility_are_rejected_without_any_tasks(): void {
+        $this->assertSame(422,$this->saveTask()->getStatusCode());
+        $this->catalog(211);
+        $this->assertSame(403,$this->saveTask(['displays'=>'2111'])->getStatusCode());
+        $this->assertSame(0,DB::table('tasks')->count());
+        $this->catalog(); $this->assertSame(1,$this->saveTask()->getData(true)['success']);
+        $this->assertSame('tqq',DB::table('tasks')->value('type'));
+        $this->assertSame(Carbon::now()->timestamp,(int)DB::table('tasks')->value('nextrun'));
+        DB::table('settings_names')->delete();
+        $this->assertSame(422,$this->saveTask(['id'=>DB::table('tasks')->value('id')])->getStatusCode());
+    }
+    public function test_modal_offers_tg18_only_for_supported_scope_and_preserves_calibration_lock(): void {
+        $controller=new TasksController;
+        $form=fn(array $data=[])=>$controller->edit_task($this->request(array_merge(['id'=>0,'displays'=>'1111'],$data)));
+        $this->assertStringNotContainsString('value="tqq"',$form()->getData(true)['content']);
+        $this->catalog();
+        $this->assertStringContainsString('value="tqq"',$form()->getData(true)['content']);
+        $this->assertSame(403,$form(['displays'=>'2111'])->getStatusCode());
+        $this->assertStringContainsString('name="tasktype" value="cal"',$form(['quick_calibration'=>1])->getData(true)['content']);
+    }
+    public function test_native_caltasks_roundtrip_and_tg18_result_retry_target_the_correct_task(): void {
+        $this->catalog(); $this->saveTask();
+        $id=(int)DB::table('tasks')->value('id');
+        $this->saveTask(['tasktype'=>'dtp']);
+        $out=$this->sync('CALTASKS',[]);
+        $wire=collect($out['tasks'])->firstWhere('type','tqq');
+        $this->assertSame($id,$wire['serverTaskId']); $this->assertSame(7001,$wire['displayId']);
+        $this->assertSame('tqq',$wire['type']); $this->assertSame(Carbon::now()->timestamp,(int)$wire['nextrun']);
+        $this->sync('CALTASKS',['tasks'=>[$wire]]); $this->sync('CALTASKS',['tasks'=>[$wire]]);
+        $this->assertSame(2,DB::table('tasks')->count());
+        $payload=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'];
+        $this->sync('HISTORY',$payload); $this->sync('HISTORY',$payload);
+        $this->assertSame(1,DB::table('histories')->count());
+        $this->assertSame($payload[0]['time'],(int)DB::table('tasks')->where('type','tqq')->value('lastrun'));
+        $this->assertSame(0,(int)DB::table('tasks')->where('type','tqq')->value('nextrun'));
+        $this->assertSame(0,(int)DB::table('tasks')->where('type','dtp')->value('lastrun'));
+        $this->assertSame($payload[0]['measurements'],json_decode(DB::table('histories')->value('measurements'),true));
+        $failed=$payload[0]; $failed['time']++; $failed['result']=3;
+        $this->sync('HISTORY',[$failed]); $this->assertSame(2,(int)DB::table('displays')->where('id',1111)->value('status'));
+    }
+    public function test_local_clock_history_is_normalized_before_task_matching_and_retry(): void {
+        $this->catalog(); $this->saveTask();
+        $history=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $history['time']=Carbon::parse('2026-10-14 14:00:10','UTC')->timestamp;
+        $history['header']['elements']['Software Version']='PerfectLum 4.1.20.r2610123';
+        $history['header']['elements']['Date Report Created']='2026.10.14 14:00';
+        $expected=Carbon::parse('2026-10-14 14:00:10','Asia/Jakarta')->timestamp;
+        $this->sync('HISTORY',[$history]);
+        $this->assertSame($expected,(int)DB::table('histories')->value('time'));
+        $this->assertSame($expected,(int)DB::table('tasks')->value('lastrun'));
+        $this->sync('HISTORY',[$history]);
+        $this->assertSame(1,DB::table('histories')->count());
+        $context=json_decode(DB::table('history_sync_resolutions')->value('context'),true);
+        $this->assertSame($history['time'],$context['timestamp']['client_timestamp']);
+        $this->assertSame('local_wall_clock',$context['timestamp']['encoding']);
+        $this->assertSame($history['measurements'],json_decode(DB::table('histories')->value('measurements'),true));
+    }
+
+    public function test_retry_repairs_old_history_in_place_without_duplicating_or_shifting_twice(): void {
+        $history=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $history['time']=Carbon::parse('2026-10-14 14:00:10','UTC')->timestamp;
+        $this->sync('HISTORY',[$history]); // Undated data has no evidence for a conversion.
+        $id=DB::table('histories')->value('id');
+        $history['header']['elements']['Software Version']='PerfectLum 4.1.20.r2610123';
+        $history['header']['elements']['Date Report Created']='2026.10.14 14:00';
+        DB::table('histories')->where('id',$id)->update(['header'=>json_encode($history['header'])]);
+        $this->sync('HISTORY',[$history]);
+        $expected=Carbon::parse('2026-10-14 14:00:10','Asia/Jakarta')->timestamp;
+        $this->assertSame(1,DB::table('histories')->count());
+        $this->assertSame($id,DB::table('histories')->value('id'));
+        $this->assertSame($expected,(int)DB::table('histories')->value('time'));
+        $history['time']=$expected; // A client that sends proper UTC must also work.
+        $this->sync('HISTORY',[$history]);
+        $this->assertSame(1,DB::table('histories')->count());
+        $this->assertSame($expected,(int)DB::table('histories')->value('time'));
+    }
+
+    public function test_timestamp_repair_is_scoped_dry_run_by_default_and_preserves_report_id(): void {
+        $history=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $history['time']=Carbon::parse('2026-10-14 14:00:10','UTC')->timestamp;
+        $this->sync('HISTORY',[$history]);
+        $id=DB::table('histories')->value('id');
+        $history['header']['elements']['Software Version']='PerfectLum 4.1.20.r2610123';
+        $history['header']['elements']['Date Report Created']='2026.10.14 14:00';
+        DB::table('histories')->where('id',$id)->update(['header'=>json_encode($history['header'])]);
+        $this->artisan('histories:normalize-client-times',['--apply'=>true])->assertExitCode(1);
+        $this->artisan('histories:normalize-client-times',['--history'=>[$id]])->assertExitCode(0);
+        $this->assertSame($history['time'],(int)DB::table('histories')->value('time'));
+        $this->artisan('histories:normalize-client-times',['--history'=>[$id],'--apply'=>true])->assertExitCode(0);
+        $expected=Carbon::parse('2026-10-14 14:00:10','Asia/Jakarta')->timestamp;
+        $this->assertSame($expected,(int)DB::table('histories')->value('time'));
+        $this->artisan('histories:normalize-client-times',['--history'=>[$id],'--apply'=>true])->expectsOutput('Corrected 0 histories.')->assertExitCode(0);
+        $this->assertSame($id,DB::table('histories')->value('id'));
+        $this->assertSame(1,DB::table('histories')->count());
+    }
+
+    public function test_empty_header_native_build_repair_remains_idempotent_and_retry_reuses_id(): void {
+        $history=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $history['time']=1792288294; $history['header']=['elements'=>[]];
+        $this->sync('HISTORY',[$history]);
+        $id=DB::table('histories')->value('id');
+        Schema::table('workstations',fn(Blueprint $t)=>$t->string('app')->nullable());
+        DB::table('workstations')->where('id',111)->update(['app'=>'PerfectLum']);
+        DB::table('workstation_preferences')->where('workstation_id',111)->where('name','appversion')->update(['value'=>'4.1.22.r2610160']);
+        $this->artisan('histories:normalize-client-times',['--history'=>[$id],'--apply'=>true])->assertExitCode(0);
+        $this->assertSame(1792263094,(int)DB::table('histories')->value('time'));
+        $this->artisan('histories:normalize-client-times',['--history'=>[$id],'--apply'=>true])->expectsOutput('Corrected 0 histories.')->assertExitCode(0);
+        $this->sync('HISTORY',[$history]);
+        $this->assertSame(1,DB::table('histories')->count());
+        $this->assertSame($id,DB::table('histories')->value('id'));
+        $this->assertSame(1792263094,(int)DB::table('histories')->value('time'));
+    }
+
+    public function test_migration_is_idempotent_preserves_existing_catalog_and_retains_used_type(): void {
+        $migration=$this->migration(); $migration->up();
+        $this->assertSame(1,DB::table('task_types')->where('key','tqq')->count());
+        $this->catalog(); $this->saveTask(); $migration->down();
+        $this->assertTrue(DB::table('task_types')->where('key','tqq')->exists());
+        DB::table('tasks')->delete(); $migration->down();
+        $this->assertFalse(DB::table('task_types')->where('key','tqq')->exists());
+        DB::table('task_types')->insert(['key'=>'tqq','title'=>'Existing custom label','client_id'=>77,'ord'=>1,'status'=>0]);
+        $migration->up(); $migration->down();
+        $this->assertSame('Existing custom label',DB::table('task_types')->where('key','tqq')->value('title'));
+    }
+    public function test_lost_create_and_edit_are_retried_until_a_matching_echo(): void {
+        $this->catalog(); $this->saveTask();
+        $first=$this->sync('CALTASKS',[])['tasks'][0];
+        $this->assertSame(0,(int)DB::table('tasks')->value('sync'));
+        $this->assertSame($first,$this->sync('CALTASKS',[])['tasks'][0]);
+        $echo=['displayId'=>7001,'serverTaskId'=>$first['serverTaskId'],'taskId'=>7701,'nextrun'=>$first['nextrun'],'lastrun'=>0];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame(1,(int)DB::table('tasks')->value('sync'));
+        $this->saveTask(['id'=>$first['serverTaskId'],'starttime'=>'15:00']);
+        $edited=$this->sync('CALTASKS',['tasks'=>[$echo]])['tasks'][0];
+        $this->assertNotSame($first['nextrun'],$edited['nextrun']);
+        $this->assertSame($edited,$this->sync('CALTASKS',['tasks'=>[$echo]])['tasks'][0]);
+        $this->assertSame($edited['nextrun'],(int)DB::table('tasks')->value('nextrun'));
+        $echo['nextrun']=$edited['nextrun']; $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame(1,(int)DB::table('tasks')->value('sync'));
+        // A genuine postponement is accepted, but an old revision cannot overwrite it.
+        $echo['nextrun']+=600; $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame($echo['nextrun'],(int)DB::table('tasks')->value('nextrun'));
+        $old=$echo; $old['nextrun']=$first['nextrun']; $this->sync('CALTASKS',['tasks'=>[$old]]);
+        $this->assertSame($echo['nextrun'],(int)DB::table('tasks')->value('nextrun'));
+    }
+    public function test_disable_enable_and_lost_delete_remain_idempotent(): void {
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $this->sync('CALTASKS',['tasks'=>[$wire]]);
+        $this->saveTask(['id'=>$wire['serverTaskId'],'disabletask'=>1]);
+        $disabled=$this->sync('CALTASKS',[])['tasks'][0];
+        $this->assertTrue($disabled['disabled']); $this->assertSame(0,$disabled['nextrun']);
+        $this->sync('CALTASKS',['tasks'=>[$wire]]); $this->assertSame(1,(int)DB::table('tasks')->value('disabled'));
+        $this->sync('CALTASKS',['tasks'=>[$disabled]]); $this->assertSame(1,(int)DB::table('tasks')->value('sync'));
+        $this->saveTask(['id'=>$wire['serverTaskId'],'disabletask'=>0]);
+        $reenable=$this->sync('CALTASKS',[])['tasks'];
+        $this->assertCount(2,$reenable); $this->assertSame(1,$reenable[0]['deleted']);
+        $enabled=$reenable[1]; $this->assertSame($reenable[0]['serverTaskId'],$enabled['serverTaskId']);
+        $this->assertArrayNotHasKey('_reset',$enabled);
+        $this->assertFalse($enabled['disabled']); $this->assertSame($wire['nextrun'],$enabled['nextrun']);
+        $this->sync('CALTASKS',['tasks'=>[$enabled]]);
+        DB::table('tasks')->update(['deleted'=>1,'sync'=>0]);
+        $deleted=$this->sync('CALTASKS',[])['tasks'][0]; $this->assertSame(1,$deleted['deleted']);
+        $this->assertSame($deleted,$this->sync('CALTASKS',[])['tasks'][0]);
+        $this->sync('CALTASKS',['tasks'=>[$wire]]); $this->assertSame(0,DB::table('tasks')->count());
+    }
+    public function test_legacy_40_enable_updates_the_same_native_identity_without_replacement(): void {
+        DB::table('workstation_preferences')->where('name','appversion')->update(['value'=>'4.0 (2267)']);
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $this->sync('CALTASKS',['tasks'=>[$wire]]);
+        $this->saveTask(['id'=>$wire['serverTaskId'],'disabletask'=>1]);
+        $disabled=$this->sync('CALTASKS',[])['tasks'][0];
+        $this->sync('CALTASKS',['tasks'=>[$disabled]]);
+        $this->saveTask(['id'=>$wire['serverTaskId'],'disabletask'=>0]);
+        $rows=$this->sync('CALTASKS',[])['tasks'];
+        $this->assertCount(1,$rows);
+        $this->assertSame(0,$rows[0]['deleted']);
+        $this->assertFalse($rows[0]['disabled']);
+        $this->assertSame($wire['serverTaskId'],$rows[0]['serverTaskId']);
+    }
+    public function test_history_retry_is_bound_to_one_task_and_updates_only_its_result(): void {
+        $this->catalog(); $this->saveTask(); $this->saveTask();
+        $history=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $this->sync('HISTORY',[$history]);
+        $before=DB::table('tasks')->orderBy('id')->get()->toArray();
+        $this->sync('HISTORY',[$history]);
+        $this->assertEquals($before,DB::table('tasks')->orderBy('id')->get()->toArray());
+        $this->assertSame(1,DB::table('tasks')->where('lastrun','>',0)->count());
+        $this->assertSame(1,DB::table('native_history_task_links')->count());
+        $history['result']=3; $this->sync('HISTORY',[$history]);
+        $this->assertSame(1,DB::table('tasks')->where('status',1)->count());
+        $this->assertSame(1,DB::table('tasks')->where('lastrun',0)->count());
+        $this->assertSame(1,DB::table('histories')->count());
+    }
+    public function test_history_ordering_does_not_hide_newest_result_in_either_direction(): void {
+        $h=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $new=$h; $new['time']+=20; $new['result']=3;
+        $this->sync('HISTORY',[$new]); $this->sync('HISTORY',[$h]);
+        $this->assertSame(2,(int)DB::table('displays')->where('id',1111)->value('status'));
+        $pass=$h; $pass['time']+=40; $this->sync('HISTORY',[$pass]);
+        $this->sync('HISTORY',[$new]);
+        $this->assertSame(1,(int)DB::table('displays')->where('id',1111)->value('status'));
+        $equal=$pass; $equal['name']='TG18-QC QA Test — second run'; $equal['result']=3;
+        $this->sync('HISTORY',[$equal]); $this->sync('HISTORY',[$pass]);
+        $this->assertSame(2,(int)DB::table('displays')->where('id',1111)->value('status'));
+        $disabled=$pass; $disabled['time']+=60; $disabled['isdisabled']=1;
+        $this->sync('HISTORY',[$disabled]);
+        $this->assertSame(2,(int)DB::table('displays')->where('id',1111)->value('status'));
+    }
+    public function test_unexecuted_task_never_has_success_status(): void {
+        $this->catalog(); $this->saveTask(); $task=\App\Models\Task::first();
+        $this->assertStringContainsString('Awaiting sync',$task->status_text);
+        $status=new \ReflectionMethod(\App\Http\Controllers\DashboardController::class,'resolveSchedulerStatus');
+        $r=(object)['record_type'=>'task','lastrun'=>0,'status'=>0,'sync'=>0];
+        $this->assertSame('Awaiting sync',$status->invoke(new \App\Http\Controllers\DashboardController,$r,now()->addDay()->timestamp,false)['label']);
+        $r->sync=1;
+        $this->assertSame('Not run',$status->invoke(new \App\Http\Controllers\DashboardController,$r,now()->addDay()->timestamp,false)['label']);
+        $r->disabled=1;
+        $this->assertSame('Disabled',$status->invoke(new \App\Http\Controllers\DashboardController,$r,0,false)['label']);
+    }
+
+    public function test_managed_policy_keeps_explicit_conflict_handling_after_delivery(): void {
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        DB::table('operations_native_schedule_targets')->insert(['task_id'=>$wire['serverTaskId'],'state'=>'sent_unconfirmed']);
+        $stale=$wire; $stale['starttime']='13:00';
+        $this->sync('CALTASKS',['tasks'=>[$stale]]);
+        $this->assertSame('sent_unconfirmed',DB::table('operations_native_schedule_targets')->value('state'));
+        $this->sync('CALTASKS',['tasks'=>[$wire]]);
+        $this->sync('CALTASKS',['tasks'=>[$stale]]);
+        $this->assertSame('conflict',DB::table('operations_native_schedule_targets')->value('state'));
+        $this->assertSame('14:00',DB::table('tasks')->value('starttime'));
+        $this->assertSame(1,(int)DB::table('tasks')->value('sync'),'A managed conflict requires the existing explicit reapply flow.');
+    }
+    public function test_client_postponement_before_first_echo_is_not_reset_and_once_execution_is_visible(): void {
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $echo=['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7701,'nextrun'=>$wire['nextrun']+600,'lastrun'=>0];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame(1,(int)DB::table('tasks')->value('sync'));
+        $this->assertSame($echo['nextrun'],(int)DB::table('tasks')->value('nextrun'));
+        $controller=new \App\Http\Controllers\DashboardController;
+        $method=new \ReflectionMethod($controller,'formatSchedulerLastExecutionAt');
+        $row=(object)['record_type'=>'task','schedule_type_id'=>1,'lastrun'=>1791961200,'fac_timezone'=>'Asia/Jakarta'];
+        $this->assertSame('14 Oct 2026 14:00',$method->invoke($controller,$row));
+        $status=new \ReflectionMethod($controller,'resolveSchedulerStatus');
+        $row->lastrun=0; $row->sync=0; $row->delivery_sent_at=now();
+        $this->assertSame('Sent · unconfirmed',$status->invoke($controller,$row,0,false)['label']);
+    }
+
+    public function test_new_server_task_does_not_inherit_an_execution_from_before_its_creation(): void {
+        $this->catalog(); $this->saveTask(['starttime'=>'14:10']);
+        $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $echo=['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7701,
+            'nextrun'=>$wire['nextrun'],'lastrun'=>now()->subMinutes(10)->timestamp,'status'=>0];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $task=\App\Models\Task::findOrFail($wire['serverTaskId']);
+        $this->assertSame(1,(int)$task->sync);
+        $this->assertSame(0,(int)$task->lastrun);
+        $this->assertSame($wire['nextrun'],(int)$task->nextrun);
+        $info=(new \App\Http\Controllers\TaskInformationController)->show($this->request([]),'task',$task->id,app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true);
+        $this->assertSame('not_run',$info['states']['execution']['key']);
+        $this->assertNull($info['history']);
+        Carbon::setTestNow(now()->addMinutes(11));
+        $echo['lastrun']=now()->timestamp; $echo['nextrun']=0;
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame($echo['lastrun'],(int)$task->fresh()->lastrun);
+        $this->assertSame(0,(int)$task->fresh()->nextrun);
+    }
+
+    public function test_replayed_client_tombstone_cannot_delete_a_new_server_task_reusing_its_local_id(): void {
+        $this->catalog();
+        $old=DB::table('tasks')->insertGetId(['display_id'=>1111,'client_id'=>7701,'type'=>'dtp','schtype'=>1,
+            'startdate'=>'2026-10-13','starttime'=>'14:00','deleted'=>1,'sync'=>0,'created_at'=>now()->subDay(),'updated_at'=>now()]);
+        $this->saveTask(['starttime'=>'14:10']);
+        $first=$this->sync('CALTASKS',[])['tasks'];
+        $this->assertCount(2,$first);
+        $this->assertSame(7701,$first[0]['taskId']);
+        $wire=$first[1];
+        $echo=['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7701,'nextrun'=>$wire['nextrun'],'lastrun'=>0];
+        $reply=$this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertEmpty($reply['tasks']??[],'The old client-only tombstone must not target a reused ID.');
+        $this->assertEmpty($this->sync('CALTASKS',[])['tasks']??[],'Persisted identity must protect the new task on later compact/empty syncs.');
+        $this->assertSame(1,(int)DB::table('tasks')->where('id',$wire['serverTaskId'])->value('sync'));
+        $this->assertNull(DB::table('native_task_deliveries')->where('task_id',$old)->value('observed_at'),'Do not invent a deletion acknowledgement.');
+    }
+
+    public function test_task_completion_echo_before_history_can_link_report_without_rewinding_completion_time(): void {
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $h=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $h['time']=now()->addMinutes(2)->timestamp; $h['result']=3;
+        $echo=['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7701,'nextrun'=>0,'lastrun'=>$h['time']+2,'status'=>0];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->sync('HISTORY',[$h]);
+        $this->assertSame($wire['serverTaskId'],DB::table('native_history_task_links')->value('task_id'));
+        $this->assertSame($h['time']+2,(int)DB::table('tasks')->value('lastrun'));
+        $this->assertSame(1,(int)DB::table('tasks')->value('status'),'Measured failure must override a compact task echo default.');
+        $this->sync('HISTORY',[$h]);
+        $this->assertSame(1,DB::table('histories')->count());
+        $this->assertSame(1,DB::table('native_history_task_links')->count());
+        $this->assertSame($h['time']+2,(int)DB::table('tasks')->value('lastrun'));
+    }
+
+    public function test_history_does_not_guess_between_two_nearby_task_completion_echoes(): void {
+        $this->catalog(); $this->saveTask(); $this->saveTask(); $wires=$this->sync('CALTASKS',[])['tasks'];
+        $h=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0]; $h['time']=now()->addMinutes(2)->timestamp;
+        $echoes=array_map(fn($wire)=>['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7700+$wire['serverTaskId'],'nextrun'=>0,'lastrun'=>$h['time']+2,'status'=>0],$wires);
+        $this->sync('CALTASKS',['tasks'=>$echoes]); $this->sync('HISTORY',[$h]);
+        $this->assertNull(DB::table('native_history_task_links')->value('task_id'));
+    }
+
+    public function test_native_display_wide_last_run_does_not_rewrite_an_already_completed_once_task(): void {
+        $this->catalog(); $this->saveTask(); $old=$this->sync('CALTASKS',[])['tasks'][0];
+        $h=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $h['time']=now()->addSeconds(20)->timestamp;
+        $oldEcho=['displayId'=>7001,'serverTaskId'=>$old['serverTaskId'],'taskId'=>7701,'nextrun'=>0,'lastrun'=>$h['time']+2];
+        $this->sync('CALTASKS',['tasks'=>[$oldEcho]]); $this->sync('HISTORY',[$h]);
+        Carbon::setTestNow(now()->addMinute());
+        $this->saveTask(['starttime'=>'14:02']); $new=$this->sync('CALTASKS',['tasks'=>[$oldEcho]])['tasks'][0];
+        $next=$h; $next['time']=now()->addMinutes(2)->timestamp;
+        $mirror=$oldEcho; $mirror['lastrun']=$next['time'];
+        $newEcho=['displayId'=>7001,'serverTaskId'=>$new['serverTaskId'],'taskId'=>7702,'nextrun'=>0,'lastrun'=>$next['time']+2];
+        $this->sync('CALTASKS',['tasks'=>[$mirror,$newEcho]]); $this->sync('HISTORY',[$next]);
+        $this->assertSame($h['time']+2,(int)DB::table('tasks')->where('id',$old['serverTaskId'])->value('lastrun'));
+        $this->assertSame($next['time']+2,(int)DB::table('tasks')->where('id',$new['serverTaskId'])->value('lastrun'));
+        $historyId=DB::table('histories')->where('time',$next['time'])->value('id');
+        $this->assertSame($new['serverTaskId'],DB::table('native_history_task_links')->where('history_id',$historyId)->value('task_id'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('manualRunSyncOrder')]
+    public function test_later_manual_history_cannot_replace_a_finished_once_task(bool $historyFirst): void {
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $h=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $h['time']=now()->addSeconds(20)->timestamp; $h['result']=3;
+        $echo=['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7701,'nextrun'=>0,'lastrun'=>$h['time']+2,'status'=>1];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]); $this->sync('HISTORY',[$h]);
+        $originalHistory=DB::table('histories')->where('time',$h['time'])->value('id');
+        $next=$h; $next['time']+=300; $next['result']=2;
+        $mirror=$echo; $mirror['lastrun']=$next['time']+2; $mirror['status']=0;
+        if ($historyFirst) $this->sync('HISTORY',[$next]);
+        $this->sync('CALTASKS',['tasks'=>[$mirror]]);
+        if (!$historyFirst) $this->sync('HISTORY',[$next]);
+        $this->sync('HISTORY',[$next]); // Replayed report must remain unassigned too.
+        $task=\App\Models\Task::findOrFail($wire['serverTaskId']);
+        $this->assertSame(1,(int)$task->status);
+        $this->assertSame($h['time']+2,(int)$task->lastrun);
+        $this->assertSame(0,(int)$task->nextrun);
+        $this->assertSame($task->id,DB::table('native_history_task_links')->where('history_id',$originalHistory)->value('task_id'));
+        $newHistory=DB::table('histories')->where('time',$next['time'])->value('id');
+        $this->assertNotNull($newHistory);
+        $this->assertNull(DB::table('native_history_task_links')->where('history_id',$newHistory)->value('task_id'));
+        $this->assertSame(2,DB::table('histories')->count());
+    }
+
+    public static function manualRunSyncOrder(): array { return [[true],[false]]; }
+
+    public function test_matching_echo_can_reconcile_one_existing_unassigned_report_without_consuming_old_history(): void {
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $h=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0]; $h['time']=now()->addMinutes(2)->timestamp;
+        $echo=['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7701,'nextrun'=>0,'lastrun'=>$h['time']+2];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]); $this->sync('HISTORY',[$h]);
+        DB::table('native_history_task_links')->update(['task_id'=>null]); // State observed before the matching fix.
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame($wire['serverTaskId'],DB::table('native_history_task_links')->value('task_id'));
+        $this->assertSame($h['time']+2,(int)DB::table('tasks')->value('lastrun'));
+        $this->assertSame(1,DB::table('histories')->count());
+    }
+
+    public function test_old_task_status_echo_cannot_erase_a_recorded_failure(): void {
+        $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
+        $this->sync('CALTASKS',['tasks'=>[$wire]]);
+        $h=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
+        $h['result']=3; $this->sync('HISTORY',[$h]);
+        $echo=['displayId'=>7001,'serverTaskId'=>$wire['serverTaskId'],'taskId'=>7701,'nextrun'=>0,'lastrun'=>$h['time'],'status'=>0];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame(1,(int)DB::table('tasks')->value('status'));
+        $this->assertSame(2,(int)DB::table('displays')->where('id',1111)->value('status'));
+    }
+
+
+    public function test_task_information_separates_due_delivery_and_failed_result_in_facility_time(): void {
+        $this->catalog(); $this->saveTask();
+        $id = (int) DB::table('tasks')->value('id');
+        DB::table('tasks')->where('id',$id)->update(['lastrun'=>1791957600,'nextrun'=>1791960000,'status'=>1,'sync'=>0]);
+        $this->sync('CALTASKS',[]);
+        $payload = (new \App\Http\Controllers\TaskInformationController)->show($this->request([]),'task',$id,app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true);
+        $this->assertSame('due',$payload['states']['schedule']['key']);
+        $this->assertSame('sent',$payload['states']['delivery']['key']);
+        $this->assertSame('failed',$payload['states']['execution']['key']);
+        $this->assertSame('Asia/Jakarta',$payload['states']['timezone']);
+        $this->assertNotNull($payload['lastSent']);
+        $this->assertNull($payload['history']);
+        $this->assertArrayNotHasKey('payload',$payload);
+    }
+
+    public function test_task_information_enforces_persisted_facility_role_even_with_stale_super_session(): void {
+        $this->catalog(); $this->saveTask(); $id=(int)DB::table('tasks')->value('id');
+        $controller = new \App\Http\Controllers\TaskInformationController;
+        $request=$this->request([]); $request->session()->put(['id'=>2,'role'=>'super']);
+        try { $controller->show($request,'task',$id,app(\App\Services\Operations\TaskSyncPresentation::class)); $this->fail('Foreign task exposed'); }
+        catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { $this->assertSame(404,$e->getStatusCode()); }
+        $request->session()->put('id',3);
+        $this->assertSame($id,$controller->show($request,'task',$id,app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true)['id']);
+        DB::table('tasks')->where('id',$id)->update(['deleted'=>1]);
+        try { $controller->show($request,'task',$id,app(\App\Services\Operations\TaskSyncPresentation::class)); $this->fail('Deleted task exposed'); }
+        catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { $this->assertSame(404,$e->getStatusCode()); }
+    }
+
+    public function test_presentation_does_not_invent_confirmation_or_success_for_unexecuted_and_disabled_tasks(): void {
+        $service=app(\App\Services\Operations\TaskSyncPresentation::class);
+        $row=(object)['sync'=>1,'status'=>0,'lastrun'=>0,'nextrun'=>0,'disabled'=>1,'fac_timezone'=>'Asia/Jakarta'];
+        $state=$service->states($row);
+        $this->assertSame('no_pending',$state['delivery']['key']);
+        $this->assertSame('not_run',$state['execution']['key']);
+        $this->assertSame('disabled',$state['schedule']['key']);
+        $row->delivery_observed_at='2026-10-14 07:00:00';
+        $this->assertSame('reported',$service->states($row)['delivery']['key']);
+        $row->sync=0; $row->delivery_sent_at='2026-10-14 06:59:00';
+        $this->assertSame('pending',$service->states($row)['delivery']['key']);
+        $row->sync=1;
+        $row->record_type='qa_task'; $row->lastrun='2026-10-13'; $row->status=2;
+        $this->assertSame('error',$service->states($row)['execution']['key']);
+        $this->assertSame('13 Oct 2026 · time not reported',$service->states($row)['lastRun']);
+    }
+
+    public function test_client_omitting_activation_remains_unknown_until_explicit_server_choice(): void {
+        $this->catalog();
+        $echo=['taskId'=>7701,'displayId'=>7001,'type'=>'tqq','schtype'=>0,'startdate'=>'2026.10.14','starttime'=>'14:00','nextrun'=>0,'lastrun'=>0,'deleted'=>0];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $row=DB::table('tasks')->first(); $this->assertNotNull($row);
+        $this->assertSame(0,(int)$row->activation_known);
+        $service=app(\App\Services\Operations\TaskSyncPresentation::class);
+        $this->assertSame('activation_unknown',$service->states($row)['schedule']['key']);
+        $this->assertNull($service->states($row)['nextRun']);
+        $modal=(new TasksController)->edit_task($this->request(['id'=>$row->id]))->getData(true)['content'];
+        $this->assertStringContainsString('name="activation_choice"',$modal);
+        try { $this->saveTask(['id'=>$row->id]); $this->fail('Unknown activation silently enabled'); }
+        catch (\Illuminate\Validation\ValidationException $e) { $this->assertArrayHasKey('activation_choice',$e->errors()); }
+        $this->assertSame(1,$this->saveTask(['id'=>$row->id,'activation_choice'=>'disabled'])->getData(true)['success']);
+        $wire=$this->sync('CALTASKS',[])['tasks'][0]; $this->assertTrue($wire['disabled']);
+        $this->assertSame(1,(int)DB::table('tasks')->value('activation_known'));
+        $echo['nextrun']=0; $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame('disabled',$service->states(DB::table('tasks')->first())['schedule']['key']);
+        $this->saveTask(['id'=>$row->id,'disabletask'=>0]);
+        $replacement=$this->sync('CALTASKS',['tasks'=>[$echo]])['tasks'];
+        $this->assertSame(1,DB::table('tasks')->count());
+        $this->assertSame(1,$replacement[0]['deleted']);
+        $this->assertFalse($replacement[1]['disabled']);
+        $this->assertSame($row->id,$replacement[1]['serverTaskId']);
+    }
+
+    public function test_explicit_client_activation_booleans_are_preserved_without_guessing_zero_next_run(): void {
+        $echo=['taskId'=>7701,'displayId'=>7001,'type'=>'tqq','schtype'=>0,'startdate'=>'2026.10.14','starttime'=>'14:00','nextrun'=>0,'lastrun'=>0,'deleted'=>0,'disabled'=>'true'];
+        $this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame(1,(int)DB::table('tasks')->value('disabled'));
+        $this->assertSame(1,(int)DB::table('tasks')->value('activation_known'));
+        $echo['disabled']='false';$this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame(0,(int)DB::table('tasks')->value('disabled'));
+        $this->assertSame(1,(int)DB::table('tasks')->value('activation_known'));
+        unset($echo['disabled']);$this->sync('CALTASKS',['tasks'=>[$echo]]);
+        $this->assertSame(0,(int)DB::table('tasks')->value('activation_known'));
+    }
+
+    public function test_calibration_list_keeps_inactive_records_but_due_filter_excludes_them(): void {
+        Schema::table('users', function(Blueprint $t) { $t->string('fullname')->nullable(); $t->string('name')->nullable(); $t->string('email')->nullable(); });
+        foreach ([[91,1,1],[92,0,0],[93,0,1]] as [$id,$disabled,$known]) {
+            DB::table('tasks')->insert(['id'=>$id,'display_id'=>1111,'type'=>'cal','schtype'=>1,'disabled'=>$disabled,'activation_known'=>$known,
+                'startdate'=>'2026-10-14','starttime'=>'13:00','nextrun'=>$id===93?Carbon::now()->subHour()->timestamp:0]);
+        }
+        $controller=new \App\Http\Controllers\DashboardController;
+        $all=$controller->api_calibration_tasks($this->request([]))->getData(true);
+        $this->assertSame(3,$all['total']);
+        $this->assertSame('disabled',collect($all['data'])->firstWhere('id',91)['information']['schedule']['key']);
+        $this->assertSame('activation_unknown',collect($all['data'])->firstWhere('id',92)['information']['schedule']['key']);
+        $due=$controller->api_calibration_tasks($this->request(['due_scope'=>'due']))->getData(true);
+        $this->assertSame([93],array_column($due['data'],'id'));
+    }
+}

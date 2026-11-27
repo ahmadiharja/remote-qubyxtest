@@ -1,0 +1,321 @@
+/* Shared Create / Edit preset panes, translated from the four Figma steps. */
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane {
+    position:fixed !important;
+    inset:12px 12px 12px auto !important;
+    display:flex;
+    flex-direction:column;
+    box-sizing:border-box;
+    width:min(448px,calc(100vw - 24px)) !important;
+    max-width:none !important;
+    height:calc(100dvh - 24px) !important;
+    max-height:none !important;
+    min-height:0;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:hidden;
+    border:.839px solid #e5e7eb;
+    border-radius:12.6px !important;
+    background:linear-gradient(180deg,#e4f2ff 0%,#f8fafc 100%) !important;
+    color:#182943;
+    box-shadow:0 16px 48px #0f172a26;
+    font-family:inherit;
+    font-size:11px;
+    line-height:17.5px;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page dialog.np-preset-pane:not([open]) { display:none !important; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-header {
+    position:relative;
+    display:block;
+    flex:none;
+    box-sizing:border-box;
+    height:125px;
+    min-height:125px;
+    margin:0;
+    padding:17px 20px 19px;
+    border:0;
+    border-bottom:1px solid #fff;
+    border-radius:0;
+    background:transparent;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-header::before { display:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-header>div:first-child { min-width:0; padding-right:38px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-kicker {
+    margin:0;
+    color:#6b7e9e;
+    font-size:10.8px;
+    font-weight:500;
+    line-height:15.12px;
+    letter-spacing:.65px;
+    text-transform:uppercase;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-title {
+    margin:9px 0 0;
+    color:#111a31;
+    font-size:18px !important;
+    font-weight:600;
+    line-height:23.4px !important;
+    letter-spacing:-.36px;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-close {
+    position:absolute;
+    top:18px;
+    right:20px;
+    display:grid;
+    place-items:center;
+    flex:none;
+    box-sizing:border-box;
+    width:27px;
+    height:27px;
+    min-height:27px;
+    margin:0;
+    padding:0;
+    border:.839px solid #d9e2eb;
+    border-radius:7.2px;
+    background:#fff;
+    color:#405a73;
+}
+body.theme-lum .np-preset-pane .np-preset-close-glyph { position:relative; display:block; width:14.4px; height:14.4px; }
+body.theme-lum .np-preset-pane .np-preset-close-glyph>img { position:absolute; top:50%; left:50%; max-width:none; transform:translate(-50%,-50%); }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-steps {
+    display:flex;
+    align-items:center;
+    gap:0;
+    height:22px;
+    margin:18.5px 0 0;
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    color:#52627e;
+    font-size:11px;
+    font-weight:400;
+    line-height:15.4px;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-steps>span { display:flex; align-items:center; gap:11px; min-width:83px; margin:0; padding:0; color:#52627e; font-weight:400; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-steps>span>span { display:block; min-width:50px; margin:0; padding:0; font-size:11px; line-height:15.4px; letter-spacing:-.29px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-steps>span>b {
+    display:grid;
+    place-items:center;
+    box-sizing:border-box;
+    flex:none;
+    width:22px;
+    height:22px;
+    margin:0;
+    padding:0;
+    border:1px solid #dce8f4;
+    border-radius:50%;
+    background:#f8fbff;
+    color:#52627e;
+    font-size:10px;
+    font-weight:600;
+    line-height:14px;
+    letter-spacing:-.36px;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-steps>span.is-current { color:#19233a; font-weight:700; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-steps>span.is-current>b { border-color:#dce8f4; background:#0ea5e9; color:#fff; }
+body.theme-lum .np-preset-pane .np-preset-steps>img { flex:none; max-width:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-form {
+    display:flex;
+    flex:1;
+    flex-direction:column;
+    min-height:0;
+    gap:0;
+    margin:0;
+    overflow:hidden;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-body {
+    display:block;
+    flex:1;
+    min-height:0;
+    margin:0;
+    padding:26px 21px 24px 20px;
+    overflow:auto;
+    overscroll-behavior:contain;
+    background:transparent;
+    scrollbar-width:none;
+}
+body.theme-lum .np-preset-pane .np-preset-body::-webkit-scrollbar { display:none; width:0; height:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-create-step,
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-fields,
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-section { display:flex; flex-direction:column; gap:10px; min-width:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-details { gap:10px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-details>.np-preset-heading { margin:0 0 6.1px; }
+body.theme-lum .np-preset-pane .np-preset-fixed-facility { display:none !important; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-heading {
+    display:flex;
+    align-items:center;
+    flex:none;
+    gap:4px;
+    min-width:0;
+    min-height:15.12px;
+    margin:0 0 0;
+    padding:0;
+    border:0;
+    background:transparent;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-heading :is(h3,h4) { flex:none; margin:0; padding:0; color:#18233b; font-size:10.8px !important; font-weight:600 !important; line-height:15.12px !important; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-group-heading { margin-top:22px; }
+body.theme-lum .np-preset-pane .np-preset-rule { display:block; flex:1; min-width:0; margin-left:11px; overflow:hidden; }
+body.theme-lum .np-preset-pane .np-preset-rule>img { display:block; max-width:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(.np-preset-field,label:not(.np-preset-checkbox):not(.native-policy-checkbox)) { display:flex; min-width:0; flex-direction:column; gap:4px; margin:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .op-label { display:block; margin:0; color:#52627e; font-size:10.8px; font-weight:400; line-height:14px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(input.op-input,select.op-input,textarea.op-input,.enterprise-select-trigger) {
+    box-sizing:border-box;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    height:36px !important;
+    min-height:36px !important;
+    margin:0;
+    padding:5px 10px !important;
+    border:.839px solid #e2e8f0 !important;
+    border-radius:5px !important;
+    background:#fff;
+    color:#182943;
+    font-family:inherit;
+    font-size:11px !important;
+    font-weight:400;
+    line-height:17.5px !important;
+    box-shadow:none;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane textarea.op-input { height:165px !important; min-height:165px !important; resize:vertical; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(input,textarea)::placeholder { color:#c2c2c2; opacity:1; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(input.op-input,select.op-input,textarea.op-input):disabled { background:#ffffff80; color:#52627e80; opacity:1; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-unit-field.is-disabled>.op-label { color:#52627e80; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(select.op-input,.enterprise-select-trigger,.np-preset-native-key) {
+    appearance:none;
+    padding-right:28px !important;
+    background-image:url('../images/policy-preset-panes/62ede16c-29e0-467e-b7d2-2370c203affa.svg') !important;
+    background-position:right 12px center !important;
+    background-repeat:no-repeat !important;
+    background-size:auto !important;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .enterprise-select-shell { min-width:0; height:36px !important; min-height:36px !important; }
+body.theme-lum .np-preset-pane .enterprise-select-trigger>svg { display:none; }
+body.theme-lum .np-preset-pane .enterprise-select-panel { border-radius:5px !important; font-size:11px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(.native-policy-checkbox,.np-preset-checkbox) {
+    display:flex;
+    align-items:center;
+    flex:none;
+    box-sizing:border-box;
+    min-height:35px;
+    gap:11px;
+    margin:0;
+    padding:10px;
+    border:.5px solid #a7bfd6;
+    border-radius:5px;
+    background:#e6f6ff8f;
+    color:#34465e;
+    cursor:pointer;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(.native-policy-checkbox,.np-preset-checkbox)>input[type=checkbox] {
+    position:relative;
+    appearance:none;
+    box-sizing:border-box;
+    flex:none;
+    width:14px;
+    height:14px;
+    min-height:14px;
+    margin:0;
+    padding:0;
+    border:.839px solid #94a3b8;
+    border-radius:3px;
+    background:#fff;
+    background-image:none;
+    box-shadow:none;
+    color:#00a6f4;
+    cursor:pointer;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(.native-policy-checkbox,.np-preset-checkbox)>input[type=checkbox]:checked::after { position:absolute; inset:1.16px; border-radius:1px; background:#00a6f4; content:""; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(.native-policy-checkbox,.np-preset-checkbox) :is(span,strong) { margin:0; color:#34465e; font-size:10px; font-weight:400; line-height:14px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-luminance-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; min-width:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-target-pair { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:7px; min-width:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-whitepoint-row { display:grid; grid-template-columns:minmax(0,1fr) 76px; gap:9px; min-width:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-qa-fields { padding-top:31px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-calibration-fields { padding-top:6px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-qa-fields>.np-preset-room-guide { order:5; display:block; margin:22px 0 0; padding:0; border:0; border-radius:0; background:transparent; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-room-guide h4 { margin:0; color:#52627e; font-size:10.8px; font-weight:700; line-height:15.12px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-room-guide-intro,
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-room-guide-intro { margin:15px 0 7px; color:#52627e; font-size:10.8px; line-height:15.12px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-room-guide-list { display:block; margin:0; padding:0; list-style:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-room-guide-list>li { position:relative; display:grid; grid-template-columns:32px minmax(0,1fr); gap:6px; margin:0; padding:7px 0; overflow:hidden; border:0; border-radius:0; background:transparent; color:#52627e; font-size:10.8px; line-height:15.12px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-room-guide-list>li>strong { display:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-room-guide-code { align-self:start; width:auto; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:#00a6f4; font-size:10.8px; font-weight:700; line-height:15.12px; }
+body.theme-lum .np-preset-pane .np-preset-room-rule { position:absolute; top:0; left:0; max-width:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-room-guide-footnote { position:relative; margin:0; padding:10px 0 0; overflow:hidden; color:#52627e; font-size:10.8px; line-height:15.12px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-actions {
+    position:static;
+    display:flex;
+    flex:none;
+    align-items:center;
+    justify-content:flex-end;
+    gap:11px;
+    margin:0;
+    padding:20px 21px 27px 20px;
+    border:0;
+    border-radius:0;
+    background:transparent;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-actions .qaw-wizard-back { margin:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-actions .op-btn {
+    display:inline-flex;
+    flex:none;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    height:32px !important;
+    min-height:32px !important;
+    min-width:68px !important;
+    margin:0;
+    padding:6px 14px !important;
+    border:0 !important;
+    border-radius:5px !important;
+    background:#0000000d !important;
+    color:#4a5565 !important;
+    font-family:inherit;
+    font-size:11.7px !important;
+    font-weight:600 !important;
+    line-height:17.55px !important;
+    white-space:nowrap;
+    box-shadow:none;
+}
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-actions :is(.np-preset-primary,.op-btn-primary) { min-width:69px !important; background:#00a6f4 !important; color:#fff !important; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-actions .np-preset-save { min-width:128px !important; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-actions .op-btn:hover { filter:brightness(.96); }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-actions .op-btn:disabled { opacity:.5; cursor:not-allowed; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .qaw-info { display:inline-flex; flex:none; align-self:center; width:12px; height:12px; margin:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .qaw-info-button { display:grid; place-items:center; width:12px; height:12px; min-height:12px; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:#111a31; }
+body.theme-lum .np-preset-pane .qaw-info-button>img { display:block; flex:none; max-width:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .qaw-info-tooltip { font-size:11px; line-height:17px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .native-policy-callout { font-size:11px; line-height:17.5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane :is(button,input,select,textarea):focus-visible { outline:2px solid #0878ff; outline-offset:2px; }
+@media(min-width:1024px) {
+    body.theme-lum[data-compact-desktop] #desktop-main-content .qaw-policies-page .np-preset-pane { zoom:1.111111111; }
+}
+@media(max-width:480px) {
+    body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane { inset:8px 8px 8px auto !important; width:calc(100vw - 16px) !important; height:calc(100dvh - 16px) !important; }
+    body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-luminance-row { gap:8px; }
+    body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-pane .np-preset-target-pair { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:5px; }
+}
+@media(prefers-reduced-motion:reduce) { body.theme-lum .np-preset-pane { animation:none !important; transition:none !important; } }
+
+/* Policy details shares the Create / Edit preset pane, without wizard steps. */
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preset-header { height:auto; min-height:104px; padding-bottom:22px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preset-title { overflow-wrap:anywhere; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-content { padding-top:23px; padding-right:21px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-settings { margin:13px 0 0; border-top:1px solid #d4e0ee; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-settings>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); align-items:baseline; gap:16px; padding:12px 0; border-color:#d4e0ee; font-size:11px; line-height:17.5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-settings dt { color:#52627e; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-settings dd { margin:0; color:#182943; font-weight:500; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .qaw-form-disclosure { margin:22px 0 0; padding-top:15px; border-color:#d4e0ee; font-size:11px; line-height:17.5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-description { margin:10px 0 0; font-size:11px; line-height:17.5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-assignment-heading { margin-top:25px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-assignment-heading h4 { margin:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-scope { margin-top:11px; color:#52627e; font-size:11px; line-height:17.5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-targets { margin:7px 0 0; padding:0; list-style:none; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-targets li { padding:10px 0; border-color:#d4e0ee; font-size:11px; line-height:17.5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-targets small { font-size:10.8px; line-height:15px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .np-preview-actions { justify-content:space-between; flex-wrap:nowrap; margin:0; padding-top:20px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .qaw-preview-duplicate { flex:none; width:auto; margin:0; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .qaw-secondary-action { margin:0; padding:6px 0; font-size:11px; line-height:17.5px; }
+body.theme-lum #desktop-main-content .qaw-policies-page .np-preset-detail-pane .qaw-footer-primary { display:flex; align-items:center; gap:8px; margin-left:auto; }

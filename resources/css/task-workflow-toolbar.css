@@ -1,0 +1,47 @@
+.task-workflow-compact { position: relative; }
+.task-workflow-compact .task-workflow-heading { display: block; padding: 14px 18px; }
+.task-workflow-compact .task-workflow-heading-copy { margin-bottom: 12px; padding-right: 90px; }
+.task-workflow-compact .task-workflow-heading-copy h2 { font-size: var(--type-body); line-height: 20px; font-weight: var(--type-weight-strong); }
+.task-workflow-compact .task-workflow-controls { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.task-workflow-compact .task-workflow-row { flex: 0 1 auto; min-width: 320px; padding: 0; border: 0; background: transparent; }
+body.theme-lum main .task-workflow-compact .task-workflow-row { background: transparent !important; }
+.task-workflow-compact .task-workflow-form { flex: 1 1 390px; min-width: 390px; max-width: none; }
+.task-workflow-compact .task-workflow-row :is(.calibration-table-toolbar, .scheduler-table-toolbar) { position: static; display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; }
+.task-workflow-compact .task-workflow-row :is(.calibration-table-toolbar-side, .scheduler-table-toolbar-side) { flex: none; gap: 7px; }
+.task-workflow-compact .task-workflow-row :is(.calibration-table-search-wrap, .scheduler-table-search) { flex: 0 1 235px; width: 235px; min-width: 120px; max-width: 235px; }
+.task-workflow-compact .task-workflow-row :is(.calibration-table-search, .scheduler-table-search) { height: 38px; font-size: var(--type-caption); }
+.task-workflow-compact .task-workflow-row :is(.calibration-table-scope-toggle, .scheduler-table-scope-toggle) { height: 38px; padding: 3px; }
+.task-workflow-compact .task-workflow-row :is(.calibration-table-scope-button, .scheduler-table-scope-button) { height: 30px; min-width: 38px; padding: 0 7px; }
+.task-workflow-compact .task-workflow-row .scheduler-table-filter-trigger { width: 135px; height: 38px; padding: 0 10px; }
+.task-workflow-compact :is(#calibration-table-meta, #scheduler-table-meta) { position: absolute; right: 18px; top: 17px; line-height: 16px; }
+.task-workflow-compact .task-workflow-heading .task-create-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 108px; gap: 6px; padding: 6px; }
+.task-workflow-compact .task-workflow-heading :is(.location-picker, .task-display-field) { padding-left: 24px; }
+.task-workflow-compact .task-workflow-heading :is(.location-picker, .task-display-field)::before { width: 19px; height: 19px; font-size: var(--type-caption); font-weight: var(--type-weight-medium); }
+.task-workflow-compact .task-workflow-heading :is(.location-picker-trigger, .task-display-control > button:first-child, .task-create-steps button[type='submit']) { height: 38px; min-height: 38px; padding: 0 10px; font-size: var(--type-caption); font-weight: var(--type-weight-medium); }
+.task-workflow-compact .task-workflow-heading .task-create-steps button[type='submit'] { width: 108px; gap: 5px; font-size: var(--type-caption); }
+.task-workflow-compact .task-workflow-heading .task-display-eye:not(.hidden) { width: 30px; height: 38px; flex-basis: 30px; }
+.task-workflow-compact .task-display-control { gap: 4px; }
+.task-workflow-compact :is(.location-picker-trigger-text, #calibrate-displays-label, #schedule_displays_label, .scheduler-table-filter-trigger-label) { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-workflow-compact :is(.location-picker-trigger, .task-display-control > button:first-child, .scheduler-table-filter-trigger) > svg { flex: none; width: 14px; height: 14px; }
+.task-workflow-compact .task-workflow-heading .location-picker-panel { left: 24px; }
+.task-workflow-compact .task-workflow-heading :is(#displays_field, #schedule_displays_field) { left: 24px; width: 300px; }
+.task-workflow-compact :is(#calibrate-displays-options, #schedule-displays-options) label { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-workflow-compact .workflow-text-window { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-workflow-compact .workflow-text-track { display: inline; white-space: nowrap; }
+.task-workflow-compact .workflow-text-moving .workflow-text-track { display: inline-block; will-change: transform; }
+
+@media (max-width: 1100px) {
+    .task-workflow-compact .task-workflow-controls { flex-wrap: wrap; gap: 10px; }
+    .task-workflow-compact .task-workflow-row { flex-basis: 100%; min-width: 0; }
+    .task-workflow-compact .task-workflow-form { flex: 1 1 100%; max-width: none; min-width: 0; }
+}
+@media (max-width: 700px) {
+    .task-workflow-compact .task-workflow-heading { padding: 12px; }
+    .task-workflow-compact .task-workflow-row :is(.calibration-table-toolbar, .scheduler-table-toolbar) { flex-wrap: wrap; }
+    .task-workflow-compact .task-workflow-row :is(.calibration-table-search-wrap, .scheduler-table-search) { flex-basis: 100%; max-width: none; }
+    .task-workflow-compact .task-workflow-heading .task-create-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .task-workflow-compact .task-workflow-heading .task-create-steps > div:last-child { grid-column: 1 / -1; justify-content: flex-end; padding-left: 0; }
+    .task-workflow-compact :is(#calibration-table-meta, #scheduler-table-meta) { right: 12px; top: 15px; }
+    .task-workflow-compact .task-workflow-heading :is(#displays_field, #schedule_displays_field) { left: auto; right: 0; max-width: calc(100vw - 48px); }
+    .task-workflow-compact .task-workflow-heading .location-picker-panel { left: 0; max-width: calc(100vw - 48px); }
+}

@@ -1,0 +1,17 @@
+/* Same footer geometry and controls as the Displays and Workstations tables. */
+.enterprise-table-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 14px; border-top: 1px solid #dbe7f3; background: #f7fbff; }
+.enterprise-table-pagination-summary, .enterprise-table-page-label { color: #64748b; font-size: var(--type-caption); font-weight: var(--type-weight-strong); }
+.enterprise-table-pager { display: inline-flex; align-items: center; gap: 8px; }
+.enterprise-table-page-button { display: inline-flex; align-items: center; justify-content: center; height: 32px; min-width: 32px; padding: 0 12px; border: 1px solid #c7d6e7; border-radius: 999px; background: #fff; color: #2c4158; font-size: var(--type-caption); font-weight: var(--type-weight-medium); text-decoration: none; white-space: nowrap; cursor: pointer; transition: border-color .18s ease, color .18s ease, background-color .18s ease; }
+.enterprise-table-page-button:hover:not(:disabled) { border-color: #1d9bf0; color: #0f5f9f; background: #f0f8ff; }
+.enterprise-table-page-button:disabled { opacity: .45; cursor: not-allowed; }
+.enterprise-table-page-button:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+.theme-chroma .enterprise-table-pagination { border-color: #334155; background: #172131; }
+.theme-chroma :is(.enterprise-table-pagination-summary, .enterprise-table-page-label) { color: #94a3b8; }
+.theme-chroma .enterprise-table-page-button { border-color: #475569; background: #1f2937; color: #e2e8f0; }
+.theme-chroma .enterprise-table-page-button:hover:not(:disabled) { border-color: #38bdf8; color: #7dd3fc; background: #253244; }
+@media (max-width: 767px) {
+    .enterprise-table-pagination { flex-direction: column; align-items: stretch; }
+    .enterprise-table-pager { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .enterprise-table-page-button { transition: none; } }

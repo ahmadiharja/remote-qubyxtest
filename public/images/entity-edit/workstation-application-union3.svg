@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="405" height="446" viewBox="0 0 405 446" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Union">
+<use xlink:href="#stroke0_0_4" fill="url(#paint0_linear_0_4)"/>
+<mask id="stroke1_0_4" fill="white">
+<use xlink:href="#stroke0_0_4"/>
+</mask>
+<path d="M400 30H212.161C209.981 30 208.053 28.5877 207.395 26.5095L200.105 3.49054C199.447 1.41232 197.519 0 195.339 0H103C100.239 0 98 2.23858 98 5V25C98 27.7614 95.7614 30 93 30H5C2.23858 30 0 32.2386 0 35V441C0 443.761 2.23857 446 5 446H400C402.761 446 405 443.761 405 441V35C405 32.2386 402.761 30 400 30Z" stroke-width="2" stroke="#E5E7EB" mask="url(#stroke1_0_4)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_4" x1="202.5" y1="0" x2="202.5" y2="446" gradientUnits="userSpaceOnUse">
+<stop stop-color="#E4F2FF"/>
+<stop offset="1" stop-color="#F8FAFC"/>
+</linearGradient>
+<path id="stroke0_0_4" d="M405 441C405 443.761 402.761 446 400 446H5C2.23857 446 0 443.761 0 441V35C0 32.2386 2.23858 30 5 30H93C95.7614 30 98 27.7614 98 25V5C98 2.23858 100.239 0 103 0H195.339C197.519 0 199.447 1.41232 200.105 3.49054L207.395 26.5095C208.053 28.5877 209.981 30 212.161 30H400C402.761 30 405 32.2386 405 35V441Z"/>
+</defs>
+</svg>

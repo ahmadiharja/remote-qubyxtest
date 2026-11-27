@@ -1,0 +1,26 @@
+/* Reference composition: isolated home medallion; one compact upper-left icon stack. */
+.sidebar.mini-rail.reference-rail{inset:28px auto 28px 28px;width:60px;height:auto;padding:0;border:0;border-radius:28px 0 0 28px;background:linear-gradient(180deg,rgba(42,46,48,.64) 0%,rgba(13,15,16,.93) 42%,#050606 100%);box-shadow:inset -1px 0 #ffffff04;backdrop-filter:blur(14px);display:block}
+.reference-rail .rail-item{isolation:isolate;color:#737a78;background:transparent!important;border:0;border-radius:50%!important;padding:0!important;display:flex;align-items:center;justify-content:center;transition:color .18s}
+.reference-rail .rail-item:before{content:"";position:absolute;inset:3px;border-radius:50%;background:linear-gradient(145deg,#222827,#101313);border:1px solid #ffffff06;box-shadow:0 2px 4px #0008,inset 0 1px 1px #ffffff05;z-index:-1;transition:background .18s,box-shadow .18s}
+.sidebar.reference-rail .brand{position:absolute;top:8px;left:12px;width:36px;height:36px;margin:0;box-shadow:none}
+.sidebar.reference-rail .brand:before{inset:0;background:#111615;border:4px solid #080b0a;box-shadow:0 0 0 1px #282e2b,inset 0 0 0 1px #353b37,0 3px 9px #0007}
+.sidebar.reference-rail .brand svg{width:15px;height:15px;stroke-width:1.35;color:#7d8580}
+.sidebar.mini-rail.reference-rail nav{position:absolute;top:130px;left:10px;width:40px;display:flex;flex-direction:column;align-items:center;gap:0;margin:0;padding:0}
+.sidebar.reference-rail nav .rail-item{width:30px;height:30px;flex:0 0 30px;min-height:30px;margin:0}
+.sidebar.reference-rail nav .rail-primary{width:40px;height:40px;flex-basis:40px;margin-bottom:8px}
+.sidebar.reference-rail nav .rail-primary:before{inset:3px;border:4px solid #080d0c;box-shadow:0 0 0 1px #252f29,0 3px 8px #0009}
+.sidebar.reference-rail nav svg{width:14px;height:14px;stroke-width:1.55}
+.sidebar.reference-rail nav .rail-primary svg{width:16px;height:16px}
+.sidebar.reference-rail nav .active{color:#213c33}
+.sidebar.reference-rail nav .active:before{background:#d0e9dd;box-shadow:0 0 0 1px #2e3d35,0 0 15px #b8e6cb12}
+.sidebar.reference-rail nav .rail-primary.active:before{border-color:#0a1210;box-shadow:0 0 0 1px #2c3c32,0 0 14px #c4edda16}
+.reference-rail .rail-item:hover,.reference-rail .rail-item:focus-visible{color:#dce7e0}
+.reference-rail .rail-item:hover:before{background:#2d3732}
+.reference-rail .rail-item.active:hover{color:#163c2b}
+.reference-rail .rail-item.active:hover:before{background:#e2f7ec}
+.reference-rail .rail-item:focus-visible{outline:2px solid #c0f2d6;outline-offset:3px}
+.reference-rail .rail-item:after{left:calc(100% + 12px);font-size:10px;font-weight:500;letter-spacing:.15px;background:#d0e9dd;border-color:#a6bbaf}
+.app-shell{margin-left:88px}.toast{left:calc(50% + 44px)}
+@media(max-width:540px){.sidebar.mini-rail.reference-rail{inset:16px auto 16px 8px;width:48px;border-radius:23px 0 0 23px}.sidebar.reference-rail .brand{left:6px;top:8px}.sidebar.mini-rail.reference-rail nav{left:4px;top:130px}.app-shell{margin-left:56px}.toast{left:calc(50% + 28px)}}
+@media(max-height:430px){.sidebar.mini-rail.reference-rail{top:12px;bottom:12px}.sidebar.mini-rail.reference-rail nav{top:70px}.sidebar.reference-rail nav .rail-primary{margin-bottom:4px}}
+@media(prefers-reduced-motion:reduce){.reference-rail .rail-item,.reference-rail .rail-item:before{transition:none}}

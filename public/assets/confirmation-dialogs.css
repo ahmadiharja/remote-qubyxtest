@@ -1,0 +1,256 @@
+/* Match the approved pane typography and controls; shell and editor styles are unchanged. */
+body.theme-lum[data-compact-desktop] {
+    --confirm-width:448px;
+    --confirm-body-size:11px;
+    --confirm-body-line:17.5px;
+    --confirm-label-size:10.8px;
+    --confirm-label-line:15.12px;
+    --confirm-title-size:18px;
+    --confirm-title-line:23.4px;
+    --confirm-button-size:11.7px;
+    --confirm-button-line:17.55px;
+    --confirm-header-space:16px 20px;
+    --confirm-body-space:14px 20px;
+    --confirm-action-space:12px 20px;
+}
+
+/* PerfectLum desktop confirmations. Editors and the surrounding shell are untouched. */
+#action-confirm-panel {
+    position:fixed; inset:0; box-sizing:border-box; width:auto; height:auto;
+    max-width:none; max-height:none; margin:0; border:0; border-radius:0;
+    background:transparent; color:inherit; overflow:hidden;
+}
+#action-confirm-panel::backdrop { background:#18293e60; backdrop-filter:none; -webkit-backdrop-filter:none; }
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel > div,
+    #facility-delete-modal > div, #workgroup-delete-modal > div,
+    #workstation-delete-modal > div, #display-delete-modal > div, #user-delete-modal > div,
+    #task-delete-confirm-modal > div, #alert-delete-confirm-modal > div,
+    [x-show="workstationMoveConfirmOpen"].fixed > section, [x-show="settingsConfirmOpen"].fixed > div,
+    dialog.tw-export, #history-export-confirm.history-export-dialog,
+    .native-policy-dialog[aria-labelledby="native-policy-impact-heading"],
+    .native-policy-dialog[aria-labelledby="native-policy-remove-heading"]
+) {
+    --confirm-ink:#182c42;
+    --confirm-muted:#64748b;
+    --confirm-line:#d9e2eb;
+    --confirm-accent:#0878ff;
+    box-sizing:border-box;
+    width:min(var(--confirm-width),calc(100vw - 32px)) !important;
+    max-width:none !important;
+    max-height:calc(100dvh - 48px) !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:auto;
+    border:1px solid var(--confirm-line) !important;
+    border-radius:12.6px !important;
+    background:#fff !important;
+    box-shadow:0 12px 36px #0f172a21 !important;
+    color:var(--confirm-ink);
+    font-family:inherit;
+    font-size:var(--confirm-body-size);
+    line-height:var(--confirm-body-line);
+}
+
+/* Keep nested confirmations centered, including legacy display save/move flows. */
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel, #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal,
+    [x-show="workstationMoveConfirmOpen"].fixed,
+    [x-show="settingsConfirmOpen"].fixed
+) { align-items:center !important; justify-content:center !important; padding:24px 16px !important; }
+
+body.theme-lum[data-compact-desktop] #action-confirm-overlay { z-index:2147483800 !important; }
+body.theme-lum[data-compact-desktop] #action-confirm-panel { z-index:2147483810 !important; }
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel, #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal, [x-show="settingsConfirmOpen"].fixed
+) > div > :first-child { padding:var(--confirm-header-space) !important; border-color:#e4eaf1 !important; }
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel, #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal, [x-show="settingsConfirmOpen"].fixed
+) > div > :last-child {
+    display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap;
+    gap:8px !important; margin:0 !important; padding:var(--confirm-action-space) !important;
+    border-top:1px solid #e4eaf1 !important; background:#fff;
+}
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel, #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal,
+    [x-show="workstationMoveConfirmOpen"].fixed,
+    [x-show="settingsConfirmOpen"].fixed,
+    .native-policy-dialog[aria-labelledby="native-policy-impact-heading"],
+    .native-policy-dialog[aria-labelledby="native-policy-remove-heading"],
+    dialog.tw-export, #history-export-confirm
+) :is(h2,h3) {
+    margin:4px 0 0 !important; color:#182c42 !important;
+    font-size:var(--confirm-title-size) !important; font-weight:600 !important; line-height:var(--confirm-title-line) !important;
+    letter-spacing:-.2px !important; overflow-wrap:anywhere;
+}
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel, #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal,
+    [x-show="workstationMoveConfirmOpen"].fixed,
+    [x-show="settingsConfirmOpen"].fixed, dialog.tw-export, #history-export-confirm,
+    .native-policy-dialog[aria-labelledby="native-policy-impact-heading"],
+    .native-policy-dialog[aria-labelledby="native-policy-remove-heading"]
+) p { font-size:var(--confirm-body-size) !important; line-height:var(--confirm-body-line) !important; }
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-eyebrow,
+    #facility-delete-modal > div > div:first-child > p:first-child,
+    #workgroup-delete-modal > div > div:first-child > p:first-child,
+    #workstation-delete-modal > div > div:first-child > p:first-child,
+    #display-delete-modal > div > div:first-child > p:first-child,
+    #user-delete-modal > div > div:first-child > p:first-child,
+    #task-delete-confirm-modal .min-w-0 > p:first-child,
+    #alert-delete-confirm-modal .min-w-0 > p:first-child,
+    [x-show="settingsConfirmOpen"].fixed > div > div:first-child > p:first-child,
+    .native-policy-dialog[aria-labelledby="native-policy-impact-heading"] .native-policy-eyebrow,
+    .native-policy-dialog[aria-labelledby="native-policy-remove-heading"] .native-policy-eyebrow
+) { margin:0 !important; font-size:var(--confirm-label-size) !important; font-weight:500 !important; line-height:var(--confirm-label-line) !important; letter-spacing:.65px !important; color:#6b7e9e !important; }
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel, #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal,
+    [x-show="workstationMoveConfirmOpen"].fixed,
+    [x-show="settingsConfirmOpen"].fixed, dialog.tw-export, #history-export-confirm,
+    .native-policy-dialog[aria-labelledby="native-policy-impact-heading"],
+    .native-policy-dialog[aria-labelledby="native-policy-remove-heading"]
+) button:not(.native-policy-close):not(.qaw-info-button) {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    box-sizing:border-box; min-height:32px !important; height:32px !important;
+    padding:0 14px !important; border:1px solid #d9e2eb !important; border-radius:5px !important;
+    background:#fff; color:#405a73;
+    font-family:inherit !important; font-size:var(--confirm-button-size) !important; font-weight:600 !important;
+    line-height:var(--confirm-button-line) !important; letter-spacing:0 !important; white-space:nowrap;
+    box-shadow:none !important; transition:background-color 150ms,border-color 150ms;
+}
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-panel, #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal,
+    [x-show="workstationMoveConfirmOpen"].fixed,
+    [x-show="settingsConfirmOpen"].fixed, dialog.tw-export, #history-export-confirm,
+    .native-policy-dialog[aria-labelledby="native-policy-impact-heading"],
+    .native-policy-dialog[aria-labelledby="native-policy-remove-heading"]
+) button:focus-visible { outline:2px solid #0878ff; outline-offset:3px; }
+
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-approve,
+    [x-show="workstationMoveConfirmOpen"] .is-primary,
+    [x-show="settingsConfirmOpen"].fixed > div > div:last-child > button:last-child,
+    dialog.tw-export .primary, #history-export-confirm .primary,
+    .native-policy-dialog[aria-labelledby="native-policy-impact-heading"] .op-btn-primary
+) { background:#0878ff !important; border-color:#0878ff !important; color:#fff !important; }
+
+body.theme-lum[data-compact-desktop] :is(
+    #facility-delete-confirm, #workgroup-delete-confirm, #workstation-delete-confirm,
+    #display-delete-confirm, #user-delete-confirm, #task-delete-confirm-submit,
+    #alert-delete-confirm-submit, #action-confirm-panel[data-confirm-tone="rose"] #action-confirm-approve,
+    .native-policy-dialog[aria-labelledby="native-policy-remove-heading"] .op-btn-danger
+) { background:#c9364f !important; border-color:#c9364f !important; color:#fff !important; }
+body.theme-lum[data-compact-desktop] #action-confirm-panel[data-confirm-tone="emerald"] #action-confirm-approve { background:#087f68 !important; border-color:#087f68 !important; }
+body.theme-lum[data-compact-desktop] #action-confirm-icon { height:28px !important; width:28px !important; border-radius:8px !important; }
+body.theme-lum[data-compact-desktop] #action-confirm-icon svg { width:16px; height:16px; }
+body.theme-lum[data-compact-desktop] #action-confirm-message { margin-top:6px !important; color:#64748b; }
+body.theme-lum[data-compact-desktop] :is(#task-delete-confirm-modal,#alert-delete-confirm-modal) > div > div:first-child > div:first-child { width:28px !important; height:28px !important; border-radius:8px !important; box-shadow:none !important; }
+
+/* Save/move summaries keep their content, with quieter compact field groups. */
+body.theme-lum[data-compact-desktop] :is( [x-show="settingsConfirmOpen"].fixed
+) > div > div:nth-child(2) { padding:var(--confirm-body-space) !important; }
+body.theme-lum[data-compact-desktop] :is( [x-show="settingsConfirmOpen"].fixed
+) :is(.rounded-2xl,.rounded-xl) { border-radius:5px !important; }
+body.theme-lum[data-compact-desktop] :is( [x-show="settingsConfirmOpen"].fixed
+) .p-4 { padding:10px !important; }
+body.theme-lum[data-compact-desktop] .workstation-move-confirm > header { padding:var(--confirm-header-space) !important; border-bottom:1px solid #e4eaf1; }
+body.theme-lum[data-compact-desktop] .workstation-move-confirm > header p { margin:8px 0 0; color:#64748b; }
+body.theme-lum[data-compact-desktop] .workstation-move-confirm > dl { display:grid; gap:8px; margin:0; padding:var(--confirm-body-space) !important; }
+body.theme-lum[data-compact-desktop] .workstation-move-confirm > dl > div { padding:9px 10px; border:1px solid #d9e2eb; border-radius:6px; background:#f6f8fb; }
+body.theme-lum[data-compact-desktop] .workstation-move-confirm dt { font-size:var(--confirm-label-size); color:#64748b; }
+body.theme-lum[data-compact-desktop] .workstation-move-confirm dd { margin:2px 0 0; font-size:var(--confirm-body-size); font-weight:600; }
+body.theme-lum[data-compact-desktop] .workstation-move-confirm > footer { display:flex; justify-content:flex-end; gap:8px; margin:0; padding:var(--confirm-action-space) !important; border-top:1px solid #e4eaf1; }
+
+/* Native export dialogs stay in the top layer and use the same confirmation rhythm. */
+body.theme-lum[data-compact-desktop] :is(dialog.tw-export,#history-export-confirm.history-export-dialog) { position:fixed !important; inset:0 !important; margin:auto !important; height:fit-content; transform:none !important; }
+body.theme-lum[data-compact-desktop] :is(dialog.tw-export,#history-export-confirm)::backdrop { background:#18293e60; }
+body.theme-lum[data-compact-desktop] :is(dialog.tw-export,#history-export-confirm) > header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 20px 10px !important; }
+body.theme-lum[data-compact-desktop] :is(dialog.tw-export,#history-export-confirm) :is(.tw-export-copy,.history-export-copy) { padding:0 20px 14px !important; }
+body.theme-lum[data-compact-desktop] :is(dialog.tw-export,#history-export-confirm) > footer { display:flex; justify-content:flex-end; gap:8px; padding:var(--confirm-action-space) !important; border-top:1px solid #e4eaf1; }
+body.theme-lum[data-compact-desktop] :is(dialog.tw-export,#history-export-confirm) > header > button { width:27px !important; height:27px !important; min-height:27px !important; padding:0 !important; border:0 !important; font-size:20px !important; }
+
+/* These are the two policy confirmations, not the policy creation/edit panes. */
+body.theme-lum[data-compact-desktop] #desktop-main-content .native-policy-dialog[aria-labelledby="native-policy-impact-heading"] { width:min(540px,calc(100vw - 32px)) !important; }
+body.theme-lum[data-compact-desktop] #desktop-main-content .native-policy-dialog:is([aria-labelledby="native-policy-impact-heading"],[aria-labelledby="native-policy-remove-heading"]) { padding:0 !important; border-radius:12.6px !important; }
+body.theme-lum[data-compact-desktop] .native-policy-dialog:is([aria-labelledby="native-policy-impact-heading"],[aria-labelledby="native-policy-remove-heading"]) > .native-policy-dialog-header { padding:var(--confirm-header-space) !important; border-bottom:1px solid #e4eaf1; }
+body.theme-lum[data-compact-desktop] .native-policy-dialog:is([aria-labelledby="native-policy-impact-heading"],[aria-labelledby="native-policy-remove-heading"]) > :is(.qaw-picker-context,.native-policy-dialog-intro,.native-policy-callout,.native-policy-impact-loading,[x-show="impact"]) { margin:12px 20px !important; }
+body.theme-lum[data-compact-desktop] .native-policy-dialog:is([aria-labelledby="native-policy-impact-heading"],[aria-labelledby="native-policy-remove-heading"]) > .native-policy-dialog-actions { gap:8px; margin:0 !important; padding:var(--confirm-action-space) !important; border-top:1px solid #e4eaf1; }
+body.theme-lum[data-compact-desktop] .native-policy-dialog:is([aria-labelledby="native-policy-impact-heading"],[aria-labelledby="native-policy-remove-heading"]) .native-policy-close { width:27px !important; min-height:27px !important; height:27px !important; padding:5px !important; }
+
+/* Undo only the desktop shell's 90% UI zoom, as the shared entity panes do. */
+@media(min-width:1024px) {
+    body.theme-lum[data-compact-desktop] :is(
+        #action-confirm-panel > div, #facility-delete-modal > div, #workgroup-delete-modal > div,
+        #workstation-delete-modal > div, #display-delete-modal > div, #user-delete-modal > div,
+        #task-delete-confirm-modal > div, #alert-delete-confirm-modal > div,
+        [x-show="workstationMoveConfirmOpen"].fixed > section,
+        [x-show="settingsConfirmOpen"].fixed > div, dialog.tw-export, #history-export-confirm.history-export-dialog,
+        .native-policy-dialog[aria-labelledby="native-policy-impact-heading"], .native-policy-dialog[aria-labelledby="native-policy-remove-heading"]
+    ) { zoom:1.111111111; }
+}
+
+/* Keep confirmation backdrops consistent with the desktop panes. */
+body.theme-lum[data-compact-desktop] :is(
+    #action-confirm-overlay, #task-delete-confirm-overlay, #alert-delete-confirm-overlay,
+    #facility-delete-modal, #workgroup-delete-modal,
+    #workstation-delete-modal, #display-delete-modal, #user-delete-modal,
+    #task-delete-confirm-modal, #alert-delete-confirm-modal,
+    [x-show="workstationMoveConfirmOpen"].fixed, [x-show="settingsConfirmOpen"].fixed,
+    [data-feedback-root]
+) { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+
+/* Policy selection, preview and removal reuse the shared feedback surface. */
+body.theme-lum[data-compact-desktop] [data-feedback-surface="target-picker"] .qaw-picker-context {
+    margin:0 0 10px !important; padding:0 !important; font-size:var(--confirm-body-size); line-height:1.5;
+}
+body.theme-lum[data-compact-desktop] [data-feedback-surface="target-picker"] .native-policy-picker-target {
+    min-height:34px; font-size:var(--confirm-body-size); line-height:var(--confirm-body-line);
+}
+body.theme-lum[data-compact-desktop] [data-feedback-surface="target-picker"] .native-policy-picker-target > span:first-child {
+    font-size:var(--confirm-label-size); color:#64748b;
+}
+body.theme-lum[data-compact-desktop] .confirmation-policy-body {
+    display:flex; flex-direction:column; gap:10px;
+}
+body.theme-lum[data-compact-desktop] .confirmation-policy-body > :is(.qaw-picker-context,.native-policy-dialog-intro,.native-policy-callout,.native-policy-impact-loading,[x-show="impact"]) {
+    margin:0 !important;
+}
+body.theme-lum[data-compact-desktop] .confirmation-policy-body > .qaw-picker-context { padding:0 !important; }
+
+/* Compact nested summaries, not the source editor or surrounding pane. */
+body.theme-lum[data-compact-desktop] :is(#task-delete-confirm-modal,#alert-delete-confirm-modal) > div > div:first-child { gap:12px !important; }
+body.theme-lum[data-compact-desktop] :is(#task-delete-confirm-modal,#alert-delete-confirm-modal) > div > div:first-child svg { width:16px !important; height:16px !important; }
+body.theme-lum[data-compact-desktop] [data-feedback-surface="display-settings-save"] [data-feedback-body] { gap:10px !important; }
+body.theme-lum[data-compact-desktop] [data-feedback-surface="display-settings-save"] :is(.gap-3,.space-y-4) { gap:10px !important; }
+body.theme-lum[data-compact-desktop] [data-feedback-surface="display-settings-save"] .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top:10px !important; }
+body.theme-lum[data-compact-desktop] [data-feedback-surface="display-settings-save"] .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top:4px !important; }
+body.theme-lum[data-compact-desktop] [data-feedback-surface="display-settings-save"] .uppercase { font-size:var(--confirm-label-size) !important; line-height:var(--confirm-label-line) !important; letter-spacing:.45px !important; }
+body.theme-lum[data-compact-desktop] [data-feedback-surface="display-settings-save"] .mt-3 { margin-top:6px !important; }
+body.theme-lum[data-compact-desktop] #desktop-main-content [data-feedback-surface] .native-policy-impact-stats { gap:6px; margin:10px 0; padding:8px 0; }
+body.theme-lum[data-compact-desktop] #desktop-main-content [data-feedback-surface] .native-policy-impact-stats > div { padding:9px 10px; border-radius:5px; }
+body.theme-lum[data-compact-desktop] #desktop-main-content [data-feedback-surface] .native-policy-impact-stats strong { font-size:18px; line-height:23.4px; }
+body.theme-lum[data-compact-desktop] #desktop-main-content [data-feedback-surface] :is(.native-policy-impact-stats span,.native-policy-picker-target strong,.native-policy-impact-sample > div,.native-policy-callout,.qaw-picker-context) { font-size:var(--confirm-body-size); line-height:var(--confirm-body-line); }
+body.theme-lum[data-compact-desktop] #desktop-main-content [data-feedback-surface] :is(.native-policy-impact-sample small,.native-policy-chip) { font-size:var(--confirm-label-size); line-height:var(--confirm-label-line); }
+body.theme-lum[data-compact-desktop] #desktop-main-content [data-feedback-surface] .native-policy-callout { padding:9px 11px; border-radius:5px; }
+body.theme-lum[data-compact-desktop] #desktop-main-content [data-feedback-surface] .native-policy-picker-target { padding:8px 10px; }

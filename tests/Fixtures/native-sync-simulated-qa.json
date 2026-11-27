@@ -1,0 +1,19 @@
+{
+  "notice": "SYNTHETIC PROTOCOL TEST ONLY. No sensor or real measurement. Not clinical QA evidence. This fixture tests the server contract; it is not a captured PerfectLum 4.1.20 QA payload.",
+  "QASTEPS": [{"stepid": 7001, "stepname": "SIMULATION — luminance", "params": [{"name": "White luminance", "refvalue": 250, "unit": "cd/m²"}]}],
+  "HISTORY": [{
+    "displayid": 7001,
+    "time": 1791961200,
+    "type": 31,
+    "result": 2,
+    "name": "SIMULATION ONLY — QA payload pass",
+    "isdisabled": 0,
+    "regulation": "SIMULATION ONLY",
+    "classification": "Not clinical evidence",
+    "header": {"elements": {"Data provenance": "SIMULATION ONLY — no sensor", "Software Version": "Protocol fixture for 4.1.20 compatibility", "Serial Number": "SIMULATED-NO-HARDWARE"}},
+    "steps": [{"name": "SIMULATION — Target & Results", "comment": "Synthetic values. No sensor measurement performed.", "scores": [{"name": "White luminance", "limit": "240–260 cd/m² (synthetic)", "measured": "250.125 cd/m²", "answer": 1}, {"name": "Black luminance", "limit": "≤ 1 cd/m² (synthetic)", "measured": "0.421 cd/m²", "answer": 1}]}],
+    "levels": [{"level": 0, "luminance": 0.421}, {"level": 255, "luminance": 250.125}],
+    "measurements": {"synthetic": true, "sensor": null, "params": [{"name": "White luminance", "refvalue": 250, "value": 250.125, "unit": "cd/m²"}, {"name": "Black luminance", "refvalue": 1, "value": 0.421, "unit": "cd/m²"}]},
+    "scores": [{"name": "Synthetic check", "answer": 1}]
+  }]
+}

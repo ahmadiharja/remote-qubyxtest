@@ -1,0 +1,97 @@
+/* Decorative product artwork. Status and authorization remain in the existing UI. */
+.product-illustration { display:block; object-fit:contain; pointer-events:none; user-select:none; flex:none; transition:transform 220ms cubic-bezier(.2,.65,.3,1); }
+
+/* Navigation cards: two distinct product domains, with room for readable copy. */
+body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent] {
+    --np-ink:#fff; --np-muted:#e2f0ff; --np-line:rgba(255,255,255,.24);
+    --np-soft:rgba(255,255,255,.12); --np-accent:#fff; --np-tint:rgba(255,255,255,.17);
+    min-height:230px; border-radius:var(--desktop-radius-card,12px);
+    background:linear-gradient(125deg,#1054aa,#2384d4); border-color:transparent;
+    box-shadow:0 5px 16px rgba(13,76,143,.08);
+}
+body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent="calibration"] { background:linear-gradient(125deg,#086973,#159399); --np-muted:#dbf6f4; }
+body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent]::before { display:none; }
+body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent] .native-policy-kind-copy { max-width:61%; position:relative; z-index:1; }
+body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent] .native-policy-kind-arrow { background:rgba(255,255,255,.12); }
+body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent] .native-policy-kind-arrow svg { opacity:1; }
+.policy-category-art { position:absolute; width:38%; height:160px; right:10px; bottom:8px; }
+.policy-empty-art { width:66px; height:66px; margin-bottom:4px; }
+
+/* Client installer: artwork and download action share one compact strip. */
+body.theme-lum #desktop-main-content .orgx-installer { gap:18px; min-height:114px; padding:8px 20px 8px 10px; border-color:transparent; background:linear-gradient(115deg,#1054aa,#217bc6); color:#fff; }
+.orgx-installer-art { width:106px; height:106px; }
+body.theme-lum #desktop-main-content .orgx-installer .op-card-title { color:#fff; font-size: var(--type-card); font-weight: var(--type-weight-strong); }
+body.theme-lum #desktop-main-content .orgx-installer .op-muted { color:#deefff; }
+body.theme-lum #desktop-main-content .orgx-installer .op-btn { border-color:rgba(255,255,255,.7); background:#fff; color:#1054aa; }
+body.theme-lum #desktop-main-content .orgx-installer .op-btn:hover { background:#eaf5ff; }
+body.theme-lum #desktop-main-content .orgx-installer .op-btn:focus-visible { outline-color:#fff; }
+
+/* Fleet KPIs: studio-lit surfaces echo the materials of the large 3D cutouts. */
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card {
+    --kpi-start:#10283e; --kpi-end:#185b83; --kpi-light:rgba(72,188,242,.35);
+    --kpi-ink:#fff; --kpi-muted:#d6e8f6; --card-accent:#85d4f5;
+    position:relative; isolation:isolate; min-height:164px; padding:20px; overflow:hidden;
+    border:1px solid transparent; border-radius:var(--desktop-radius-card,12px);
+    background:radial-gradient(ellipse at 95% 12%,var(--kpi-light),transparent 66%),linear-gradient(115deg,var(--kpi-start),var(--kpi-end));
+    color:var(--kpi-ink); box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 5px rgba(19,47,65,.04);
+    transition:box-shadow 180ms ease,border-color 180ms ease;
+}
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card[data-tone="healthy"] { --kpi-start:#10343c; --kpi-end:#167a86; --kpi-light:rgba(103,230,241,.32); --kpi-muted:#d6f0f2; --card-accent:#8bdadd; }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card[data-tone="issue"] { --kpi-start:#43252e; --kpi-end:#8d3e4a; --kpi-light:rgba(250,149,150,.3); --kpi-muted:#f5dfe2; --card-accent:#f6b4bd; }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card[data-tone="schedule"] { --kpi-start:#c4dce6; --kpi-end:#91c2d2; --kpi-light:rgba(242,252,255,.6); --kpi-ink:#143a50; --kpi-muted:#28576b; --card-accent:#28697f; }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card__heading { position:relative; z-index:1; min-height:20px; width:57%; padding-right:0; }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card__label { color:var(--kpi-ink); font-size: var(--type-body); font-weight: var(--type-weight-medium); letter-spacing:0; text-transform:none; line-height:1.4; }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card__icon { display:none; }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card__value { position:relative; z-index:1; max-width:55%; margin-top:18px; color:var(--kpi-ink); font-size:38px; font-weight: var(--type-weight-strong); letter-spacing:-.035em; }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card__detail { position:relative; z-index:1; max-width:57%; margin-top:14px; gap:6px; color:var(--kpi-muted); font-size: var(--type-caption); font-weight: var(--type-weight-regular); }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card:hover { border-color:rgba(100,167,198,.5); box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 14px rgba(25,54,76,.1); }
+body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card:focus-visible { outline:2px solid #0284c7; outline-offset:3px; }
+.dashboard-kpi-art { position:absolute; z-index:0; right:-8px; top:5px; width:47%; height:154px; filter:drop-shadow(0 12px 12px rgba(4,24,40,.2)); transform:rotate(-5deg); }
+body.theme-chroma .dashboard-kpi-art { display:none; }
+
+/* QA KPIs use the same icon scale and number hierarchy as the fleet cards. */
+.qa-summary-card { position:relative; display:flex; flex-direction:column; justify-content:center; gap:10px; min-height:112px; padding:18px; border-radius:var(--desktop-radius-card,12px); box-shadow:none; }
+body.theme-lum #desktop-main-content .qa-summary-card { background:#fff; border-color:#dce5ec; color:#172b40; }
+body.theme-lum #desktop-main-content .qa-summary-card .op-muted { padding-right:44px; color:#526779; font-size: var(--type-caption); line-height:1.5; }
+.qa-summary-value { color:inherit; font-size:32px; font-weight: var(--type-weight-strong); letter-spacing:-.035em; line-height:1.1; }
+.qa-summary-symbol { display:grid; place-items:center; position:absolute; right:18px; top:18px; width:36px; height:36px; border-radius:10px; background:#f1f4f7; color:#7a8ea1; }
+.qa-summary-symbol svg { width:20px; height:20px; stroke-width:1.65; }
+body.theme-lum #desktop-main-content .qa-summary-card[data-product-accent="scope"] .qa-summary-symbol { background:#edf5fa; color:#247aa2; }
+body.theme-lum #desktop-main-content .qa-summary-card[data-product-accent="issue"] .qa-summary-symbol { background:#fcf0f2; color:#bc5264; }
+body.theme-lum #desktop-main-content .qa-summary-card[data-product-accent="pass"] .qa-summary-symbol { background:#edf7f2; color:#248568; }
+body.theme-lum #desktop-main-content a.qa-summary-card:hover { border-color:#b8cdda; background:#fff; }
+
+/* Plain widget headings preserve space for titles and GridStack controls. */
+body.theme-lum #desktop-main-content .my-dashboard .md-card-copy { display:flex; align-items:flex-start; flex:1; gap:10px; min-width:0; }
+body.theme-lum #desktop-main-content .my-dashboard .md-card-title-text { flex:1; min-width:0; }
+.md-illustrated-empty { display:flex; flex:1; min-height:0; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:6px 0; text-align:center; }
+.md-empty-art { width:120px; height:120px; flex-shrink:1; min-height:0; }
+body.theme-lum #desktop-main-content .my-dashboard .md-illustrated-empty .md-empty-copy { flex:none; max-width:260px; margin:0; font-size: var(--type-caption); line-height:1.5; }
+body.theme-chroma .policy-category-art { display:none; }
+
+@media (hover:hover) and (pointer:fine) {
+    body.theme-lum #desktop-main-content :is(.native-policy-kind-card,.orgx-installer):hover .product-illustration { transform:translateY(-3px) rotate(-1.5deg); }
+    body.theme-lum #desktop-main-content .dashboard-stat-card:hover .dashboard-kpi-art { transform:translateY(-3px) rotate(-2deg); }
+}
+@media (max-width:600px) {
+    body.theme-lum #desktop-main-content .my-dashboard .md-fab { width:50px; height:50px; min-height:50px; padding:0; gap:0; justify-content:center; }
+    body.theme-lum #desktop-main-content .my-dashboard .md-fab span { display:none; }
+    body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent] { min-height:224px; padding:22px; gap:26px; }
+    body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent] .native-policy-kind-copy { max-width:62%; }
+    body.theme-lum #desktop-main-content .native-policy-kind-card[data-product-accent] .native-policy-kind-title { font-size: var(--type-modal); }
+    .policy-category-art { width:37%; height:auto; right:4px; bottom:22px; }
+    body.theme-lum #desktop-main-content .orgx-installer { gap:12px; padding:12px; }
+    .orgx-installer-art { width:72px; height:72px; }
+    body.theme-lum #desktop-main-content .orgx-installer .op-card-title { font-size: var(--type-section); }
+    body.theme-lum #desktop-main-content .orgx-installer .op-btn { margin-left:84px; }
+    body.theme-lum #desktop-main-content .qa-summary-card { min-height:136px; justify-content:flex-start; padding:16px 14px; }
+    body.theme-lum #desktop-main-content .qa-summary-card .op-muted { min-height:36px; padding-right:0; }
+    .qa-summary-symbol { right:12px; top:auto; bottom:16px; width:28px; height:28px; border-radius:8px; }
+    .qa-summary-symbol svg { width:17px; height:17px; }
+}
+@media (prefers-reduced-motion:reduce) {
+    .product-illustration { transition:none; }
+    body.theme-lum #desktop-main-content :is(.native-policy-kind-card,.orgx-installer):hover .product-illustration { transform:none; }
+    body.theme-lum #desktop-main-content .dashboard-stat-card:hover .dashboard-kpi-art { transform:rotate(-5deg); }
+    body.theme-lum #desktop-main-content .dashboard-page .dashboard-stat-card { transition:none; }
+}
