@@ -68,13 +68,15 @@ for path in assets/images/profile-images storage favicon logo site_logo firmware
 done
 
 # Only static application files are exposed by the web-server rewrite.
+asset_list="$scratch/public-assets"
+find "$assembled/public" -type f -print0 > "$asset_list"
 while IFS= read -r -d '' path; do
     relative=${path#"$assembled/public/"}
     [[ "$relative" =~ ^(assets|images|css|js|vendor)/[a-zA-Z0-9._/-]+\.(js|mjs|css|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|map)$ ]] || continue
     [[ "$relative" != */.* ]] || continue
     mkdir -p "$assembled/exposed/$(dirname "$relative")"
     ln -- "$path" "$assembled/exposed/$relative"
-done < <(find "$assembled/public" -type f -print0)
+done < "$asset_list"
 
 mv -- "$assembled/public/build" "$assembled/vite-build"
 mkdir "$assembled/public/build"
@@ -96,8 +98,10 @@ record_release "$release"
 for build in "$DEPLOY_ROOT"/builds/*; do
     [[ -L "$build" && ! -e "$build" ]] && rm -f -- "$build"
 done
+backup_list="$scratch/old-backups"
+find "$DEPLOY_ROOT/backups" -maxdepth 1 -type f -name 'pre-*.sql.gz' -printf '%T@ %f\n' |
+    sort -rn | awk 'NR > 2 {print $2}' > "$backup_list"
 while IFS= read -r old; do
     [[ "$old" =~ ^pre-[0-9a-f]{40}-[0-9]{8}T[0-9]{6}Z\.sql\.gz$ ]] && rm -f -- "$DEPLOY_ROOT/backups/$old"
-done < <(find "$DEPLOY_ROOT/backups" -maxdepth 1 -type f -name 'pre-*.sql.gz' -printf '%T@ %f\n' |
-    sort -rn | awk 'NR > 2 {print $2}')
+done < "$backup_list"
 printf 'Staging is serving %s.\n' "$release"
