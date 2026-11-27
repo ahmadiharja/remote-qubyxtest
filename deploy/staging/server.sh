@@ -84,7 +84,12 @@ ln -s "$DEPLOY_ROOT/builds" "$assembled/public/build/releases"
 # An earlier failed deployment of this same commit can be retried.
 if [[ -d "$target" && ! -L "$target" ]]; then rm -rf -- "$target"; fi
 mv -- "$assembled" "$target"
-ln -sfnT -- "$target/vite-build" "$DEPLOY_ROOT/builds/$release"
+build="$DEPLOY_ROOT/builds/$release"
+rm -rf -- "$build"
+mkdir "$build"
+# The web server follows the first shared-build symlink but does not serve a
+# second symlink inside it. Hard links retain the build without duplicating it.
+cp -al -- "$target/vite-build/." "$build/"
 (cd "$target" && php artisan package:discover --no-ansi >/dev/null)
 
 backup="$DEPLOY_ROOT/backups/pre-$release-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
@@ -96,7 +101,10 @@ fi
 activate_release "$release"
 record_release "$release"
 for build in "$DEPLOY_ROOT"/builds/*; do
-    [[ -L "$build" && ! -e "$build" ]] && rm -f -- "$build"
+    [[ -d "$build" && ! -L "$build" && "${build##*/}" =~ ^[0-9a-f]{40}$ ]] || continue
+    if ! grep -Fxq "${build##*/}" "$DEPLOY_ROOT/retained"; then
+        rm -rf -- "$build"
+    fi
 done
 backup_list="$scratch/old-backups"
 find "$DEPLOY_ROOT/backups" -maxdepth 1 -type f -name 'pre-*.sql.gz' -printf '%T@ %f\n' |
