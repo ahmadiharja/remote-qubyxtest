@@ -38,6 +38,7 @@ class NativeCalibrationScheduleTest extends TestCase
         (require database_path('migrations/2026_09_30_000012_create_native_policy_bridge.php'))->up();
         (require database_path('migrations/2026_09_30_000014_add_native_schedule_delivery_tracking.php'))->up();
         (require database_path('migrations/2026_10_01_000001_add_managed_native_policy_default.php'))->up();
+        (require database_path('migrations/2026_11_01_000003_track_native_schedule_pause.php'))->up();
         DB::table('facilities')->insert(['id' => 1, 'name' => 'Lab', 'timezone' => 'Asia/Jakarta']);
         DB::table('workgroups')->insert(['id' => 10, 'facility_id' => 1, 'name' => 'Group']);
         DB::table('workstations')->insert(['id' => 100, 'workgroup_id' => 10, 'name' => 'WS']);

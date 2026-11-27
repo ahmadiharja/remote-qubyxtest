@@ -118,10 +118,15 @@ class Tg18QcSchedulerTest extends TestCase
         DB::table('task_types')->insert(['key'=>'dtp','title'=>'Display Test Pattern','client_id'=>41,'ord'=>1,'status'=>1]);
         $this->migration()->up();
         (require database_path('migrations/2026_10_14_000001_track_native_task_delivery_and_history.php'))->up();
-        foreach ([\App\Services\Operations\NativePolicyMaterializer::class=>'reconcileWorkstation',
-            \App\Services\Operations\RemoteActionService::class=>'markLegacySent',
-            \App\Services\Operations\NativeCalibrationScheduleService::class=>'markSent'] as $class=>$method) {
-            $mock=\Mockery::mock(); $mock->shouldReceive($method)->andReturnNull(); $this->app->instance($class,$mock);
+        (require database_path('migrations/2026_11_01_000001_preserve_observed_native_execution.php'))->up();
+        foreach ([
+            \App\Services\Operations\NativePolicyMaterializer::class => ['reconcileWorkstation'],
+            \App\Services\Operations\RemoteActionService::class => ['markLegacySent'],
+            \App\Services\Operations\NativeCalibrationScheduleService::class => ['markSent', 'observe'],
+        ] as $class => $methods) {
+            $mock = \Mockery::mock();
+            $mock->shouldReceive(...$methods)->andReturnNull();
+            $this->app->instance($class, $mock);
         }
     }
     protected function tearDown(): void { Carbon::setTestNow(); parent::tearDown(); }
@@ -549,7 +554,14 @@ class Tg18QcSchedulerTest extends TestCase
     public function test_task_information_separates_due_delivery_and_failed_result_in_facility_time(): void {
         $this->catalog(); $this->saveTask();
         $id = (int) DB::table('tasks')->value('id');
-        DB::table('tasks')->where('id',$id)->update(['lastrun'=>1791957600,'nextrun'=>1791960000,'status'=>1,'sync'=>0]);
+        $now = now()->toImmutable();
+        DB::table('tasks')->where('id', $id)->update([
+            'created_at' => $now->subHours(2),
+            'lastrun' => $now->subHour()->timestamp,
+            'nextrun' => $now->subMinutes(20)->timestamp,
+            'status' => 1,
+            'sync' => 0,
+        ]);
         $this->sync('CALTASKS',[]);
         $payload = (new \App\Http\Controllers\TaskInformationController)->show($this->request([]),'task',$id,app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true);
         $this->assertSame('due',$payload['states']['schedule']['key']);
