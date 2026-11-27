@@ -236,15 +236,15 @@ class MultiProductFoundationTest extends TestCase
     public function test_public_auth_pages_share_remoteqa_identity_and_offer_both_products(): void
     {
         $this->get('/login')->assertOk()->assertViewIs('auth.remoteqa-login')
-            ->assertSee('Qubyx RemoteQA')->assertDontSee('Sign in to PerfectLum');
+            ->assertSee('QUBYX RemoteQA')->assertDontSee('Sign in to PerfectLum');
         $this->get(route('mobile.login'))->assertOk()->assertViewIs('auth.remoteqa-login');
         $this->get('/signup')->assertOk()->assertViewIs('product.registration_choice')
             ->assertSee(route('product.registration', 'perfectlum'), false)
             ->assertSee(route('product.registration', 'perfectchroma'), false);
         foreach (['perfectlum', 'perfectchroma'] as $product) {
             $this->get('/register/'.$product)->assertOk()->assertViewIs('product.remoteqa-register')
-                ->assertSee('Qubyx RemoteQA')->assertSee(route('product.registration.store', $product), false);
-            $this->get('/register/'.$product.'/sent')->assertOk()->assertSee('Qubyx RemoteQA');
+                ->assertSee('QUBYX RemoteQA')->assertSee(route('product.registration.store', $product), false);
+            $this->get('/register/'.$product.'/sent')->assertOk()->assertSee('QUBYX RemoteQA');
         }
     }
 
@@ -571,6 +571,8 @@ class MultiProductFoundationTest extends TestCase
         $bridge->shouldReceive('reconcileWorkstation')->andReturnNull();
         $bridge->shouldReceive('observeIncoming')->andReturn(['managed' => [], 'matched' => []]);
         $bridge->shouldReceive('markSent')->andReturnNull();
+        $bridge->shouldReceive('canonicalIncomingPreferences')->andReturnUsing(fn (int $workstationId, array $incoming) => $incoming);
+        $bridge->shouldReceive('outboundPreferences')->andReturnUsing(fn (int $workstationId, \Illuminate\Support\Collection $pending) => $pending);
         $this->app->instance(\App\Services\Operations\NativePolicyMaterializer::class, $bridge);
 
         $lumRequest = [
@@ -580,6 +582,9 @@ class MultiProductFoundationTest extends TestCase
                 'UsedClassification' => $medical['UsedClassification']],
         ];
         $this->postJson('/api/sync', $lumRequest)->assertOk()->assertJsonPath('header.result', 4);
+        $this->assertDatabaseMissing('workstation_preferences', ['workstation_id' => 2, 'name' => 'UsedRegulationForLastScheduling']);
+        $this->postJson('/api/sync', array_replace($lumRequest, ['data' => $medical]))
+            ->assertOk()->assertJsonPath('header.result', 4);
         foreach ($medical as $name => $value) {
             $this->assertDatabaseHas('workstation_preferences', [
                 'workstation_id' => 2, 'name' => $name, 'value' => $value,
@@ -659,7 +664,7 @@ class MultiProductFoundationTest extends TestCase
         $this->assertSame('Own', $data['stations'][0]['workgroupName']);
         $this->assertSame(1, $data['stations'][0]['displayCount']);
         $this->assertEquals(1, $data['history']['id']);
-        $this->assertSame('19 Oct 2026 · 04:48 · client time', $data['history']['date']);
+        $this->assertSame('19 Oct 2026 · 04:48 UTC · client time', $data['history']['date']);
         $this->assertSame($data['history']['date'], $data['reports'][0]['date']);
         $this->assertSame([], $data['history']['steps']);
         $this->assertSame('200', $data['workstation']['WhiteLevel']);
@@ -760,7 +765,7 @@ class MultiProductFoundationTest extends TestCase
             [3,1792976714,'2026.02.31 08:05'], // Invalid calendar date must fall back.
         ] as [$id,$time,$date]) {
             DB::table('histories')->insert(['id'=>$id,'display_id'=>1,'name'=>'Conformance '.$id,
-                'time'=>$time,'header'=>json_encode(['elements'=>['Date Report Created'=>$date]])]);
+                'time'=>$time,'header'=>json_encode(['elements'=>['Date Report Created'=>$date, 'Software Version'=>'PerfectChroma 1.0']])]);
         }
         $data = $this->get('/workspaces/perfectchroma?history=1')->assertOk()->viewData('workspaceData');
         $this->assertSame(1,$data['history']['id']);
@@ -993,7 +998,7 @@ class MultiProductFoundationTest extends TestCase
         $this->assertDatabaseHas('tasks',['client_id'=>3,'lastrun'=>$echo['lastrun'],'nextrun'=>0]);
     }
 
-    public function test_chroma_boolean_flag_round_trip_confirms_disable_without_changing_lum_wire_type(): void
+    public function test_chroma_boolean_flag_round_trip_confirms_disable_and_lum_receives_a_boolean(): void
     {
         $this->chromaTaskFixture();
         $start=now('Asia/Jakarta')->addDays(2)->setTime(14,42);
@@ -1019,7 +1024,7 @@ class MultiProductFoundationTest extends TestCase
         DB::table('displays')->where('id',1)->update(['workstation_id'=>2]);
         $task->unsetRelation('display');
         $lum=app(\App\Services\Operations\NativeTaskDelivery::class)->payload($task);
-        $this->assertSame(1,$lum['nthflag']);
+        $this->assertTrue($lum['nthflag']);
     }
 
     public function test_chroma_task_edits_require_current_version_and_support_disable_and_removal(): void
@@ -1040,11 +1045,11 @@ class MultiProductFoundationTest extends TestCase
         $this->assertDatabaseHas('tasks',['id'=>$created['id'],'deleted'=>1,'sync'=>0]);
     }
 
-    public function test_chroma_shell_has_official_favicon_footer_and_task_navigation(): void
+    public function test_chroma_shell_has_official_favicon_and_task_navigation(): void
     {
         $this->chromaTaskFixture();
         $this->get('/workspaces/perfectchroma')->assertOk()->assertSee('assets/chroma/favicon.svg',false)
-            ->assertSee('PerfectChroma Remote Management')->assertSee('Terms &amp; Conditions',false)
+            ->assertSee('aria-label="PerfectChroma navigation"', false)
             ->assertSee('Add calibration task')->assertSee('Add scheduler task')
             ->assertViewHas('workspaceData',fn($d)=>$d['taskWorkspace']['canManage']&&isset($d['taskWorkspace']['types']['cal'])&&!isset($d['taskWorkspace']['types']['mmi']));
     }

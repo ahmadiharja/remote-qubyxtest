@@ -28,7 +28,9 @@ class NativeDisplayProgramTest extends NativeCalibrationScheduleTest
         Schema::create('roles', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('guard_name'); });
         Schema::create('model_has_roles', function (Blueprint $t) { $t->integer('role_id'); $t->string('model_type'); $t->integer('model_id'); });
         (require database_path('migrations/2026_10_14_000001_track_native_task_delivery_and_history.php'))->up();
+        (require database_path('migrations/2026_11_01_000001_preserve_observed_native_execution.php'))->up();
         (require database_path('migrations/2026_10_31_000001_create_native_display_programs.php'))->up();
+        (require database_path('migrations/2026_10_31_000003_separate_native_program_kinds.php'))->up();
         DB::table('users')->insert(['id' => 1, 'facility_id' => 1]);
         DB::table('roles')->insert(['id' => 1, 'name' => 'admin', 'guard_name' => 'web']);
         DB::table('model_has_roles')->insert(['role_id' => 1, 'model_type' => 'App\\Models\\User', 'model_id' => 1]);
@@ -196,7 +198,7 @@ class NativeDisplayProgramTest extends NativeCalibrationScheduleTest
 
     public function test_definition_rejects_unknown_task_and_duplicate_use_task(): void
     {
-        try { $this->service()->definition([$this->rule('dtp')]); $this->fail('Pattern is not a supported QA task'); }
+        try { $this->service()->definition([$this->rule('unknown-task')]); $this->fail('An unknown task must be rejected'); }
         catch (\Illuminate\Validation\ValidationException) { $this->assertTrue(true); }
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         $this->service()->definition([$this->rule(), $this->rule()]);

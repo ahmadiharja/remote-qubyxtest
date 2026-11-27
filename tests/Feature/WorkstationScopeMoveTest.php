@@ -35,6 +35,7 @@ class WorkstationScopeMoveTest extends TestCase
         Schema::create('displays', function (Blueprint $table) {
             $table->integer('id')->primary();
             $table->integer('workstation_id');
+            $table->boolean('is_deleted')->default(false);
             $table->softDeletes();
         });
         Schema::create('users', function (Blueprint $table) {

@@ -25,7 +25,7 @@ class RemoteAdministrationTest extends TestCase {
  private function request():Request{$r=Request::create('/login/code','POST');$s=new Store('otp',new ArraySessionHandler(120));$s->start();$r->setLaravelSession($s);return $r;}
  public function test_admin_is_separate_and_cannot_skip_reauthentication():void{
   $this->withSession(['role'=>'super'])->get('/installation')->assertRedirect('/installation/login');
-  $this->flushSession();$this->login();$this->get('/installation')->assertOk()->assertSee('SMTP email');
+  $this->flushSession();$this->login();$this->get('/installation?section=email')->assertOk()->assertSee('SMTP email');
   $this->post('/installation/access',['revision'=>0,'login_mode'=>'password','signup'=>0])->assertSessionHasErrors('current_password');
   $this->assertDatabaseCount('remote_admin_settings',0);
  }
@@ -46,6 +46,7 @@ class RemoteAdministrationTest extends TestCase {
   $native=app(\App\Http\Middleware\RemoteAccessPolicy::class)->handle(Request::create('/api/sync','POST'),fn()=>response('native handler reached',203));$this->assertSame(203,$native->status());
  }
  public function test_code_is_hashed_session_bound_and_single_use():void{
+  config(['email_otp.defer_delivery'=>false]);
   DB::table('users')->insert(['id'=>1,'name'=>'User','email'=>'code@example.test','password'=>'hashed','status'=>1,'enabled'=>1]);
   $code=null;Mail::shouldReceive('raw')->once()->andReturnUsing(function($text)use(&$code){preg_match('/code is: (\d{6})/',$text,$m);$code=$m[1];});
   $r=$this->request();$service=app(LoginCode::class);$service->issue($r,'code@example.test');

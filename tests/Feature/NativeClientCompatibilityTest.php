@@ -96,6 +96,8 @@ class NativeClientCompatibilityTest extends TestCase
         $bridge->shouldReceive('reconcileWorkstation')->andReturnNull();
         $bridge->shouldReceive('observeIncoming')->andReturn(['managed'=>[], 'matched'=>[]]);
         $bridge->shouldReceive('markSent')->andReturnNull();
+        $bridge->shouldReceive('canonicalIncomingPreferences')->andReturnUsing(fn (int $workstationId, array $incoming) => $incoming);
+        $bridge->shouldReceive('outboundPreferences')->andReturnUsing(fn (int $workstationId, \Illuminate\Support\Collection $pending) => $pending);
         $this->app->instance(NativePolicyMaterializer::class, $bridge);
         DB::table('workstation_preferences')->insert(['workstation_id'=>1,'name'=>'DataBaseSynchronizationInterval','value'=>'15','sync'=>0]);
         foreach ([['DataBaseSynchronizationInterval'=>'5'], [], ['DataBaseSynchronizationInterval'=>'5']] as $echo) {

@@ -156,11 +156,13 @@ class MyDashboardWidgetsTest extends TestCase
         $displays = $widgets[1]['data']['displayStatus'];
 
         $this->assertSame(['ok' => ['recent' => 0, 'stale' => 1, 'unknown' => 0],
-            'not_ok' => ['recent' => 1, 'stale' => 0, 'unknown' => 1]], $stations['matrix']);
+            'not_ok' => ['recent' => 1, 'stale' => 0, 'unknown' => 1],
+            'unreported' => ['recent' => 1, 'stale' => 0, 'unknown' => 1]], $stations['matrix']);
         $this->assertSame(2, $stations['unclassified']);
         $this->assertSame(5, $stations['total']);
         $this->assertSame(['ok' => ['recent' => 1, 'stale' => 1, 'unknown' => 0],
-            'not_ok' => ['recent' => 1, 'stale' => 0, 'unknown' => 1]], $displays['matrix']);
+            'not_ok' => ['recent' => 1, 'stale' => 0, 'unknown' => 1],
+            'unreported' => ['recent' => 1, 'stale' => 0, 'unknown' => 0]], $displays['matrix']);
         $this->assertSame(1, $displays['unclassified']);
         $this->assertSame(5, $displays['total']);
     }

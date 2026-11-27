@@ -31,14 +31,15 @@ class IntegrationIsolationTest extends TestCase
     public function test_integration_refuses_the_production_database_even_if_the_name_is_configured(): void
     {
         config(['integration_safety.enabled' => true, 'integration_safety.database' => 'u331423122_qbxinfo',
-            'database.connections.sqlite.database' => 'u331423122_qbxinfo']);
+            'database.connections.'.config('database.default').'.database' => 'u331423122_qbxinfo']);
         $this->expectException(\RuntimeException::class);
         IntegrationSafety::verifyDatabase();
     }
 
     public function test_email_sink_stops_delivery_even_when_a_mailer_is_selected_explicitly(): void
     {
-        config(['integration_safety.enabled' => true, 'integration_safety.database' => ':memory:']);
+        config(['integration_safety.enabled' => true,
+            'integration_safety.database' => config('database.connections.'.config('database.default').'.database')]);
         $base = storage_path('framework/testing/integration-sink-'.bin2hex(random_bytes(6)));
         $original = storage_path();
         $this->app->useStoragePath($base);

@@ -580,7 +580,9 @@ class NativePolicyFoundationTest extends TestCase
         $definition = $this->qaDefinition();
         $supported = $this->mapper()->forWorkstation(Workstation::findOrFail(100), 'qa', $definition);
         $blocked = $this->mapper()->forWorkstation(Workstation::findOrFail(101), 'qa', $definition);
-        $this->assertSame('5', $supported['bundle']['UsedClassificationForLastScheduling']);
+        $this->assertSame('5', $supported['bundle']['UsedClassification']);
+        $this->assertArrayNotHasKey('UsedClassificationForLastScheduling', $supported['bundle']);
+        $this->assertArrayNotHasKey('UsedRegulationForLastScheduling', $supported['bundle']);
         $this->assertSame('1', $supported['bundle']['AutoDailyTests']);
         $this->assertFalse($blocked['ok']);
 
@@ -638,7 +640,7 @@ class NativePolicyFoundationTest extends TestCase
         $this->assertTrue($bridge->sameValue('SetWhiteLevel', 'true', '1'));
     }
 
-    public function test_manual_conflict_requires_explicit_reapply_and_detach_restores_only_owned_baselines(): void
+    public function test_qa_conflict_requires_explicit_reapply_and_detach_retains_latest_settings(): void
     {
         $this->qaCatalog(100);
         DB::table('workstation_preferences')->insert([
@@ -659,8 +661,11 @@ class NativePolicyFoundationTest extends TestCase
         DB::table('workstation_preferences')->where('workstation_id', 100)->where('name', 'UsedClassification')->update(['value' => 'manual class']);
         DB::table('operations_policy_assignments')->where('id', $assignmentId)->delete();
         $bridge->reconcileWorkstation(100, 'detach');
-        $this->assertSame('original', DB::table('workstation_preferences')->where('workstation_id', 100)->where('name', 'UsedRegulation')->value('value'));
+        $this->assertDatabaseHas('workstation_preferences', [
+            'workstation_id' => 100, 'name' => 'UsedRegulation', 'value' => 'DIN 6868-157', 'sync' => 1,
+        ]);
         $this->assertSame('manual class', DB::table('workstation_preferences')->where('workstation_id', 100)->where('name', 'UsedClassification')->value('value'));
+        $this->assertDatabaseMissing('operations_native_keys', ['workstation_id' => 100, 'kind' => 'qa']);
         $this->assertDatabaseMissing('operations_native_keys', ['workstation_id' => 100, 'name' => 'UsedClassification']);
     }
 
