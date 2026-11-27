@@ -1,0 +1,132 @@
+name: Staging
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Staging operation
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      release:
+        description: Retained release SHA for rollback (blank selects previous)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'deploy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mariadb:11.8.9
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: remote_qbx_phpunit
+          MARIADB_USER: phpunit
+          MARIADB_PASSWORD: phpunit
+        ports:
+          - '33306:3306'
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
+        with:
+          php-version: '8.3'
+          extensions: curl, gd, intl, mbstring, pdo_mysql, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Build web assets
+        run: |
+          npm ci
+          npm run build -- --base "/build/releases/$GITHUB_SHA/"
+      - name: Run the full PHPUnit suite on MariaDB
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '33306'
+          DB_DATABASE: remote_qbx_phpunit
+          DB_USERNAME: phpunit
+          DB_PASSWORD: phpunit
+        run: vendor/bin/phpunit --fail-on-warning --fail-on-risky --do-not-cache-result
+      - name: Package tested release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          composer install --no-dev --classmap-authoritative --no-interaction --prefer-dist --no-progress
+          package=$(mktemp -d)
+          git archive HEAD | tar -x -C "$package"
+          cp -a vendor "$package/"
+          cp -a public/build "$package/public/"
+          tar -czf "$RUNNER_TEMP/remoteqa-release.tar.gz" -C "$package" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: remoteqa-release
+          path: ${{ runner.temp }}/remoteqa-release.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: remoteqa-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: remoteqa-release
+      - name: Deploy the tested main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo 'A newer main commit supersedes this build.'
+            exit 0
+          fi
+          bash deploy/staging/connect.sh deploy "$GITHUB_SHA" < remoteqa-release.tar.gz
+
+  rollback:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.operation == 'rollback'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: remoteqa-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Switch to a retained release
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          RETAINED_RELEASE: ${{ inputs.release }}
+        run: |
+          bash deploy/staging/connect.sh rollback "$RETAINED_RELEASE"
