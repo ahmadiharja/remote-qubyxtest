@@ -90,6 +90,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
     runs-on: ubuntu-24.04
+    environment: staging
     timeout-minutes: 20
     concurrency:
       group: remoteqa-staging
@@ -116,6 +117,7 @@ jobs:
   rollback:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.operation == 'rollback'
     runs-on: ubuntu-24.04
+    environment: staging
     timeout-minutes: 5
     concurrency:
       group: remoteqa-staging
