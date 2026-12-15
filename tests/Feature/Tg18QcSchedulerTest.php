@@ -485,6 +485,129 @@ class Tg18QcSchedulerTest extends TestCase
             (int) DB::table('native_history_task_links')->sole()->task_id);
     }
 
+    private function deliverDailyConformance(): array
+    {
+        Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value' => '4.0 (2275)']);
+        DB::table('task_types')->insert(['key' => 'con', 'title' => 'Calibration Conformance', 'client_id' => 1, 'ord' => 1, 'status' => 1]);
+        DB::table('schedule_types')->insert(['client_id' => 2, 'title' => 'Daily']);
+        $this->catalog(111, '{"con":"Calibration Conformance"}');
+        DB::table('settings_names')->insert(['workstation_id' => 111, 'setting_name' => 'schedtype', 'setting_value' => '{"2":"Daily"}']);
+
+        $fields = $this->manualTaskFormFields(['manual_task_group' => 'calibration']);
+        $this->assertSame('calibration', $fields['manual_task_group']);
+        $fields += ['tasktype' => 'con', 'scheduletype' => '2', 'dailytask' => '1', 'startdate' => '2026-10-14', 'starttime' => '14:05'];
+        $this->assertSame(1, (new TasksController)->update_task($this->request($fields))->getData(true)['success']);
+        $task = DB::table('tasks')->sole();
+        $wire = collect($this->sync('CALTASKS', [])['tasks'])->sole();
+        $this->assertSame($task->id, $wire['serverTaskId']);
+        $this->assertSame(7001, $wire['displayId']);
+        $this->assertSame('con', $wire['type']);
+        $this->assertSame(2, (int) $wire['schtype']);
+        $this->assertTrue($wire['nthflag']);
+        $this->assertSame('1;2;3;4;5;6;7', $wire['daysofweek']);
+        $this->assertFalse($wire['disabled']);
+        $this->assertSame(now()->addMinutes(5)->timestamp, $wire['nextrun']);
+        $this->assertNull(DB::table('native_task_deliveries')->sole()->observed_at);
+
+        $receipt = ['displayId' => 7001, 'serverTaskId' => $task->id, 'taskId' => 7701, 'lastrun' => 0, 'nextrun' => $wire['nextrun']];
+        $this->assertSame([], $this->sync('CALTASKS', ['tasks' => [$receipt]])['tasks'] ?? []);
+        $this->assertNotNull(DB::table('native_task_deliveries')->sole()->observed_at);
+        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'client_id' => 7701, 'sync' => 1, 'lastrun' => 0]);
+        return $receipt;
+    }
+
+    public function test_daily_conformance_links_two_executions_and_preserves_the_next_run_on_replay(): void
+    {
+        $receipt = $this->deliverDailyConformance();
+        $id = $receipt['serverTaskId'];
+        $request = $this->request([]);
+        $this->app->instance('request', $request);
+        $controller = new \App\Http\Controllers\TaskInformationController;
+        $presentation = app(\App\Services\Operations\TaskSyncPresentation::class);
+        $details = fn () => $controller->show($request, 'task', $id, $presentation)->getData(true);
+        $history = json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'), true)['HISTORY'][0];
+        $history['type'] = 3;
+        $history['name'] = 'Calibration Conformance (DICOM + CIE D65)';
+        $history['regulation'] = $history['classification'] = '';
+        $history['header']['elements']['Software Version'] = 'PerfectLum 4.0 (2275)';
+        $reports = [];
+        $linkedIds = [];
+
+        foreach ([0 => 2, 1 => 3] as $day => $result) {
+            $due = \Carbon\CarbonImmutable::parse('2026-10-14 14:05', 'Asia/Jakarta')->addDays($day);
+            $reported = $due->addSeconds(59);
+            $finished = $reported->addSeconds(2);
+            $next = $due->addDay();
+            Carbon::setTestNow($finished->utc());
+            $history['result'] = $result;
+            $history['time'] = $reported->timestamp + $reported->offset; // Legacy native wall-clock epoch.
+            $history['header']['elements']['Date Report Created'] = $reported->format('Y.m.d H:i');
+            $reports[] = $history;
+            $receipt['lastrun'] = $finished->timestamp;
+            $receipt['nextrun'] = $next->timestamp;
+            $receipt['status'] = 0;
+
+            // Day one sends HISTORY first. Day two reports completion before the measured failure.
+            if ($day === 0) $this->sync('HISTORY', [$history]);
+            $this->assertSame([], $this->sync('CALTASKS', ['tasks' => [$receipt]])['tasks'] ?? []);
+            if ($day === 1) $this->sync('HISTORY', [$history]);
+            $stored = DB::table('histories')->where('time', $history['time'])->sole();
+            $this->assertSame($reported->timestamp, \App\Support\ViewerClock::historyTimestamp($stored, 'Asia/Jakarta'));
+            $linkedIds[] = $stored->id;
+            $info = $details();
+            $this->assertSame('web', $info['source']['origin']['key']);
+            $this->assertSame($finished->timestamp, (int) DB::table('native_task_deliveries')->sole()->last_observed_lastrun);
+
+            // Replaying both days must preserve the newest evidence and its distinct completion minute.
+            $this->sync('HISTORY', $reports);
+            $this->assertSame([], $this->sync('CALTASKS', ['tasks' => [$receipt]])['tasks'] ?? []);
+            $this->assertDatabaseCount('tasks', 1);
+            $this->assertDatabaseCount('histories', count($reports));
+            $this->assertDatabaseCount('native_history_task_links', count($reports));
+            $this->assertSame($linkedIds, DB::table('native_history_task_links')->where('task_id', $id)->orderBy('history_id')->pluck('history_id')->all());
+            $this->assertDatabaseHas('tasks', ['id' => $id, 'schtype' => 2, 'disabled' => 0, 'activation_known' => 1, 'sync' => 1,
+                'status' => $result === 2 ? 0 : 1, 'lastrun' => $finished->timestamp, 'nextrun' => $next->timestamp]);
+            $replayed = $details();
+            $this->assertSame($info['states'], $replayed['states']);
+            $this->assertSame($info['history'], $replayed['history']);
+            $this->assertSame('scheduled', $info['states']['current']['key']);
+            $this->assertSame('reported', $info['states']['delivery']['key']);
+            $this->assertSame('enabled', $info['states']['activation']['key']);
+            $this->assertSame($result === 2 ? 'completed' : 'failed', $info['states']['execution']['key']);
+            $this->assertSame($finished->format('d M Y, H:i'), $info['states']['lastRun']);
+            $this->assertSame($next->format('d M Y, H:i'), $info['states']['nextRun']);
+            $this->assertSame($reported->format('d M Y, H:i'), $info['history']['at']);
+            $this->assertStringEndsWith('history-reports?history_id='.$linkedIds[$day], $info['history']['url']);
+        }
+
+        // The web editor requires a non-past start date even when disabling an existing task.
+        $edit = $this->manualTaskFormFields(['id' => $id, 'manual_task_group' => 'calibration']);
+        $this->assertSame('0', $edit['disabletask']);
+        $edit['disabletask'] = '1';
+        $edit += ['tasktype' => 'con', 'scheduletype' => '2', 'dailytask' => '1', 'startdate' => '2026-10-15', 'starttime' => '14:05'];
+        $saved = (new TasksController)->update_task($this->request($edit));
+        $this->assertSame(200, $saved->getStatusCode(), $saved->getContent());
+        $this->assertSame(1, $saved->getData(true)['success']);
+        $disabled = collect($this->sync('CALTASKS', [])['tasks'])->sole();
+        $this->assertSame(7701, $disabled['taskId']);
+        $this->assertTrue($disabled['disabled']);
+        $this->assertSame(0, $disabled['nextrun']);
+        $this->assertSame([], $this->sync('CALTASKS', ['tasks' => [$disabled]])['tasks'] ?? []);
+
+        $stopped = $details();
+        $this->assertSame('disabled', $stopped['states']['current']['key']);
+        $this->assertSame('disabled', $stopped['states']['activation']['key']);
+        $this->assertSame('reported', $stopped['states']['delivery']['key']);
+        $this->assertNull($stopped['states']['nextRun']);
+        $this->assertSame($info['states']['lastRun'], $stopped['states']['lastRun']);
+        $this->assertSame($info['states']['execution'], $stopped['states']['execution']);
+        $this->assertSame($info['history'], $stopped['history']);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'disabled' => 1, 'sync' => 1, 'lastrun' => $receipt['lastrun'], 'nextrun' => 0]);
+        $this->assertSame($linkedIds, DB::table('histories')->orderBy('id')->pluck('id')->all());
+        $this->assertSame($linkedIds, DB::table('native_history_task_links')->where('task_id', $id)->orderBy('history_id')->pluck('history_id')->all());
+    }
+
     public function test_history_retry_is_bound_to_one_task_and_updates_only_its_result(): void {
         $this->catalog(); $this->saveTask(); $this->saveTask();
         $history=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
@@ -840,6 +963,60 @@ class Tg18QcSchedulerTest extends TestCase
         DB::table('task_types')->insert(['key'=>'cal','title'=>'Calibration','client_id'=>1,'ord'=>1,'status'=>1]);
         DB::table('schedule_types')->insert(['client_id'=>7,'title'=>'Annually']);
         DB::table('workstations')->where('id', 111)->update(['last_connected'=>now()]);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([2, 'completed'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([3, 'failed'])]
+    public function test_manual_web_once_calibration_links_the_dicom_report_saved_before_finish(int $result, string $execution): void
+    {
+        Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
+        DB::table('displays')->insert(['id'=>1112, 'workstation_id'=>111, 'client_id'=>7002]);
+        DB::table('task_types')->insert(['key'=>'cal', 'title'=>'Calibration', 'client_id'=>0, 'ord'=>1, 'status'=>1]);
+        $this->catalog(111, '{"cal":"Calibration"}');
+        DB::table('settings_names')->insert(['workstation_id'=>111, 'setting_name'=>'schedtype', 'setting_value'=>'{"1":"Once"}']);
+
+        $fields = $this->manualTaskFormFields(['manual_task_group'=>'calibration', 'displays'=>[1111]]);
+        $fields += ['tasktype'=>'cal', 'scheduletype'=>'1', 'startdate'=>'2026-10-14', 'starttime'=>'14:05'];
+        $this->assertSame(1, (new TasksController)->update_task($this->request($fields))->getData(true)['success']);
+        $task = DB::table('tasks')->sole();
+        $this->assertSame(1111, (int) $task->display_id);
+        $this->assertSame(1, (int) $task->schtype);
+        $wire = collect($this->sync('CALTASKS', [])['tasks'])->sole();
+        $this->assertSame('cal', $wire['type']);
+        $this->assertSame(7001, $wire['displayId']);
+        $this->assertSame($task->id, $wire['serverTaskId']);
+
+        // The operator clicks Finish 20 seconds after the report was saved, across a minute boundary.
+        Carbon::setTestNow('2026-10-14 07:07:10 UTC');
+        $echo = array_replace($wire, ['taskId'=>7701, 'lastrun'=>now()->timestamp, 'nextrun'=>0, 'status'=>0]);
+        $history = ['displayid'=>7001, 'type'=>2, 'name'=>'Calibration (DICOM)', 'result'=>$result,
+            'time'=>now()->subSeconds(20)->timestamp, 'isdisabled'=>0];
+        $this->sync('CALTASKS', ['tasks'=>[$echo]]);
+        $this->sync('HISTORY', [$history]);
+        // A later compact sync reconciles the delayed report without resending the completed task.
+        $this->assertEmpty($this->sync('CALTASKS', [])['tasks'] ?? []);
+        $report = DB::table('histories')->sole();
+        $this->assertSame(1111, (int) $report->display_id);
+        $this->assertSame($task->id, DB::table('native_history_task_links')->sole()->task_id);
+
+        $this->sync('HISTORY', [$history]);
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$echo]])['tasks'] ?? []);
+        $this->assertSame($report->id, DB::table('histories')->sole()->id);
+        $this->assertSame($report->id, DB::table('native_history_task_links')->sole()->history_id);
+        $completed = DB::table('tasks')->sole();
+        $this->assertSame($echo['lastrun'], (int) $completed->lastrun);
+        $this->assertSame(0, (int) $completed->nextrun);
+
+        $request = $this->request([]);
+        $this->app->instance('request', $request);
+        $details = (new \App\Http\Controllers\TaskInformationController)->show($request, 'task', $task->id,
+            app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true);
+        $this->assertSame('web', $details['source']['origin']['key']);
+        $this->assertSame('14 Oct 2026, 14:07', $details['states']['lastRun']);
+        $this->assertSame($execution, $details['states']['execution']['key']);
+        $this->assertNull($details['states']['nextRun']);
+        $this->assertSame('14 Oct 2026, 14:06', $details['history']['at']);
+        $this->assertSame(url('history-reports?history_id='.$report->id), $details['history']['url']);
     }
 
     public function test_due_count_and_list_only_include_pending_occurrences_on_visible_displays(): void
