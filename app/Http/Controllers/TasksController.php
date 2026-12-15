@@ -272,6 +272,15 @@ class TasksController extends Controller
             : $this->resolveTaskFormTimezone($request, $user);
         $defaultStartAt = Carbon::now($formTimezone)->addMinutes(5);
 
+        $reportedNextRun = null;
+        if ($task && $task->sync && !$task->disabled && !$task->deleted && !$task->deleted_at
+            && (int) $task->schtype >= ScheduleType::DAILY && (int) $task->schtype <= ScheduleType::ANNUAL) {
+            $timestamp = \App\Services\Operations\TaskSyncPresentation::timestamp($task->nextrun);
+            if ($timestamp !== null) {
+                $reportedNextRun = Carbon::createFromTimestamp($timestamp, $formTimezone);
+            }
+        }
+
         // Native clients may move a one-shot reminder through nextRun while
         // retaining its original start fields. Editing that task must keep the
         // reported run time rather than silently restoring the original time.
@@ -365,6 +374,7 @@ class TasksController extends Controller
             'rescheduleLite' => $request->boolean('reschedule_lite'),
             'minStartDate' => Carbon::now($formTimezone)->format('Y-m-d'),
             'formTimezone' => $formTimezone,
+            'reportedNextRun' => $reportedNextRun,
         );
 
         $data=array();

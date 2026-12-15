@@ -822,6 +822,8 @@
 
         const renderOverview = (payload) => {
             const history = payload.history || {};
+            const settingsUrl = new URL(@js(route('displays.management')));
+            settingsUrl.search = new URLSearchParams({ modal_type: 'display', modal_id: payload.id, modal_tab: 'settings', surface: 'desktop' });
             return `
                 <section class="mdg-panel-stack">
                     ${hero(payload)}
@@ -851,6 +853,7 @@
                         { label: 'Backlight Stabilization', value: payload.backlightStabilization || '-' },
                         { label: 'Installation Date', value: payload.installationDate || '-' },
                     ])}
+                    ${payload.exclude && payload.permissions?.edit ? `<a class="text-sm font-semibold text-sky-700 underline" href="${esc(settingsUrl.href)}">${esc(@js(__('Edit display settings')))}</a>` : ''}
                 </section>
             `;
         };

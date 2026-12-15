@@ -278,6 +278,14 @@
                 <h4 id="schedule-recurrence-title" class="text-sm font-bold text-slate-900">{{ __('Single Run Schedule') }}</h4>
                 <p class="schedule-recurrence-description mt-1 text-sm text-slate-600">{{ __('Choose when this task should run.') }}</p>
 
+                @isset($reportedNextRun)
+                    <p class="mt-2 text-sm text-slate-600">
+                        <strong>{{ __('Next run') }}</strong>
+                        <time data-reported-next-run datetime="{{ $reportedNextRun->toIso8601String() }}">{{ $reportedNextRun->format('d M Y H:i') }}</time>
+                        <span>· {{ __('Reported by the desktop client') }}</span>
+                    </p>
+                @endisset
+
                 <div class="mt-7 grid gap-4 md:grid-cols-2 task-creation-date-grid">
                     <label class="schedule-task-row date-field">
                         <span>{{ __('Start Date') }}</span>

@@ -1035,31 +1035,31 @@ class Synchronize extends Controller
     {
         $normalized = trim((string) $value);
 
-        if (in_array($name, ['AutoDailyTests'], true)) {
-            $haystack = strtolower($normalized);
-            return in_array($haystack, ['1', 'true', 'yes', 'on'], true) ? '1' : '0';
+        if ($name === 'AutoDailyTests') {
+            if (is_bool($value)) return $value ? '1' : '0';
+            return match (strtolower($normalized)) {
+                '1', 'true', 'yes', 'on' => '1',
+                '0', 'false', 'no', 'off' => '0',
+                default => $normalized,
+            };
         }
 
         return $normalized;
     }
 
-    private function shouldKeepPreferencePendingAck($preference, array $incomingData): bool
+    private function workstationPreferenceRequiresAck(string $name): bool
     {
         $chromaTargets = ['CalibrationType', 'Gamma', 'gamut_name', 'WhiteLevel', 'ColorTemperatureAdjustment'];
-        $requiresAck = $preference && (in_array($preference->name, $this->preferenceKeysRequiringClientAck(), true)
-            || ($this->syncProduct === 'perfectchroma' && in_array($preference->name, $chromaTargets, true)));
-        if (!$requiresAck) {
-            return false;
-        }
+        return in_array($name, $this->preferenceKeysRequiringClientAck(), true)
+            || ($this->syncProduct === 'perfectchroma' && in_array($name, $chromaTargets, true));
+    }
 
-        if (!array_key_exists($preference->name, $incomingData)) {
-            return true;
-        }
-
-        $serverValue = $this->normalizePreferenceValueForComparison($preference->name, $preference->value);
-        $incomingValue = $this->normalizePreferenceValueForComparison($preference->name, $incomingData[$preference->name]);
-
-        return $serverValue !== $incomingValue;
+    private function workstationPreferenceEchoMatches($preference, array $incomingData): bool
+    {
+        $name = $preference->name;
+        return isset($incomingData[$name])
+            && $this->normalizePreferenceValueForComparison($name, $preference->value)
+                === $this->normalizePreferenceValueForComparison($name, $incomingData[$name]);
     }
 
     private function syncWorkstationNameFromPreference(bool $markPending = false): void
@@ -2321,6 +2321,22 @@ return true;
             $existing = $existingByDisplay->get($display->id, collect());
             // Get changes on server to send to client
             $serverChanges = $existing->where('sync', 0);
+            $hardware = $serverChanges->whereIn('name', DisplayPreference::CALIBRATION_HARDWARE_NAMES);
+            // A partial echo should retry the whole pair, including the matching value.
+            if (!$this->chromaSyncPilot && $hardware->count() === 2 && $hardware->pluck('name')->unique()->count() === 2
+                && $hardware->every(fn ($p) => $this->permitsOpenPerfectLumOutboundChange($p->getRawOriginal('updated_at')))) {
+                $confirmed = $hardware->every(fn ($p) => array_key_exists($p->name, $prefs)
+                    && $this->sameDisplayPreference($p->name, $p->value, $prefs[$p->name]));
+                foreach ($hardware as $p) {
+                    if ($confirmed) {
+                        $idsToMarkSynced[] = $p->id;
+                    } else {
+                        $this->res_data[$client_id][$p->name] = $p->value;
+                    }
+                    unset($prefs[$p->name]);
+                }
+                $serverChanges = $serverChanges->diff($hardware);
+            }
             foreach ($serverChanges as $p) {
                 if (!$this->chromaSyncPilot && $this->permitsOpenPerfectLumOutboundChange($p->getRawOriginal('updated_at'))) {
                     $matches = array_key_exists($p->name, $prefs)
@@ -2493,16 +2509,31 @@ return true;
         $existingRows = $this->lockSyncRows($this->workstation->preferences()->getQuery());
         $blockedPreferences = app(\App\Services\PreferenceConflictService::class)->reconcile($this->workstation, $existingRows, $this->req_data, $nativeObservation['managed']);
         $serverChanges = $existingRows->where('sync', 0)->reject(fn ($pref) => in_array($pref->name, $blockedPreferences, true));
-        // Withheld QA phases are still server-owned pending changes. Their old
-        // echoes must not overwrite desired values while the regulation settles.
+        // Pending server values remain authoritative even if a conflict or
+        // the QA bundle rules keep them out of this response.
         foreach ($serverChanges as $pending) unset($this->req_data[$pending->name]);
-        $serverChanges = $serverChanges->filter(
+        $eligible = $existingRows->reject(fn ($pref) => in_array($pref->name, $blockedPreferences, true))->filter(
             fn ($preference) => $this->permitsOpenPerfectLumOutboundChange($preference->getRawOriginal('updated_at'))
         );
-        $serverChanges = $nativeBridge?->outboundPreferences((int) $this->workstation->id, $serverChanges, $incomingData)
+        $serverChanges = $eligible->where('sync', 0);
+        $idsToMarkSynced = [];
+        if (!$this->chromaSyncPilot) {
+            foreach ($serverChanges as $key => $preference) {
+                $matched = in_array($preference->name, $nativeObservation['managed'], true)
+                    ? isset($nativeObservation['matched'][$preference->name])
+                    : $this->workstationPreferenceEchoMatches($preference, $incomingData);
+                if ($matched) {
+                    $idsToMarkSynced[] = $preference->id;
+                    $serverChanges->forget($key);
+                }
+            }
+        }
+
+        // Only pending work can trigger a QA bundle. Its eligible companions
+        // are still available if part of the bundle needs delivery.
+        $serverChanges = $nativeBridge?->outboundPreferences((int) $this->workstation->id, $serverChanges, $incomingData, $eligible, $blockedPreferences)
             ?? $serverChanges;
 
-        $idsToMarkSynced = [];
         if ($this->chromaSyncPilot) {
             $gammaRows = $serverChanges->where('name', 'Gamma');
             $pilotGamma = $this->chromaSyncPilot->allowsGammaTargets() && $gammaRows->count() === 1
@@ -2525,9 +2556,8 @@ return true;
             $this->res_data[$p->name] = $p->value;
             // unset p['name'] so it does not update value from client
             unset($this->req_data[$p->name]);
-            if (in_array($p->name, $nativeObservation['managed'], true)
-                ? isset($nativeObservation['matched'][$p->name])
-                : !$this->shouldKeepPreferencePendingAck($p, $incomingData)) {
+            if ($p->id && !in_array($p->name, $nativeObservation['managed'], true)
+                && !$this->workstationPreferenceRequiresAck($p->name)) {
                 $idsToMarkSynced[] = $p->id;
             }
         }
@@ -2536,7 +2566,7 @@ return true;
         if (!empty($idsToMarkSynced)) {
             WorkstationPreference::whereIn('id', $idsToMarkSynced)->toBase()->update(['sync' => 1]);
         }
-        $nativeBridge?->markSent((int) $this->workstation->id, $serverChanges->pluck('name')->all());
+        $nativeBridge?->markSent((int) $this->workstation->id, array_keys($this->res_data));
 
         if (!empty($this->req_data)) {
             // Fetch every existing row this request could touch in one
@@ -2885,6 +2915,11 @@ return true;
                     continue;
                 }
 
+                if (in_array($task['deleted'] ?? false, [true, 1, '1'], true)) {
+                    if ($existingTask && !$managedSchedule) $delivery->acceptClientDeletion($existingTask, $task);
+                    continue;
+                }
+
                 // A completed run of an already bound native row remains evidence even
                 // while a web edit is pending. This never acknowledges its definition.
                 if ($this->syncProduct === 'perfectlum' && $existingTask && !(int) $existingTask->sync
@@ -2901,7 +2936,9 @@ return true;
                 $activationEdit = $this->syncProduct === 'perfectlum' && $nativeDisabled !== null && $existingTask
                     && (int) $existingTask->sync === 1 && $nativeDisabled !== (int) $existingTask->disabled
                     && $this->isCompleteClientCalibrationTaskPayload($task);
-                if ($existingTask && !$delivery->acceptEcho($existingTask, $task, (bool) $activationEdit)) continue;
+                $clientEdit = $existingTask && !$managedSchedule && $this->isCompleteClientCalibrationTaskPayload($task)
+                    && $delivery->acceptsConfirmedClientEdit($existingTask, $task);
+                if ($existingTask && !$clientEdit && !$delivery->acceptEcho($existingTask, $task, (bool) $activationEdit)) continue;
                 if (!$isServerTask && !$existingTask && !$this->isCompleteClientCalibrationTaskPayload($task)) {
                     $this->logger->info('DEBUG: SKIP_INCOMPLETE_CLIENT_CALTASK ' . json_encode([
                         'display_id' => $display->id,
@@ -2974,7 +3011,9 @@ return true;
                     if ($disabled) $update_data['nextrun'] = 0;
                 }
 
+                $previousNextRun = (int) ($existingTask?->nextrun ?? 0);
                 $savedTask = Task::updateOrCreate($where, $update_data);
+                if ($clientEdit) $delivery->rememberClientEdit($savedTask, $previousNextRun);
                 if ($savedTask->wasRecentlyCreated && !$isServerTask && $this->syncProduct === 'perfectlum') {
                     app(\App\Services\Operations\TaskCreationOrigin::class)->record($savedTask, 'pc_client');
                 }

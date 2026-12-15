@@ -319,6 +319,53 @@ class Tg18QcSchedulerTest extends TestCase
         $old=$echo; $old['nextrun']=$first['nextrun']; $this->sync('CALTASKS',['tasks'=>[$old]]);
         $this->assertSame($echo['nextrun'],(int)DB::table('tasks')->value('nextrun'));
     }
+    public function test_pc_task_edit_and_explicit_delete_follow_latest_web_confirmation(): void
+    {
+        $this->catalog();
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value' => '4.1.2']);
+        $client = ['displayId' => 7001, 'taskId' => '3', 'type' => 'tqq', 'schtype' => 1,
+            'startdate' => '2026-10-14', 'starttime' => '14:10', 'nextrun' => now()->addMinutes(10)->timestamp, 'lastrun' => 0];
+        $this->sync('CALTASKS', ['tasks' => [$client]]);
+        $id = DB::table('tasks')->where('client_id', 3)->value('id');
+        $this->assertNotNull($id);
+        $this->saveTask(['id' => $id, 'starttime' => '15:00']);
+        $web = $this->sync('CALTASKS', [])['tasks'][0];
+
+        $oldDelete = array_replace($client, ['deleted' => true]);
+        $this->assertSame($web, $this->sync('CALTASKS', ['tasks' => [$oldDelete]])['tasks'][0]);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'starttime' => '15:00', 'sync' => 0, 'deleted' => 0]);
+        $this->sync('CALTASKS', ['tasks' => [$web]]);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'sync' => 1]);
+        $this->assertNotNull(DB::table('native_task_deliveries')->where('task_id', $id)->value('observed_at'));
+
+        $pcEdit = array_replace($web, ['starttime' => '16:10', 'nextrun' => $web['nextrun'] + 4200]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$pcEdit]]));
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'starttime' => '16:10', 'sync' => 1]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$pcEdit]]));
+        $this->sync('CALTASKS', ['tasks' => []]);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'deleted' => 0]);
+
+        $delete = array_replace($pcEdit, ['deleted' => true, 'starttime' => '16:30', 'nextrun' => 0]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$delete]]));
+        $this->assertDatabaseMissing('tasks', ['id' => $id]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$delete]]));
+        $this->assertDatabaseMissing('tasks', ['client_id' => 3]);
+    }
+
+    public function test_client_cannot_delete_a_confirmed_web_created_task(): void
+    {
+        $this->catalog();
+        $this->saveTask();
+        $wire = $this->sync('CALTASKS', [])['tasks'][0];
+        $echo = $wire + ['taskId' => 3];
+        $this->sync('CALTASKS', ['tasks' => [$echo]]);
+        $this->assertDatabaseHas('tasks', ['id' => $wire['serverTaskId'], 'sync' => 1]);
+        $this->sync('CALTASKS', ['tasks' => [array_replace($echo, ['deleted' => true])]]);
+        unset($echo['serverTaskId']);
+        $this->sync('CALTASKS', ['tasks' => [array_replace($echo, ['deleted' => true])]]);
+        $this->assertDatabaseHas('tasks', ['id' => $wire['serverTaskId'], 'deleted' => 0]);
+    }
+
     public function test_disable_enable_and_lost_delete_remain_idempotent(): void {
         $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
         $this->sync('CALTASKS',['tasks'=>[$wire]]);
@@ -419,6 +466,36 @@ class Tg18QcSchedulerTest extends TestCase
         $status=new \ReflectionMethod($controller,'resolveSchedulerStatus');
         $row->lastrun=0; $row->sync=0; $row->delivery_sent_at=now();
         $this->assertSame('Sent · unconfirmed',$status->invoke($controller,$row,0,false)['label']);
+    }
+
+    public function test_edit_form_shows_a_postponed_weekly_run_separately_from_its_start_time(): void
+    {
+        Carbon::setTestNow('2026-12-02 15:58:03 UTC');
+        DB::table('facilities')->where('id', 1)->update(['timezone' => 'Europe/Helsinki']);
+        DB::table('schedule_types')->insert(['client_id' => 3, 'title' => 'Weekly']);
+        $report = [
+            'taskId' => 1, 'displayId' => 7001, 'type' => 'dtp', 'schtype' => 3,
+            'startdate' => '2026.12.01', 'starttime' => '17:56', 'daysofweek' => '3', 'everynweek' => 1,
+            'disabled' => false, 'lastrun' => 0,
+            'nextrun' => Carbon::parse('2026-12-02 17:56:00', 'Europe/Helsinki')->timestamp,
+        ];
+        $this->sync('CALTASKS', ['tasks' => [$report]]);
+        $id = DB::table('tasks')->where('client_id', 1)->value('id');
+        $form = fn () => (new TasksController)->edit_task($this->request(['id' => $id]))->getData(true)['content'];
+        $this->assertStringContainsString('datetime="2026-12-02T17:56:00+02:00"', $form());
+
+        $report['nextrun'] = '1796230670';
+        $this->sync('CALTASKS', ['tasks' => [$report]]);
+        $html = $form();
+        $this->assertStringContainsString('datetime="2026-12-02T18:57:50+02:00">02 Dec 2026 18:57</time>', $html);
+        $this->assertStringContainsString('Reported by the desktop client', $html);
+        $this->assertMatchesRegularExpression('/<input(?=[^>]*name="starttime")(?=[^>]*value="17:56")[^>]*>/', $html);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'starttime' => '17:56', 'nextrun' => 1796230670]);
+
+        foreach ([['disabled' => 1], ['sync' => 0], ['nextrun' => 0]] as $override) {
+            DB::table('tasks')->where('id', $id)->update(array_replace(['disabled' => 0, 'sync' => 1, 'nextrun' => 1796230670], $override));
+            $this->assertStringNotContainsString('data-reported-next-run', $form());
+        }
     }
 
     public function test_new_server_task_does_not_inherit_an_execution_from_before_its_creation(): void {

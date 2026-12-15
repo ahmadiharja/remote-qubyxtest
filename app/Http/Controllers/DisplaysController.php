@@ -478,52 +478,43 @@ class DisplaysController extends Controller
         }
         $options['lut_names'] = json_encode($a);
         // 2019-01-13 convert InstalationDate to yyyy-mm-dd
-        $data['InstalationDate'] = str_replace('.','-',$data['InstalationDate']);
+        $data['InstalationDate'] = str_replace('.', '-', (string) ($data['InstalationDate'] ?? ''));
         //  dd($data);
         return [
             'data' => $data,
             'options' => $options,
-            'communicationMode' => $this->displayCommunicationMode((int) $d->workstation_id, $data['CommunicationType'] ?? null),
+            'communicationMode' => $this->displayCommunicationMode($d, $data['CommunicationType'] ?? null),
         ];
     }
     public function save_display_settings(Request $request, $id)
     {
         $input = $request->except(['_token','ajax','id']);
-        // DB::beginTransaction();
         $display = $this->resolveAuthorizedDisplay($request, $id, true);
-        $id = $display->id;
-        //update active in Display table
-        $input['exclude'] = isset($input['exclude']) ? 1 : 0;
-        if (isset($input['CommunicationType'])) {
-            $this->validateDisplayCommunicationMode($display, (string) $input['CommunicationType']);
-        }
-        if(!isset($input['InternalSensor'])){
-            $input['InternalSensor'] = "false";
-        }
-        else {
-            $input['InternalSensor'] = "true";
-        }
-        foreach($input as $key => $data){
-            //
-            $d = \App\Models\DisplayPreference::where('display_id',[$id])->where('name',[$key])->first();
-            // only save if changed
-            if ($d == null){
-                $d = \App\Models\DisplayPreference::create([
-                    'name' => $key,
-                    'value' => $data,
+        $request->validate(['CommunicationType' => 'nullable|string|max:50']);
+        return DB::transaction(function () use ($display, $input, $request) {
+            $id = $display->id;
+            if (!$request->hasFile('firmware_package') || $request->has('exclude')) {
+                $input['exclude'] = $request->boolean('exclude') ? 1 : 0;
+            }
+            if (!$request->hasFile('firmware_package') || $request->hasAny(\App\Models\DisplayPreference::CALIBRATION_HARDWARE_NAMES)) {
+                DB::table('workstations')->where('id', $display->workstation_id)->lockForUpdate()->firstOrFail();
+                $this->saveDisplayCalibrationHardware($display, $input['CommunicationType'] ?? null, $request->boolean('InternalSensor'));
+            }
+            unset($input['CommunicationType'], $input['InternalSensor']);
+            foreach ($input as $key => $data) {
+                $preference = \App\Models\DisplayPreference::firstOrNew([
                     'display_id' => $id,
-                    'sync' => $key === 'CommunicationType' ? 0 : 1
+                    'name' => $key,
                 ]);
+                if (!$preference->exists || $preference->value != $data) {
+                    $preference->sync = $preference->exists || $key === 'exclude' ? 0 : 1;
+                    $preference->value = $data;
+                    $preference->save();
+                }
             }
-            if($d && $d->value != $data){
-                $d->value = $data;
-                $d->sync = 0;
-                $d->save();
-            }
-        }
-        //$facility = auth()->user()->facility;
-        //activity()->by($facility)->performedOn($d)->withProperties(['key'=>'edited', 'user_id' => auth()->user()->id])->log('Display updated by : '. auth()->user()->name);
-        return $d;
+
+            return $preference;
+        });
     }
     public function save_display_fn(Request $request, $id)
     {
@@ -633,7 +624,6 @@ class DisplaysController extends Controller
         }
         $preferences = [
             'exclude' => $request->boolean('exclude') ? 1 : 0,
-            'InternalSensor' => $request->boolean('InternalSensor') ? 'true' : 'false',
             'CurrentLUTIndex' => $request->input('CurrentLUTIndex', ''),
             'BacklightStabilization' => $request->input('BacklightStabilization', ''),
             'InstalationDate' => $request->input('InstalationDate', ''),
@@ -648,14 +638,9 @@ class DisplaysController extends Controller
             'ResolutionHorizontal' => $request->input('ResolutionHorizontal', ''),
             'ResolutionVertical' => $request->input('ResolutionVertical', ''),
         ];
-        if ($request->filled('CommunicationType')) {
-            $communicationMode = (string) $request->input('CommunicationType');
-            $this->validateDisplayCommunicationMode($display, $communicationMode);
-            $preferences['CommunicationType'] = $communicationMode;
-        }
-
         DB::transaction(function () use ($display, $request, $preferences, $luminanceSettings) {
             DB::table('workstations')->where('id', $display->workstation_id)->lockForUpdate()->firstOrFail();
+            $this->saveDisplayCalibrationHardware($display, $request->input('CommunicationType'), $request->boolean('InternalSensor'));
             if ($luminanceSettings !== null) {
                 app(\App\Services\DisplayLuminanceSettings::class)->save($display, $luminanceSettings);
             }
@@ -712,36 +697,99 @@ class DisplaysController extends Controller
     {
         return app(FirmwareController::class)->download($request, $model, $filename);
     }
-    private function displayCommunicationMode(int $workstationId, ?string $current): array
+    private function displayCommunicationMode(\App\Models\Display $display, ?string $current): array
     {
-        $catalog = json_decode((string) \App\Models\SettingName::where('workstation_id', $workstationId)
+        $catalog = json_decode((string) \App\Models\SettingName::where('workstation_id', $display->workstation_id)
             ->where('setting_name', 'CommunicationType')->value('setting_value'), true);
-        $modes = [];
+        $labels = [];
         foreach (is_array($catalog) ? $catalog : [] as $code => $label) {
             if (ctype_digit((string) $code) && is_string($label) && trim($label) !== '') {
-                $modes[] = ['value' => (string) $code, 'label' => $label];
+                $labels[$code] = $label;
             }
         }
-        $options = collect($modes);
-        $graphics = $options->filter(fn ($mode) =>
-            preg_match('/^(?:graphics?\s*(?:card|board)(?:\s+LUTs?(?:\s+only)?)?|GPU)$/i', trim($mode['label'])));
-        $graphicboard = $graphics->count() === 1 ? $graphics->first()['value'] : null;
+
+        $commode = trim((string) $display->commode);
+        $graphicboard = null;
+        if ($commode === '') {
+            $graphics = array_filter($labels, fn ($label) =>
+                preg_match('/^(?:graphics?\s*(?:card|board)(?:\s+LUTs?(?:\s+only)?)?|GPU)$/i', trim($label)));
+            if (count($graphics) === 1) {
+                $graphicboard = (string) array_key_first($graphics);
+            }
+        } else {
+            // DISPLAY.commode is a bitmask. Bit 16 indicates pending detection.
+            $mask = ctype_digit($commode) ? (int) $commode : 0;
+            $supported = [];
+            foreach ([1 => [2, 'Graphic Card'], 2 => [1, 'DDC/CI'], 4 => [0, 'Serial'], 8 => [3, 'USB']] as $bit => [$code, $label]) {
+                if (($mask & $bit) !== 0) {
+                    $supported[$code] = $labels[$code] ?? __($label);
+                }
+            }
+            $labels = $supported;
+            $graphicboard = isset($labels[2]) ? '2' : null;
+        }
+
+        $hardware = [];
+        foreach ($labels as $code => $label) {
+            if ((string) $code !== $graphicboard) {
+                $hardware[] = ['value' => (string) $code, 'label' => $label];
+            }
+        }
+        $reported = $current !== null && array_key_exists($current, $labels);
 
         return [
             'graphicboard' => $graphicboard,
             'checked' => $graphicboard !== null && $current === $graphicboard,
-            'reported' => $graphicboard !== null && $current !== null && $options->contains('value', $current),
-            'hardware' => $graphicboard === null ? [] : $options->reject(fn ($mode) => $mode['value'] === $graphicboard)->values()->all(),
+            'reported' => $reported,
+            'selected' => $reported ? $current : null,
+            'hardware' => $hardware,
         ];
     }
 
-    private function validateDisplayCommunicationMode(\App\Models\Display $display, string $value): void
+    private function saveDisplayCalibrationHardware(\App\Models\Display $display, ?string $requestedMode, bool $internalSensor): void
     {
-        $mode = $this->displayCommunicationMode((int) $display->workstation_id, null);
-        if ($mode['graphicboard'] === null || ($value !== $mode['graphicboard'] && !collect($mode['hardware'])->contains('value', $value))) {
+        // Both callers hold the workstation lock shared with DISPLAY and DISPLAYPREFS.
+        $current = \App\Models\Display::whereKey($display->id)
+            ->where('workstation_id', $display->workstation_id)
+            ->whereNull('deleted_at')
+            ->lockForUpdate()
+            ->firstOrFail();
+        $preferences = $current->preferences()
+            ->whereIn('name', \App\Models\DisplayPreference::CALIBRATION_HARDWARE_NAMES)
+            ->orderBy('id')->lockForUpdate()->get()->unique('name')->keyBy('name');
+        $storedMode = $preferences->get('CommunicationType')?->value;
+        $storedSensor = filter_var($preferences->get('InternalSensor')?->value, FILTER_VALIDATE_BOOLEAN);
+        if ($requestedMode === null && $internalSensor === $storedSensor) {
+            return;
+        }
+
+        $selectedMode = $requestedMode ?? $storedMode;
+        $mode = $this->displayCommunicationMode($current, $selectedMode);
+        if (!$mode['reported']) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'CommunicationType' => __('Select a communication mode reported by the desktop client.'),
             ]);
+        }
+        if ($mode['checked']) {
+            if ($requestedMode === null && $internalSensor) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'CommunicationType' => __('Select a hardware communication mode to use the internal sensor.'),
+                ]);
+            }
+            $internalSensor = false;
+        }
+        if ($selectedMode === $storedMode && $internalSensor === $storedSensor) {
+            return;
+        }
+
+        // Queue even the unchanged companion preference for the same response.
+        $now = now();
+        foreach (['CommunicationType' => $selectedMode, 'InternalSensor' => $internalSensor ? 'true' : 'false'] as $name => $value) {
+            $preference = $preferences->get($name) ?? $current->preferences()->make(['name' => $name]);
+            $preference->value = $value;
+            $preference->sync = 0;
+            $preference->updated_at = $now;
+            $preference->save();
         }
     }
 
@@ -832,8 +880,8 @@ class DisplaysController extends Controller
             'fields' => [
                 'exclude' => (string) ($preferences->get('exclude', '0')) === '1',
                 'CommunicationType' => $preferences->get('CommunicationType'),
-                'communicationMode' => $this->displayCommunicationMode((int) $display->workstation_id, $preferences->get('CommunicationType')),
-                'InternalSensor' => (string) $preferences->get('InternalSensor', 'false') === 'true',
+                'communicationMode' => $this->displayCommunicationMode($display, $preferences->get('CommunicationType')),
+                'InternalSensor' => filter_var($preferences->get('InternalSensor'), FILTER_VALIDATE_BOOLEAN),
                 'CurrentLUTIndex' => (string) $preferences->get('CurrentLUTIndex', ''),
                 'BacklightStabilization' => (string) $preferences->get('BacklightStabilization', ''),
                 'InstalationDate' => str_replace('.', '-', (string) $preferences->get('InstalationDate', '')),
@@ -1454,7 +1502,7 @@ class DisplaysController extends Controller
                 'connectedLabel' => $connectionService->forDisplay($item, $workstation)['label'],
             ];
         })->values();
-        $communicationMode = $this->displayCommunicationMode((int) $display->workstation_id, $preferences['CommunicationType'] ?? null);
+        $communicationMode = $this->displayCommunicationMode($display, $preferences['CommunicationType'] ?? null);
         return response()->json([
             'id' => $display->id,
             'name' => $displayName,
@@ -1484,7 +1532,7 @@ class DisplaysController extends Controller
             'exclude' => (string) ($preferences['exclude'] ?? '0') === '1',
             'graphicboardOnly' => $communicationMode['checked'],
             'communicationMode' => $communicationMode,
-            'internalSensor' => ($preferences['InternalSensor'] ?? 'false') === 'true',
+            'internalSensor' => filter_var($preferences['InternalSensor'] ?? null, FILTER_VALIDATE_BOOLEAN),
             'purchaseDate' => $display->purchase_date ?: '-',
             'initialValue' => $display->initial_value === null || $display->initial_value === '' ? '-' : $display->initial_value,
             'expectedValue' => $display->expected_value === null || $display->expected_value === '' ? '-' : $display->expected_value,

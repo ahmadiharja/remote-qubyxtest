@@ -1769,6 +1769,9 @@ class DashboardController extends Controller
         $page    = (int)$request->get('page', 1);
         $offset  = ($page - 1) * $limit;
         $cacheKey = null;
+        $requiresGlobalFailureMode = in_array($type, ['failed', 'ok', 'past_issue'], true);
+        $includeExcluded = $request->boolean('include_excluded') && !$requiresGlobalFailureMode
+            && ($status === null || $status === '');
 
         if (
             $page === 1 &&
@@ -1796,13 +1799,10 @@ class DashboardController extends Controller
             }
         }
 
-        // Materializing the relatively small exclusion set avoids an expensive
-        // LEFT JOIN over the much larger display_preferences table on every
-        // page/count request. The result is identical to excluded_pref.id IS NULL.
-        $excludedDisplayIds = DB::table('display_preferences')
-            ->where('name', 'exclude')
-            ->where('value', '1')
-            ->pluck('display_id')
+        // Health lists filter exclusions before pagination. The Displays
+        // inventory keeps them and only checks preferences for the rows returned.
+        $excludedPreferences = DB::table('display_preferences')->where('name', 'exclude')->where('value', '1');
+        $excludedDisplayIds = $includeExcluded ? [] : $excludedPreferences->pluck('display_id')
             ->map(fn ($id) => (int) $id)
             ->filter()
             ->unique()
@@ -1839,8 +1839,6 @@ class DashboardController extends Controller
             'workgroups.address as wg_address', 'workgroups.city as wg_city', 'workgroups.state as wg_state',
             'facilities.name as fac_name', 'facilities.timezone as fac_timezone',
         ];
-
-        $requiresGlobalFailureMode = in_array($type, ['failed', 'ok', 'past_issue'], true);
 
         if (!$requiresGlobalFailureMode) {
             $fastRowsQuery = (clone $baseQuery)
@@ -1991,6 +1989,9 @@ class DashboardController extends Controller
             ->unique()
             ->values();
 
+        $pageExclusions = $includeExcluded && $pageDisplayIds->isNotEmpty()
+            ? $excludedPreferences->whereIn('display_id', $pageDisplayIds)->pluck('display_id')->flip()->all()
+            : [];
         $pageHoursSummaryMap = [];
 
         if ($pageDisplayIds->isNotEmpty()) {
@@ -2105,7 +2106,7 @@ class DashboardController extends Controller
         };
 
         $connectionByDisplay = app(\App\Support\DisplayConnectionStatus::class)->forInventoryRows($rows);
-        $data = $rows->map(function ($r) use ($role, $formatHours, $failedHistorySummaryMap, $extractLatestErrorText, $pageHoursSummaryMap, $connectionByDisplay) {
+        $data = $rows->map(function ($r) use ($role, $formatHours, $failedHistorySummaryMap, $extractLatestErrorText, $pageHoursSummaryMap, $connectionByDisplay, $pageExclusions) {
             $parts = array_filter([$r->wg_address, $r->wg_city, $r->wg_state]);
             $errors = json_decode($r->errors ?? '[]', true);
             $hoursMeta = $pageHoursSummaryMap[(int) $r->id] ?? [
@@ -2214,6 +2215,7 @@ class DashboardController extends Controller
                 'wgId'        => $r->wg_id,
                 'facId'       => $r->fac_id,
                 'status'      => $r->status,
+                'excluded'    => isset($pageExclusions[(int) $r->id]),
                 'connected'   => (bool) $r->connected,
                 'connection'  => $connection,
                 'lastContactAt' => $connection['lastContactFormatted'],

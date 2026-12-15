@@ -73,13 +73,13 @@
                         <span>{{ __('Exclude from calibration') }}</span>
                     </label>
                     <label class="dd-check" :class="{ 'is-selected': displayForm.graphicboardOnly }">
-                        <input type="checkbox" x-model="displayForm.graphicboardOnly" :disabled="!displayDetail.communicationMode?.reported || (displayDetail.communicationMode.checked && !displayDetail.communicationMode.hardware.length)">
+                        <input type="checkbox" :checked="displayForm.graphicboardOnly" @change="setDisplayGraphicboardOnly($event.target.checked)" :disabled="displayDetail.communicationMode?.graphicboard == null || (displayDetail.communicationMode.checked && !displayDetail.communicationMode.hardware.length)">
                         <span>{{ __('Graphicboard LUTs only') }}</span>
                     </label>
-                    <p x-show="!displayDetail.communicationMode?.reported" class="text-xs text-slate-500">{{ __('Communication mode not reported by the client.') }}</p>
+                    <p x-show="displayDetail.communicationMode?.graphicboard == null && !displayDetail.communicationMode?.hardware.length" class="text-xs text-slate-500">{{ __('No communication modes available for this display.') }}</p>
                     
                     <label class="dd-check" :class="{ 'is-selected': displayForm.internalSensor }">
-                        <input type="checkbox" x-model="displayForm.internalSensor">
+                        <input type="checkbox" :checked="displayForm.internalSensor" @change="setDisplayInternalSensor($event.target.checked)" :disabled="!displayDetail.communicationMode?.hardware.length">
                         <span>{{ __('Internal sensor') }}</span>
                     </label>
                 </fieldset></div><div class="dd-calibration-fields"><label class="dd-field" for="display-setting-lut">
@@ -99,12 +99,12 @@
                                 <option :value="option.value" :selected="String(option.value) === String(displayForm.backlightStabilization)" x-text="option.label"></option>
                             </template>
                         </select>
-                    </label><label class="dd-field">
+                    </label><label class="dd-field" x-show="displayDetail.communicationMode?.hardware.length">
                         <span class="dd-label">{{ __('Display communication mode') }}</span>
-                        <select x-model="displayForm.hardwareCommunicationMode" class="dd-control" :disabled="displayForm.graphicboardOnly || !displayDetail.communicationMode?.reported || !(displayDetail.communicationMode?.hardware || []).length">
+                        <select x-model="displayForm.hardwareCommunicationMode" class="dd-control" :disabled="displayForm.graphicboardOnly">
                             <option value="" x-text="displayForm.graphicboardOnly ? @js(__('Graphicboard LUTs only')) : @js(__('Select a mode'))"></option>
                             <template x-for="mode in displayDetail.communicationMode?.hardware || []" :key="mode.value">
-                                <option :value="mode.value" x-text="mode.label"></option>
+                                <option :value="mode.value" :selected="mode.value === displayForm.hardwareCommunicationMode" x-text="mode.label"></option>
                             </template>
                         </select>
                     </label></div></div></section>

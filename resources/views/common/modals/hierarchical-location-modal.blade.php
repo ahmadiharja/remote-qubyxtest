@@ -1454,8 +1454,8 @@
                 this.displayForm = {
                     exclude: !!this.displayDetail.exclude,
                     graphicboardOnly: !!this.displayDetail.graphicboardOnly,
-                    hardwareCommunicationMode: '',
-                    internalSensor: !!this.displayDetail.internalSensor,
+                    hardwareCommunicationMode: this.displayDetail.graphicboardOnly ? '' : (this.displayDetail.communicationMode?.selected ?? ''),
+                    internalSensor: !this.displayDetail.graphicboardOnly && !!this.displayDetail.internalSensor,
                     currentLut: this.displayDetail.currentLut === '-' ? '' : (this.displayDetail.currentLut || ''),
                     backlightStabilization: this.displayDetail.backlightStabilization === '-' ? '' : (this.displayDetail.backlightStabilization || ''),
                     installationDate: this.displayDetail.installationDate === '-' ? '' : (this.displayDetail.installationDate || ''),
@@ -1480,6 +1480,22 @@
                     expectedReplacementDate: this.displayDetail.expectedReplacementDate === '-' ? '' : (this.displayDetail.expectedReplacementDate || ''),
                 };
                 this.displaySettingsSnapshot = JSON.stringify({ display: this.displayForm, financial: this.financialForm });
+            },
+
+            setDisplayGraphicboardOnly(checked) {
+                this.displayForm.graphicboardOnly = checked;
+                if (checked) {
+                    this.displayForm.internalSensor = false;
+                } else if (!this.displayForm.hardwareCommunicationMode) {
+                    const modes = this.displayDetail.communicationMode?.hardware || [];
+                    this.displayForm.hardwareCommunicationMode = modes.find(mode => mode.value === '3')?.value
+                        ?? (modes.length === 1 ? modes[0].value : '');
+                }
+            },
+
+            setDisplayInternalSensor(checked) {
+                this.displayForm.internalSensor = checked;
+                if (checked) this.setDisplayGraphicboardOnly(false);
             },
 
             hasUnsavedDisplayFields() {
@@ -2008,13 +2024,13 @@
                 formData.append('_token', this.csrfToken());
                 formData.append('exclude', this.displayForm.exclude ? '1' : '0');
                 const communication = this.displayDetail.communicationMode;
-                if (communication?.reported && this.displayForm.graphicboardOnly !== communication.checked) {
-                    const mode = this.displayForm.graphicboardOnly ? communication.graphicboard : this.displayForm.hardwareCommunicationMode;
-                    if (mode === '' || mode == null) {
-                        this.savingDisplaySettings = false;
-                        window.notify?.('error', @js(__('Select a display communication mode.')));
-                        return;
-                    }
+                const mode = this.displayForm.graphicboardOnly ? communication?.graphicboard : this.displayForm.hardwareCommunicationMode;
+                if (!mode && communication?.checked) {
+                    this.savingDisplaySettings = false;
+                    window.notify?.('error', @js(__('Select a display communication mode.')));
+                    return;
+                }
+                if (mode && mode !== communication?.selected) {
                     formData.append('CommunicationType', mode);
                 }
                 formData.append('InternalSensor', this.displayForm.internalSensor ? '1' : '0');

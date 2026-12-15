@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Synchronize;
 use App\Models\Workstation;
 use App\Http\Controllers\Operations\NativePolicyController;
 use App\Services\Operations\NativePolicyMapper;
@@ -38,6 +39,7 @@ class NativePolicyFoundationTest extends TestCase
         });
         Schema::create('workstations', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('workgroup_id'); $table->string('name'); $table->softDeletes();
+            $table->timestamp('last_connected')->nullable();
         });
         Schema::create('displays', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('workstation_id'); $table->string('model')->nullable();
@@ -100,6 +102,19 @@ class NativePolicyFoundationTest extends TestCase
     private function materializer(): NativePolicyMaterializer
     {
         return $this->app->make(NativePolicyMaterializer::class);
+    }
+
+    private function syncNativePreferences(array $data): \Illuminate\Http\JsonResponse
+    {
+        $controller = new Synchronize();
+        $controller->workstation = Workstation::findOrFail(100);
+        $controller->facility = $controller->workstation->workgroup->facility;
+        $controller->req_data = $data;
+        $controller->action = 'PREFERENCES';
+        $controller->logger = new \Monolog\Logger('test', [new \Monolog\Handler\NullHandler()]);
+        (new \ReflectionMethod($controller, 'PREFERENCES'))->invoke($controller);
+
+        return (new \ReflectionMethod($controller, 'getResponse'))->invoke($controller);
     }
 
     private function catalog(int $workstationId, string $name, array $options): void
@@ -573,6 +588,33 @@ class NativePolicyFoundationTest extends TestCase
         $this->assertStringContainsString('ColorTemperatureAdjustment', $blocked['reason']);
     }
 
+    public function test_calibration_preferences_retry_only_unconfirmed_values_and_finish_in_the_same_response(): void
+    {
+        $this->calibrationCatalog(100);
+        DB::table('settings_names')->where('workstation_id', 100)->where('setting_name', 'gamut_name')
+            ->update(['setting_value' => '{"native":"Native","sRGB":"sRGB"}']);
+        $policyId = $this->policy('calibration', $this->calibrationDefinition([
+            'gamut' => 'sRGB', 'white_mode' => 'target', 'white_value' => 200,
+        ]));
+        $this->assign($policyId, 'calibration');
+
+        $initial = $this->syncNativePreferences([])->getData(true)['data'];
+        $this->assertSame('sRGB', $initial['gamut_name']);
+        $this->assertSame('true', $initial['AdjustGamut']);
+        $this->assertSame('200', $initial['WhiteLevel']);
+        $partialEcho = array_diff_key($initial, ['ColorX' => true]);
+        $partialEcho['WhiteLevel'] = '180';
+        $remaining = $this->syncNativePreferences($partialEcho)->getData(true)['data'];
+        $this->assertSame(array_intersect_key($initial, ['ColorX' => true, 'WhiteLevel' => true]), $remaining);
+
+        $completeEcho = array_replace($initial, ['WhiteLevel' => '200.0', 'SetWhiteLevel' => '1']);
+        $ack = $this->syncNativePreferences($completeEcho)->getData();
+        $this->assertSame(4, $ack->header->result);
+        $this->assertSame([], $ack->data);
+        $this->assertSame(0, DB::table('workstation_preferences')->where('workstation_id', 100)->where('sync', 0)->count());
+        $this->assertDatabaseHas('operations_native_targets', ['workstation_id' => 100, 'kind' => 'calibration', 'state' => 'matching']);
+    }
+
     public function test_qa_uses_regulation_specific_classification_and_draft_or_legacy_assignment_never_resolves(): void
     {
         $this->qaCatalog(100);
@@ -638,6 +680,47 @@ class NativePolicyFoundationTest extends TestCase
         $this->assertSame('matching', DB::table('operations_native_targets')->where('workstation_id', 100)->where('kind', 'qa')->value('state'));
         $this->assertTrue($bridge->sameValue('WhiteLevel', '200.0', '200'));
         $this->assertTrue($bridge->sameValue('SetWhiteLevel', 'true', '1'));
+    }
+
+    public function test_qa_policy_sends_its_complete_bundle_and_respects_blocked_keys(): void
+    {
+        $this->qaCatalog(100);
+        foreach (['bodyRegion' => 'Mammography', 'appversion' => '4.1.27.b2610270_feature_auto-update'] as $name => $value) {
+            DB::table('workstation_preferences')->insert([
+                'workstation_id' => 100, 'name' => $name, 'value' => $value, 'sync' => 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $policyId = $this->policy('qa', $this->qaDefinition(['body_region' => 'Mammography']));
+        $this->assign($policyId, 'qa');
+        $bridge = $this->materializer();
+        $bridge->reconcileWorkstation(100);
+        $all = DB::table('workstation_preferences')->where('workstation_id', 100)->get();
+        $pending = $all->where('sync', 0);
+        $expected = ['UsedRegulation' => 'E DIN 6868-157', 'UsedClassification' => '5', 'bodyRegion' => 'Mammography', 'AutoDailyTests' => '1'];
+        $this->assertSame($expected, $bridge->outboundPreferences(100, $pending, [], $all)->pluck('value', 'name')->all());
+        $this->assertSame([], $bridge->outboundPreferences(100, $pending, [], $all, ['UsedClassification'])->all());
+        $this->assertSame($expected, $bridge->outboundPreferences(100, $pending->where('name', 'AutoDailyTests'), [], $all)->pluck('value', 'name')->all());
+        $target = DB::table('operations_native_targets')->where('workstation_id', 100)->where('kind', 'qa');
+        $target->update(['state' => 'conflict']);
+        $this->assertSame([], $bridge->outboundPreferences(100, $pending, [], $all)->all());
+        $target->update(['state' => 'queued']);
+
+        $sync = fn (array $data) => $this->syncNativePreferences($data)->getData(true)['data'];
+        $this->assertSame($expected, array_intersect_key($sync([]), $expected));
+        $this->assertSame('sent', $target->value('state'));
+        $staleEcho = array_replace($expected, ['UsedRegulation' => 'Old regulation']);
+        $this->assertSame($expected, array_intersect_key($sync($staleEcho), $expected));
+        $partialEcho = array_diff_key($expected, ['AutoDailyTests' => true]);
+        $this->assertSame($expected, array_intersect_key($sync($partialEcho), $expected));
+        $this->assertSame(['AutoDailyTests'], DB::table('workstation_preferences')->where('workstation_id', 100)
+            ->whereIn('name', array_keys($expected))->where('sync', 0)->pluck('name')->all());
+
+        $ack = $this->syncNativePreferences(array_replace($expected, ['AutoDailyTests' => true]))->getData();
+        $this->assertSame(4, $ack->header->result);
+        $this->assertSame([], $ack->data);
+        $this->assertSame('matching', $target->value('state'));
+        $this->assertSame([], array_intersect_key($sync([]), $expected));
     }
 
     public function test_qa_conflict_requires_explicit_reapply_and_detach_retains_latest_settings(): void
