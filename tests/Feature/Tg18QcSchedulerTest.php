@@ -161,6 +161,66 @@ class Tg18QcSchedulerTest extends TestCase
     private function saveTask(array $extra=[]) {
         return (new TasksController)->update_task($this->request(array_merge(['id'=>0,'displays'=>'1111','tasktype'=>'tqq','scheduletype'=>1,'startdate'=>'2026-10-14','starttime'=>'14:00'],$extra)));
     }
+    private function manualTaskFormFields(array $options): array
+    {
+        $response = (new TasksController)->edit_task($this->request($options + ['id'=>0, 'displays'=>[1111]]));
+        $this->assertSame(200, $response->getStatusCode());
+        $document = new \DOMDocument();
+        $document->loadHTML($response->getData(true)['content'], LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $form = '//form[@id="schedule_task_form"]';
+        $fields = [];
+        foreach ($xpath->query($form.'//input[@name and @type="hidden" and not(@disabled)]') as $input) {
+            $fields[$input->getAttribute('name')] = $input->getAttribute('value');
+        }
+        return $fields;
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['con'])]
+    public function test_single_display_manual_form_revalidates_the_selected_client_catalog_on_save(string $type): void
+    {
+        DB::table('workstation_preferences')->insert(['workstation_id'=>111, 'name'=>'appname', 'value'=>'PerfectLum']);
+        DB::table('displays')->insert(['id'=>1112, 'workstation_id'=>111]);
+        $catalog = ['cal'=>'Calibration', 'con'=>'Calibration Conformance'];
+        foreach ($catalog as $key => $title) {
+            DB::table('task_types')->insert(['key'=>$key, 'title'=>$title, 'client_id'=>$key === 'cal' ? 2 : 3, 'ord'=>1, 'status'=>1]);
+        }
+        $this->catalog(111, json_encode($catalog));
+        DB::table('settings_names')->insert(['workstation_id'=>111, 'setting_name'=>'schedtype', 'setting_value'=>'{"1":"Once"}']);
+
+        $fields = $this->manualTaskFormFields(['manual_task_group'=>'calibration']);
+        $this->assertSame('calibration', $fields['manual_task_group'] ?? null);
+        $this->assertSame('1111', $fields['displays']);
+        $this->assertSame('0', $fields['disabletask']);
+        $fields += ['tasktype'=>$type, 'scheduletype'=>'1', 'startdate'=>'2026-10-14', 'starttime'=>'14:05'];
+
+        // A sync can change the supported options while the editor remains open.
+        $this->catalog(111, json_encode(array_diff_key($catalog, [$type=>true])));
+        $controller = new TasksController;
+        $rejected = $controller->update_task($this->request($fields));
+        $this->assertSame(422, $rejected->getStatusCode());
+        $this->assertArrayHasKey('tasktype', $rejected->getData(true)['errors']);
+        $this->assertSame(0, DB::table('tasks')->count());
+
+        $this->catalog(111, json_encode($catalog));
+        $this->assertSame(1, $controller->update_task($this->request($fields))->getData(true)['success']);
+        $task = DB::table('tasks')->sole();
+        $this->assertSame(1111, (int) $task->display_id);
+        $this->assertSame($type, $task->type);
+        $this->assertSame(1, (int) $task->schtype);
+        $this->assertSame(now()->addMinutes(5)->timestamp, (int) $task->nextrun);
+        $edit = $this->manualTaskFormFields(['id'=>$task->id, 'manual_task_group'=>'scheduler']);
+        $this->assertSame('calibration', $edit['manual_task_group'] ?? null);
+    }
+
+    public function test_manual_form_preserves_scheduler_group_without_inventing_a_group_for_legacy_forms(): void
+    {
+        $fields = $this->manualTaskFormFields(['manual_task_group'=>'scheduler']);
+        $this->assertSame('scheduler', $fields['manual_task_group'] ?? null);
+        $this->assertArrayNotHasKey('manual_task_group', $this->manualTaskFormFields([]));
+    }
+
     private function sync(string $action,array $data): array {
         $c=new Synchronize(); $c->workstation=Workstation::findOrFail(111); $c->facility=$c->workstation->workgroup->facility;
         $c->req_data=$data; $c->res_data=[]; $c->logger=new \Monolog\Logger('test',[new \Monolog\Handler\NullHandler]);
