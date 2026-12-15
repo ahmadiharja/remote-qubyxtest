@@ -578,10 +578,10 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertSame($done['history'], $unchanged['history']);
     }
 
-    private function deliverDailyConformance(): array
+    private function deliverDailyConformance(string $version = '4.0 (2275)'): array
     {
         Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
-        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value' => '4.0 (2275)']);
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value' => $version]);
         DB::table('task_types')->insert(['key' => 'con', 'title' => 'Calibration Conformance', 'client_id' => 1, 'ord' => 1, 'status' => 1]);
         DB::table('schedule_types')->insert(['client_id' => 2, 'title' => 'Daily']);
         $this->catalog(111, '{"con":"Calibration Conformance"}');
@@ -699,6 +699,125 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertDatabaseHas('tasks', ['id' => $id, 'disabled' => 1, 'sync' => 1, 'lastrun' => $receipt['lastrun'], 'nextrun' => 0]);
         $this->assertSame($linkedIds, DB::table('histories')->orderBy('id')->pluck('id')->all());
         $this->assertSame($linkedIds, DB::table('native_history_task_links')->where('task_id', $id)->orderBy('history_id')->pluck('history_id')->all());
+    }
+
+    private function deliverOnceConformance(string $start, int $clientId): array
+    {
+        $fields = $this->manualTaskFormFields(['manual_task_group'=>'calibration']);
+        $fields += ['tasktype'=>'con', 'scheduletype'=>'1', 'startdate'=>'2026-10-14', 'starttime'=>$start];
+        $this->assertSame(1, (new TasksController)->update_task($this->request($fields))->getData(true)['success']);
+        $wire = collect($this->sync('CALTASKS', [])['tasks'])->sole();
+        $receipt = ['displayId'=>7001, 'serverTaskId'=>$wire['serverTaskId'], 'taskId'=>$clientId,
+            'lastrun'=>0, 'nextrun'=>$wire['nextrun'], 'status'=>0];
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$receipt]])['tasks'] ?? []);
+        return $receipt;
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['CALTASKS first'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['HISTORY first'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['repair on empty sync'])]
+    public function test_disabled_conformance_keeps_its_own_execution_when_another_task_finishes(string $order): void
+    {
+        (require database_path('migrations/2026_09_30_000003_create_operations_foundation.php'))->up();
+        $daily = $this->deliverDailyConformance('4.0');
+        DB::table('settings_names')->where('setting_name', 'schedtype')->update(['setting_value'=>'{"1":"Once","2":"Daily"}']);
+        $history = fn ($at, $result) => ['displayid'=>7001, 'type'=>3, 'name'=>'Calibration Conformance (DICOM + CIE D65)',
+            'time'=>$at->timestamp + $at->offset, 'result'=>$result, 'isdisabled'=>0,
+            'header'=>['elements'=>['Software Version'=>'PerfectLum 4.0', 'Date Report Created'=>$at->format('Y.m.d H:i')]]];
+
+        // The daily task already has its own failed report and exact client Finish.
+        $previous = \Carbon\CarbonImmutable::parse('2026-10-14 14:05:59', 'Asia/Jakarta');
+        $finish = $previous->addSeconds(2);
+        Carbon::setTestNow($finish->utc());
+        $daily = ['lastrun'=>$finish->timestamp, 'nextrun'=>$daily['nextrun'] + 86400, 'status'=>1] + $daily;
+        $this->sync('CALTASKS', ['tasks'=>[$daily]]);
+        $this->sync('HISTORY', [$history($previous, 3)]);
+        $firstId = DB::table('histories')->sole()->id;
+        $this->assertDatabaseHas('native_history_task_links', ['task_id'=>$daily['serverTaskId'], 'history_id'=>$firstId]);
+
+        Carbon::setTestNow(now()->addMinute());
+        $once = $this->deliverOnceConformance('14:10', 7702);
+        $inactive = [];
+        foreach ([$once, $daily] as $receipt) {
+            $id = $receipt['serverTaskId'];
+            $saved = (new TasksController)->update_task($this->request($this->disableOnlyFields($id)));
+            $this->assertSame(1, $saved->getData(true)['success']);
+            $stop = collect($this->sync('CALTASKS', [])['tasks'])->sole();
+            $this->assertSame($receipt['taskId'], $stop['taskId']);
+            $this->assertTrue($stop['disabled']);
+            $ack = ['disabled'=>true, 'nextrun'=>0] + $receipt;
+            $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$ack]])['tasks'] ?? []);
+            $this->assertDatabaseHas('tasks', ['id'=>$id, 'sync'=>1, 'disabled'=>1, 'lastrun'=>$receipt['lastrun'], 'status'=>$receipt['status']]);
+            $this->assertDatabaseHas('native_task_deliveries', ['task_id'=>$id, 'last_sent_at'=>now(), 'observed_at'=>now()]);
+            $inactive[$id] = $ack;
+        }
+
+        // PerfectLum mirrors the active report time onto both disabled rows, without its Finish delay.
+        $active = $this->deliverOnceConformance('14:15', 7703);
+        $at = $previous->addMinutes(11);
+        Carbon::setTestNow($at->addSeconds(4)->utc());
+        $completed = ['lastrun'=>now()->timestamp, 'nextrun'=>0] + $active;
+        $echoes = [$completed];
+        if ($order !== 'repair on empty sync') {
+            foreach ($inactive as $ack) $echoes[] = ['lastrun'=>$at->timestamp, 'status'=>0] + $ack;
+        }
+        $report = $history($at, 2);
+        if ($order === 'HISTORY first') $this->sync('HISTORY', [$report]);
+        $this->sync('CALTASKS', ['tasks'=>$echoes]);
+        if ($order !== 'HISTORY first') $this->sync('HISTORY', [$report]);
+        $secondId = DB::table('histories')->where('time', $report['time'])->sole()->id;
+        $this->assertDatabaseHas('native_history_task_links', ['task_id'=>$active['serverTaskId'], 'history_id'=>$secondId]);
+
+        if ($order === 'repair on empty sync') {
+            // Recreate previously accepted display-wide execution data without resending those rows.
+            DB::table('tasks')->whereIn('id', array_keys($inactive))->update(['lastrun'=>$at->timestamp, 'status'=>0]);
+            DB::table('native_task_deliveries')->whereIn('task_id', array_keys($inactive))->update([
+                'last_observed_lastrun'=>$at->timestamp, 'execution_observed_at'=>now(),
+            ]);
+            $this->assertEmpty($this->sync('CALTASKS', [])['tasks'] ?? []);
+        }
+        $this->assertDatabaseCount('native_history_task_links', 2);
+        $this->assertDatabaseHas('native_history_task_links', ['task_id'=>$daily['serverTaskId'], 'history_id'=>$firstId]);
+        $this->assertDatabaseHas('tasks', ['id'=>$active['serverTaskId'], 'lastrun'=>$completed['lastrun'], 'nextrun'=>0, 'status'=>0]);
+        $request = $this->request([]);
+        $this->app->instance('request', $request);
+        foreach ($inactive as $id => $ack) {
+            $this->assertDatabaseHas('tasks', ['id'=>$id, 'sync'=>1, 'disabled'=>1, 'nextrun'=>0, 'lastrun'=>$ack['lastrun'], 'status'=>$ack['status']]);
+            $this->assertDatabaseHas('native_task_deliveries', ['task_id'=>$id, 'last_observed_lastrun'=>$at->timestamp]);
+            $info = (new \App\Http\Controllers\TaskInformationController)->show($request, 'task', $id,
+                app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true);
+            $this->assertSame('disabled', $info['states']['current']['key']);
+            $this->assertNull($info['states']['nextRun']);
+            $this->assertSame($at->format('d M Y, H:i:s'), $info['states']['clientLastExecution']);
+            $this->assertTrue($info['states']['clientDisplayEcho']);
+            if ($id === $daily['serverTaskId']) {
+                $this->assertSame($finish->format('d M Y, H:i:s'), $info['states']['lastRunExact']);
+                $this->assertSame('failed', $info['states']['execution']['key']);
+                $this->assertSame(url('history-reports?history_id='.$firstId), $info['history']['url']);
+            } else {
+                $this->assertSame('not_run', $info['states']['execution']['key']);
+                $this->assertNull($info['states']['lastRun']);
+                $this->assertNull($info['history']);
+            }
+        }
+
+        // Confirm any stop-only response for the completed active task before replay.
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$completed]])['tasks'] ?? []);
+        // A late replay must not poison task time when the receipt already has a newer value.
+        DB::table('native_task_deliveries')->whereIn('task_id', array_keys($inactive))
+            ->update(['last_observed_lastrun'=>$at->timestamp + 1]);
+        $replay = array_map(fn ($ack) => ['lastrun'=>$at->timestamp, 'status'=>0] + $ack, array_values($inactive));
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>$replay])['tasks'] ?? []);
+        foreach ($inactive as $id => $ack) {
+            $this->assertDatabaseHas('tasks', ['id'=>$id, 'disabled'=>1, 'lastrun'=>$ack['lastrun'], 'status'=>$ack['status']]);
+        }
+
+        // A later stop revision cannot inherit a previous revision's diagnostic.
+        DB::table('native_task_deliveries')->whereIn('task_id', array_keys($inactive))
+            ->update(['last_sent_at'=>now(), 'last_observed_lastrun'=>$at->timestamp]);
+        $changed = (new \App\Http\Controllers\TaskInformationController)->show($request, 'task', $daily['serverTaskId'],
+            app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true);
+        $this->assertArrayNotHasKey('clientDisplayEcho', $changed['states']);
     }
 
     private function disableOnlyFields(int $id): array

@@ -46,6 +46,14 @@ final class TaskInformationController extends Controller
                     ->setTimezone($tz)->format('d M Y, H:i:s');
             }
         }
+        if (TaskSyncPresentation::isMeasurement($row) && $row->type === 'con' && $row->disabled && $row->user_id
+            && $receipt?->observed_at && $receipt->execution_observed_at
+            && (int) $receipt->last_observed_lastrun > (int) $row->lastrun
+            && ($copy = \App\Services\Operations\PerfectLumConformanceEcho::forTask($row))) {
+            $states['clientLastExecution'] = \Carbon\CarbonImmutable::createFromTimestampUTC($copy)
+                ->setTimezone($tz)->format('d M Y, H:i:s');
+            $states['clientDisplayEcho'] = true;
+        }
         $history = $qa ? null : DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
             ->where('l.task_id', $id)->where('h.display_id', $row->display_id)->where('h.disabled', 0)->whereNull('h.deleted_at')
             ->orderByRaw('CAST(h.time AS UNSIGNED) DESC')->first(['h.id', 'h.name', 'h.time', 'h.header']);
