@@ -2915,6 +2915,7 @@ class DashboardController extends Controller
                   'createdAt' => $r->created_at ? \Carbon\Carbon::parse($r->created_at, config('app.timezone'))->setTimezone($displayTimezone)->format('d M Y H:i') : 'Not recorded',
                   'createdBy' => $r->created_by_fullname ?: ($r->created_by_name ?: ($r->created_by_email ?: 'System')),
                   'information' => $information,
+                  'lastExecutionAt' => $information['lastRun'] ? $this->formatSchedulerLastExecutionAt($r) : 'Never',
                   'statusLabel' => $information['current']['label'],
                   'statusTone' => $information['current']['tone'],
                   'startAt' => trim(($r->startdate ?? '') . ' ' . ($r->starttime ?? '')),

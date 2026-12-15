@@ -165,7 +165,7 @@
     }
     .calibration-table th:nth-child(1),
     .calibration-table td:nth-child(1) {
-        width: 40%;
+        width: 25%;
     }
     .calibration-table th:nth-child(2),
     .calibration-table td:nth-child(2) {
@@ -189,6 +189,11 @@
     }
     .calibration-table th:nth-child(6),
     .calibration-table td:nth-child(6) {
+        width: 15%;
+        text-align: center;
+    }
+    .calibration-table th:nth-child(7),
+    .calibration-table td:nth-child(7) {
         width: 8%;
         text-align: center;
     }
@@ -680,7 +685,8 @@
                         <th><button type="button" data-calibration-sort="display_name"><span>{{ __('Display') }}</span><span data-calibration-sort-indicator="display_name">↕</span></button></th>
                         <th><button type="button" data-calibration-sort="task_name"><span>{{ __('Task Type') }}</span><span data-calibration-sort-indicator="task_name">↕</span></button></th>
                         <th><button type="button" data-calibration-sort="schedule_name"><span>{{ __('Schedule Type') }}</span><span data-calibration-sort-indicator="schedule_name">↕</span></button></th>
-                        <th><button type="button" data-calibration-sort="due_at"><span>{{ __('Due Date') }}</span><span data-calibration-sort-indicator="due_at">↕</span></button></th>
+                        <th>{{ __('Last execution') }}</th>
+                        <th><button type="button" data-calibration-sort="due_at"><span>{{ __('Next run') }}</span><span data-calibration-sort-indicator="due_at">↕</span></button></th>
                         <th><button type="button" data-calibration-sort="created_at"><span>{{ __('Created') }}</span><span data-calibration-sort-indicator="created_at">↓</span></button></th>
                         <th class="text-center">{{ __('Actions') }}</th>
                     </tr>
@@ -1692,8 +1698,8 @@
             .join('<span class="calibration-display-separator">•</span>');
 
         return `
-            <div data-calibration-row-trigger="${Perfectlum.escapeHtml(item.id)}" class="calibration-display-cell cursor-pointer rounded-2xl px-1 py-1 transition hover:bg-slate-50">
-                <button type="button" onclick="event.stopPropagation(); openHierarchyEntity('display', ${Number(item.displayId) || 0})" title="${Perfectlum.escapeHtml(item.displayName || '-')}" class="calibration-display-title text-left transition hover:text-sky-600 hover:underline">${Perfectlum.displayIdentity(item.displayName)}</button>
+            <div class="calibration-display-cell">
+                <a href="{{ url('displays') }}/${Number(item.displayId)}" title="${Perfectlum.escapeHtml(item.displayName || '-')}" class="calibration-display-title text-left transition hover:text-sky-600 hover:underline">${Perfectlum.displayIdentity(item.displayName)}</a>
                 <div class="calibration-display-meta">${meta}</div>
             </div>
         `;
@@ -1704,18 +1710,18 @@
         if (!body) return;
 
         if (calibrationTableState.loading) {
-            body.innerHTML = `<tr><td colspan="6" class="calibration-empty"><div data-pl-skeleton="table" role="status" aria-label="${Perfectlum.escapeHtml(calibrationText.loading)}">${Perfectlum.escapeHtml(calibrationText.loading)}</div></td></tr>`;
+            body.innerHTML = `<tr><td colspan="7" class="calibration-empty"><div data-pl-skeleton="table" role="status" aria-label="${Perfectlum.escapeHtml(calibrationText.loading)}">${Perfectlum.escapeHtml(calibrationText.loading)}</div></td></tr>`;
             return;
         }
 
         const items = Array.from(calibrationTaskRows.values());
         if (calibrationTableState.errorMessage) {
-            body.innerHTML = `<tr><td colspan="6" class="calibration-empty">${Perfectlum.tableMessage(calibrationText.unableToLoadData, calibrationTableState.errorMessage, { retry: true, error: true })}</td></tr>`;
+            body.innerHTML = `<tr><td colspan="7" class="calibration-empty">${Perfectlum.tableMessage(calibrationText.unableToLoadData, calibrationTableState.errorMessage, { retry: true, error: true })}</td></tr>`;
             return;
         }
 
         if (!items.length) {
-            body.innerHTML = `<tr><td colspan="6" class="calibration-empty">${Perfectlum.tableMessage(calibrationText.noMatchingRecordsFound, 'Select a location and display to create a calibration task, or adjust the search.')}</td></tr>`;
+            body.innerHTML = `<tr><td colspan="7" class="calibration-empty">${Perfectlum.tableMessage(calibrationText.noMatchingRecordsFound, 'Select a location and display to create a calibration task, or adjust the search.')}</td></tr>`;
             return;
         }
 
@@ -1734,8 +1740,9 @@
             return `
                 <tr>
                     <td>${renderCalibrationDisplayCell(item)}</td>
-                    <td><div class="calibration-task-type"><span class="font-semibold text-slate-900">${Perfectlum.escapeHtml(item.taskName || '-')}</span>${item.statusLabel ? Perfectlum.badge(item.statusLabel, item.statusTone) : ''}</div></td>
+                    <td><div class="calibration-task-type"><button type="button" class="sync-task-link font-semibold" aria-haspopup="dialog" data-task-information="${Number(item.id)}" data-task-kind="task" aria-label="View task information: ${Perfectlum.escapeHtml(item.taskName || 'Calibration')}">${Perfectlum.escapeHtml(item.taskName || 'Calibration')}</button>${item.statusLabel ? Perfectlum.badge(item.statusLabel, item.statusTone) : ''}</div></td>
                     <td><div data-calibration-row-trigger="${Perfectlum.escapeHtml(item.id)}" class="calibration-cell-center cursor-pointer rounded-2xl px-1 py-1 transition hover:bg-slate-50"><span class="ui-status-badge" data-tone="neutral">${Perfectlum.escapeHtml(item.scheduleName || '-')}</span></div></td>
+                    <td>${window.TaskInformation.renderExecution(item)}</td>
                     <td data-calibration-row-trigger="${Number(item.id)}" class="cursor-pointer">
                         <div class="type-data-date text-center">${renderCalibrationDateTimeCell(item.dueAt || '-', dueClass)}</div>
                         <span class="sync-help text-center">${Perfectlum.escapeHtml(item.information?.timezone || '')}</span>

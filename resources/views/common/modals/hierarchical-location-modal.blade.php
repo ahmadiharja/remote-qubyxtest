@@ -131,6 +131,7 @@
          x-transition.opacity.duration.200ms
          class="hierarchy-report-overlay fixed inset-0 z-[12000] flex items-stretch justify-end bg-slate-950/45 backdrop-blur-sm p-3"
          style="z-index: 2147483400;"
+         @keydown.escape.window="if (historyReportOpen && !document.querySelector('dialog[open]')) closeHistoryReport()"
          @click.self="closeHistoryReport()">
         <div x-cloak x-show="historyReportOpen"
              x-transition:enter="ease-out duration-200"
@@ -518,6 +519,10 @@
             },
             
             pushView(type, id) {
+                if (type === 'display' && document.body.classList.contains('theme-lum')) {
+                    window.dispatchEvent(new CustomEvent('open-hierarchy', {detail:{type, id}}));
+                    return;
+                }
                 this.viewStack.push({ type, id });
                 this.syncCurrentView();
             },
@@ -539,7 +544,7 @@
                     if(Number(this.displayDetail?.id)!==Number(this.current.id)) {
                         this.selectedPerformanceTrendBucket=null;
                         this.displayRecentPage=1;
-                        this.displayHistoryView='recent';
+                        this.displayHistoryView=this.current.view==='metrics' ? 'metrics' : 'recent';
                     }
                     this.activeDisplayTab = ['overview','history','settings'].includes(this.current.tab) ? this.current.tab : 'overview';
                     this.isEditingDisplaySettings = false;

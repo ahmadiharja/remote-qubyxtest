@@ -2,8 +2,6 @@
     @include('dashboard.partials.navigation', ['dashboardPage' => 'overview'])
     <section class="dashboard-summary" data-live-fragment="dashboard-summary" aria-label="{{ __('Fleet summary') }}">
         <article class="dashboard-summary-display">
-            <img class="dashboard-summary-surface" src="{{ asset('images/dashboard/display-status-surface.webp') }}" alt="">
-            <img class="dashboard-summary-display-art" src="{{ asset('images/dashboard/display-status.webp') }}" width="153" height="153" alt="">
             <h2>{{ __('Display status') }}</h2>
             <a class="dashboard-inventory-link" href="{{ route('displays.management', ['facility_id' => $displayFacilityId]) }}">
                 {{ __(':total total · :monitored monitored · :excluded excluded', [
@@ -16,7 +14,6 @@
                     <strong>{{ number_format($d_ok) }}</strong>
                     <span><img src="{{ asset('images/dashboard/status-ok.svg') }}" alt="">{{ __('Display OK') }}<img class="dashboard-card-arrow" src="{{ asset('images/dashboard/card-arrow.svg') }}" alt=""></span>
                 </button>
-                <img class="dashboard-count-divider" src="{{ asset('images/dashboard/count-divider.svg') }}" alt="">
                 <button type="button" class="dashboard-display-failed" onclick="window.openDashboardStatModal('displays_failed')" aria-label="{{ __('Displays Not OK') }}: {{ $d_fail }}">
                     <strong>{{ number_format($d_fail) }}</strong>
                     <span><img src="{{ asset('images/dashboard/status-failed.svg') }}" alt="">{{ __('Display Not OK') }}<img class="dashboard-card-arrow" src="{{ asset('images/dashboard/card-arrow.svg') }}" alt=""></span>
@@ -24,12 +21,10 @@
             </div>
         </article>
         <button type="button" class="dashboard-summary-workstations" onclick="window.openDashboardStatModal('workstations')">
-            <img class="dashboard-summary-small-art" src="{{ asset('images/dashboard/workstations.webp') }}" width="90" height="90" alt="">
             <h2>{{ __('Workstations') }}</h2><strong>{{ number_format($workstations) }}</strong>
             <span class="dashboard-summary-caption"><img src="{{ asset('images/dashboard/status-workstation.svg') }}" alt="">{{ __('Active Records') }}<img class="dashboard-card-arrow" src="{{ asset('images/dashboard/card-arrow.svg') }}" alt=""></span>
         </button>
         <button type="button" class="dashboard-summary-due" onclick="window.openDashboardStatModal('due_tasks')">
-            <span class="dashboard-summary-calendar"><img src="{{ asset('images/dashboard/due-tasks.webp') }}" width="90" height="90" alt=""></span>
             <h2>{{ __('Due Tasks') }}</h2><strong id="due_tasks_stats">{{ number_format($due_tasks) }}</strong>
             <span class="dashboard-summary-schedule">{{ __('Open Schedule') }}<img class="dashboard-card-arrow" src="{{ asset('images/dashboard/card-arrow.svg') }}" alt=""></span>
         </button>

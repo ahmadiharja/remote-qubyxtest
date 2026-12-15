@@ -10,6 +10,7 @@ import './lib/dashboard-layout';
 import './lib/enterprise-select';
 import './lib/content-ui';
 import './lib/task-information';
+import './lib/display-workspace';
 import './lib/additional-calibration';
 import '../css/enterprise-select.css';
 import '../css/policy-workspace.css';

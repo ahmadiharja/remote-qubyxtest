@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\TaskSyncPresentation;
+use App\Support\PerfectLumClient;
 
 class CalendarController extends Controller
 {
@@ -376,6 +377,8 @@ class CalendarController extends Controller
                 'historyReportsUrl' => $details ? route('history.reports', ['display_id'=>$task->display_id])
                     : url('histories-reports?display_id=' . $task->display->id),
                 'schedulerUrl' => url('scheduler?display_id=' . $task->display->id),
+                'displayUrl' => $details || PerfectLumClient::matches($task->display->workstation->app)
+                    ? route('lum.display.show', ['id' => $task->display_id]) : null,
                 'displayCalibrationUrl' => $details ? route('displays.calibration', ['display_id'=>$task->display_id])
                     : url('display-calibration?display_id=' . $task->display->id),
 
@@ -514,6 +517,8 @@ class CalendarController extends Controller
                 'historySummary' => $latestHistory,
                 'historyReportsUrl' => url('histories-reports?display_id=' . $task->display->id),
                 'schedulerUrl' => url('scheduler?display_id=' . $task->display->id),
+                'displayUrl' => PerfectLumClient::matches($task->display->workstation->app)
+                    ? route('lum.display.show', ['id' => $task->display->id]) : null,
                 'displayCalibrationUrl' => url('display-calibration?display_id=' . $task->display->id),
             ];
             $res[] = [
@@ -601,6 +606,8 @@ class CalendarController extends Controller
                     'historySummary' => $historySummary,
                     'historyReportsUrl' => url('histories-reports?display_id=' . $display->id),
                     'schedulerUrl' => url('scheduler?display_id=' . $display->id),
+                    'displayUrl' => PerfectLumClient::matches($display->workstation->app)
+                        ? route('lum.display.show', ['id' => $display->id]) : null,
                     'displayCalibrationUrl' => url('display-calibration?display_id=' . $display->id),
                     'locationLabel' => implode(' / ', array_filter($locationBits)),
                 ],

@@ -64,6 +64,7 @@ final class TaskInformationController extends Controller
             'id' => $id, 'kind' => $kind,
             'source' => $qa ? app(\App\Services\Operations\TaskScheduleSource::class)->manual('qa_task')
                 : app(\App\Services\Operations\TaskScheduleSource::class)->forRows(collect([$row]))[$id],
+            'displayUrl' => route('lum.display.show', ['id' => $row->display_id]),
             'schedulerUrl' => route('displays.scheduler', $qa ? ['display_id'=>$row->display_id,'task_family'=>'qatasks'] : ['task_id'=>$id,'status_scope'=>'all']),
             'name' => $qa ? $row->name : (DB::table('task_types')->where('key', $row->type)->value('title') ?: $row->type),
             'display' => trim($row->manufacturer.' '.$row->model), 'serial' => $row->serial,

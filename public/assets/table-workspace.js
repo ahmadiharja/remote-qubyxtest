@@ -75,8 +75,8 @@
         {key:'workgroups',table:'table.workgroup-table',root:'.workgroup-table-shell',create:'#create-workgroup-button',top:['.directory-controls','.workgroup-table-toolbar'],filters:['.workgroup-facility-picker'],hide:['#workgroup-export-dropdown'],widths:[264.58,295.4,179.34,180,100,80,62],actions:6},
         {key:'facilities',table:'table.facility-table',root:'.facility-table-shell',create:'#create-facility-button',top:['.directory-controls','.facility-table-toolbar'],filters:[],widths:[369.96,389.05,223.11,90,80,80,62],actions:6},
         {key:'users',table:'table.users-table',root:'.users-jobs-shell',create:'#create-user-button',top:['.users-unified-toolbar'],filters:['.users-facility-picker','.users-operator-toggle'],widths:[160,179.18,294.24,180,140,126,62],actions:6},
-        {key:'scheduler',table:'table.scheduler-table',root:'#scheduler-jobs-shell',top:['.scheduler-table-toolbar'],externalControls:true,hide:['#scheduler-export-dropdown'],filters:['.scheduler-table-filters'],widths:[349.4,379.31,263.67,239.75,62],actions:4},
-        {key:'calibration',table:'table.calibration-table',root:'.calibration-jobs-shell',top:['.calibration-table-toolbar'],externalControls:true,hide:['#calibration-export-dropdown'],filters:[],widths:[451.31,276.47,130,187.18,187.18,62],actions:5},
+        {key:'scheduler',table:'table.scheduler-table',root:'#scheduler-jobs-shell',top:['.scheduler-table-toolbar'],externalControls:true,hide:['#scheduler-export-dropdown'],filters:['.scheduler-table-filters'],widths:[260,334,172,210,195,78],executionColumn:3,actions:5},
+        {key:'calibration',table:'table.calibration-table',root:'.calibration-jobs-shell',top:['.calibration-table-toolbar'],externalControls:true,hide:['#calibration-export-dropdown'],filters:[],widths:[330,246,126,210,182,165,68],executionColumn:3,actions:6},
         {key:'due-tasks',table:'table.due-tasks-table',root:'#due-tasks-grid',footer:'.due-table-footer',top:['#due-table-toolbar'],filters:['#due-filter-controls'],widths:[300,210,200,240,160,210,150,110],actions:7},
         {key:'qa-regulation',table:'[data-tw-table="qa-regulation"]',widths:[260,300,180,280,170],form:'.qa-overview form[method=get]',height:350,server:true},
         {key:'qa-results',table:'[data-tw-table="qa-results"]',widths:[233.78,180,140,160,176,183.3,274.55,112],form:'.qa-overview form[method=get]',height:480,server:true,actions:7},
@@ -124,7 +124,17 @@
             this.fit();table.dataset.twReady='true';
         }
         listen(target,type,handler){target.addEventListener(type,handler,{signal:this.events.signal});}
-        normalize(value){if(!value||!Array.isArray(value.order)||!Array.isArray(value.visible))return structuredClone(this.defaults);const known=this.defaults.order;const order=[...new Set(value.order.filter(k=>known.includes(k)).concat(known))];const visible=known.filter(k=>!this.columns.find(c=>c.key===k).unavailable&&(value.visible.includes(k)||this.columns.find(c=>c.key===k).required));return{order,visible};}
+        normalize(value){
+            if(!value || !Array.isArray(value.order) || !Array.isArray(value.visible)) return structuredClone(this.defaults);
+            // Retain saved task columns and place the new execution column next to Next run.
+            const index = this.spec.executionColumn;
+            if (index != null && !value.order.includes('c' + this.spec.actions)) {
+                const shift = key => Number(key.slice(1)) >= index ? 'c' + (Number(key.slice(1)) + 1) : key;
+                const order = value.order.map(shift);
+                order.splice(Math.max(0, order.indexOf('c' + (index + 1))), 0, 'c' + index);
+                value = {order, visible: [...value.visible.map(shift), 'c' + index]};
+            }
+            const known=this.defaults.order;const order=[...new Set(value.order.filter(k=>known.includes(k)).concat(known))];const visible=known.filter(k=>!this.columns.find(c=>c.key===k).unavailable&&(value.visible.includes(k)||this.columns.find(c=>c.key===k).required));return{order,visible};}
         build(){
             const table=this.table,spec=this.spec,container=table.closest(spec.root||'.op-panel')||table.parentElement.parentElement;
             this.container=container;

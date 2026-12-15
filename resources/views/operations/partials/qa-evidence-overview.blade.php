@@ -51,7 +51,7 @@
                 $standalone = $s['result'] === 'not_applicable' ? [] : ($s['standalone_reports'] ?? []);
             @endphp
             <tr>
-                <td><a class="op-link ui-table-primary ui-truncate" title="#{{ $display->id }} · {{ $name }}" href="{{ url('displays-management?display_id='.$display->id) }}">{{ $name }}</a><span class="ui-table-secondary ui-truncate" title="{{ $display->serial ?: 'Serial unknown' }}">{{ $display->serial ?: 'Serial unknown' }}</span></td>
+                <td><a class="op-link ui-table-primary ui-truncate" title="#{{ $display->id }} · {{ $name }}" href="{{ route('lum.display.show', $display->id) }}">{{ $name }}</a><span class="ui-table-secondary ui-truncate" title="{{ $display->serial ?: 'Serial unknown' }}">{{ $display->serial ?: 'Serial unknown' }}</span></td>
                 <td><span class="ui-truncate" title="{{ $display->workstation?->workgroup?->facility?->name }}">{{ $display->workstation?->workgroup?->facility?->name ?: '—' }}</span><span class="ui-table-secondary ui-truncate" title="{{ $display->workstation?->workgroup?->name }} / {{ $display->workstation?->name }}">{{ $display->workstation?->workgroup?->name }} / {{ $display->workstation?->name }}</span></td>
                 <td><span class="ui-clinical-use">{{ $clinicalLabel }}</span></td>
                 <td><span class="op-badge" data-tone="{{ $qaTone }}">{{ $resultLabels[$s['result']] ?? $s['result'] }}</span>

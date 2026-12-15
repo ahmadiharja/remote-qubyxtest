@@ -1,7 +1,7 @@
 @once
 <link rel="stylesheet" href="{{ asset('assets/history-report-actions.css') }}?v=20261109-figma-3">
 <script src="{{ asset('assets/history-report-pdf-charts.js') }}?v=20261109-figma-3" defer></script>
-<script src="{{ asset('assets/history-report-actions.js') }}?v=20261109-figma-3" defer></script>
+<script src="{{ asset('assets/history-report-actions.js') }}?v=20261215-results" defer></script>
 <div id="report-customizer" class="report-customizer" hidden>
     <div class="report-customizer-scrim" data-report-custom-close></div>
     <section role="dialog" aria-modal="true" aria-labelledby="report-custom-title" class="report-customizer-panel" data-live-editing="false">

@@ -161,7 +161,7 @@ class ScopeExplorerController extends Controller
             'childLabel' => 'items',
             'childCount' => 0,
             'urls' => [
-                'open' => \App\Support\ModalNavigation::url('display', $display->id, 'settings'),
+                'open' => route('lum.display.show', $display->id),
                 'edit' => \App\Support\ModalNavigation::url('display', $display->id, 'settings'),
                 'settings' => \App\Support\ModalNavigation::url('display', $display->id, 'settings'),
             ],

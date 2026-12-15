@@ -23,8 +23,8 @@ final class TableWorkspaceSnapshot
         'workgroups' => ['Workgroups', ['Name', 'Address', 'Phone Number', 'Facility', 'Workstations', 'Displays']],
         'facilities' => ['Facilities', ['Name', 'Location', 'Timezone', 'Workgroups', 'Users', 'Displays']],
         'users' => ['Users', ['Username', 'Full Name', 'Email', 'Facility', 'Role', 'Status']],
-        'scheduler' => ['Scheduler', ['Task', 'Display', 'Source', 'Due Date']],
-        'calibration' => ['Calibrate Display', ['Display', 'Task Type', 'Schedule Type', 'Due Date', 'Created']],
+        'scheduler' => ['Scheduler', ['Task', 'Display', 'Source', 'Last execution', 'Next run']],
+        'calibration' => ['Calibrate Display', ['Display', 'Task Type', 'Schedule Type', 'Last execution', 'Next run', 'Created']],
         'qa-regulation' => ['Regulation QA', ['Display', 'QA policy / configured regulation', 'Assignment', 'Settings delivery', 'QA schedules']],
         'qa-results' => ['Additional Check Results', ['Display', 'Location', 'Clinical use', 'Recorded result', 'Schedule', 'Connection', 'Additional test plan / settings']],
         'policy-delivery' => ['Display Deployment', ['Display / PC', 'Display use', 'Applied test plan', 'Delivery & results']],
@@ -115,10 +115,18 @@ final class TableWorkspaceSnapshot
             'facilities' => [$r['name'],$r['location'],$r['timezone'],$r['workgroupsCount'],$r['usersCount'],$health($r['displaysCount'],$r)],
             'users' => [$r['username'],$r['fullname'],$r['email'],$r['facility'],$r['roleLabel'],!empty($r['enabled'])?'Active':'Inactive'],
             'scheduler' => [($r['taskName']??'—')."\n".($r['scheduleName']??'')."\n".($r['enabledLabel']??''),$display,
-                $this->source($r['source']??''),($r['dueAt']??'—')."\n".($r['status']??'')],
-            'calibration' => [$displayName,$r['taskName'],$r['scheduleName'],$r['dueAt'],$r['createdAt']],
+                $this->source($r['source']??''),$this->lastExecution($r),($r['dueAt']??'—')."\n".($r['status']??'')],
+            'calibration' => [$displayName,$r['taskName'],$r['scheduleName'],$this->lastExecution($r),$r['dueAt'],$r['createdAt']],
             'due-tasks' => [$r['displayName'],$r['wsName'],$r['wgName'],$r['taskName'],$r['scheduleName'],$r['dueAt'],$r['status']],
         };
+    }
+
+    private function lastExecution(array $row): string
+    {
+        $state = $row['information'];
+        if (empty($state['lastRun'])) return 'Not run';
+        $time = ($row['type'] ?? 'task') === 'qa_task' ? $state['lastRun'] : $row['lastExecutionAt'];
+        return $time."\n".$state['execution']['label'];
     }
 
     private function date($value): string

@@ -177,6 +177,17 @@
         };
 
         window.addEventListener('open-hierarchy', (event) => {
+            // Display identities open the operator page. Explicit settings links still open the editor.
+            const target = event.detail;
+            if (target?.type === 'display' && (!target.tab || ['overview','history'].includes(target.tab))
+                && !target.inspect && Number.isSafeInteger(Number(target.id)) && Number(target.id) > 0
+                && document.body.classList.contains('theme-lum')) {
+                event.stopImmediatePropagation();
+                const url = new URL(@js(url('/displays')) + '/' + Number(target.id));
+                if (target.tab === 'history') url.searchParams.set('tab', 'history');
+                window.location.assign(url);
+                return;
+            }
             const loader = window.PerfectlumHierarchyModalLoader;
             if (!loader || loader.hasModal()) {
                 return;
