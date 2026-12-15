@@ -1441,6 +1441,15 @@ class Synchronize extends Controller
 
     private function resolveHistoryTaskTypeKeys(array $history): array
     {
+        // PerfectLum's numeric conformance types are unambiguous. A title such
+        // as "Calibration Conformance" also contains the calibration task name.
+        if (!$this->chromaSyncPilot && strcasecmp(trim((string) $this->workstation?->app), 'PerfectLum') === 0) {
+            $key = match ((string) ($history['type'] ?? '')) {
+                '3' => 'con', '11' => 'vwl', default => null,
+            };
+            if ($key !== null) return [$key];
+        }
+
         $terms = collect([
             trim((string) ($history['regulation'] ?? '')),
             trim((string) ($history['name'] ?? '')),
@@ -1505,7 +1514,7 @@ class Synchronize extends Controller
             return;
         }
 
-        $taskTypeKeys = $this->resolveHistoryTaskTypeKeys($history);
+        $taskTypeKeys = $this->resolveHistoryTaskTypeKeys(['type' => $stored->type] + $history);
         if (empty($taskTypeKeys)) {
             $this->logger->info('DEBUG: HISTORY_TASK_SYNC_SKIPPED_NO_MATCH ' . json_encode([
                 'display_id' => $display->id,
@@ -1662,6 +1671,7 @@ class Synchronize extends Controller
                 return $at >= $completedAt - $window && $at <= $completedAt
                     && (!$createdAt || $at >= Carbon::parse($createdAt, 'UTC')->timestamp)
                     && in_array($task->type, $this->resolveHistoryTaskTypeKeys([
+                        'type' => $report->type,
                         'name' => $report->name, 'regulation' => $report->regulation, 'classification' => $report->classification]), true);
             });
         if ($reports->count() !== 1) return;

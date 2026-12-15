@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Operations\TaskSyncPresentation;
+use App\Support\ViewerClock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -36,7 +37,10 @@ final class TaskInformationController extends Controller
         $tz = $states['timezone'];
         $history = $qa ? null : DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
             ->where('l.task_id', $id)->where('h.display_id', $row->display_id)->where('h.disabled', 0)->whereNull('h.deleted_at')
-            ->orderByRaw('CAST(h.time AS UNSIGNED) DESC')->first(['h.id', 'h.name', 'h.time']);
+            ->orderByRaw('CAST(h.time AS UNSIGNED) DESC')->first(['h.id', 'h.name', 'h.time', 'h.header']);
+        $historyTimestamp = $history
+            ? ViewerClock::historyTimestamp($history, TaskSyncPresentation::timezone($row->fac_timezone))
+            : null;
         return response()->json([
             'id' => $id, 'kind' => $kind,
             'source' => $qa ? app(\App\Services\Operations\TaskScheduleSource::class)->manual('qa_task')
@@ -52,7 +56,7 @@ final class TaskInformationController extends Controller
             'lastSent' => TaskSyncPresentation::time($receipt?->last_sent_at, $tz),
             'lastReported' => TaskSyncPresentation::time($receipt?->observed_at, $tz),
             'attempts' => $receipt ? (int) $receipt->attempts : null,
-            'history' => $history ? ['name' => $history->name, 'at' => TaskSyncPresentation::time($history->time, $tz, true), 'url' => url('history-reports?history_id='.$history->id)] : null,
+            'history' => $history ? ['name' => $history->name, 'at' => TaskSyncPresentation::time($historyTimestamp, $tz, true), 'url' => url('history-reports?history_id='.$history->id)] : null,
             'historyUrl' => url('history-reports?display_id='.$row->display_id),
         ]);
     }
