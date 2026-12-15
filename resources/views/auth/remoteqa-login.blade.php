@@ -21,7 +21,7 @@
             <input id="login-password" name="password" type="password" placeholder="Enter your password" required maxlength="255" autocomplete="current-password">
             <button type="button" class="qa-reveal" data-reveal="login-password" aria-label="Show password" aria-pressed="false">Show</button>
         </div>
-        <div class="qa-form-options"><label class="qa-check"><input type="checkbox" name="remember" value="1"> Remember me</label><a href="{{ url('forgot-password') }}">Forgot password?</a></div>
+        <div class="qa-form-options"><label class="qa-check" for="login-remember"><input id="login-remember" type="checkbox" name="remember" value="1" aria-label="Remember me"> Remember me</label><a href="{{ url('forgot-password') }}">Forgot password?</a></div>
         <p class="qa-error" role="alert" data-login-error hidden></p>
         <p class="qa-status" role="status" data-login-status hidden></p>
         <button type="submit" class="qa-primary" data-login-submit>Sign in</button>

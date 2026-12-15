@@ -17,6 +17,7 @@
         @foreach ($primaryNavGroups as $group)
             <a href="{{ \App\Support\ShellNavigation::landingFor($group['name'], $primaryNavGroups) }}"
                @if ($group['name'] === 'Quality Assurance') data-quality-assurance-entry @endif
+               aria-label="{{ __($group['name']) }}" title="{{ __($group['name']) }}"
                class="primary-nav-item{{ $group['name'] === $primaryNavActiveParent ? ' is-active' : '' }}"
                @if ($group['name'] === $primaryNavActiveParent) aria-current="page" @endif
                :aria-current="(sidebarGroupForMenu(activeMenu) || @js($primaryNavGroups[0]['name'] ?? 'Dashboard')) === @js($group['name']) ? 'page' : null"

@@ -98,6 +98,7 @@ class ReportsController extends Controller
         $apiRequest = clone $request;
         $apiRequest->query->set('page', 1);
         $apiRequest->query->set('limit', 100000);
+        $apiRequest->query->set('include_excluded', '1');
 
         $payload = app(DashboardController::class)
             ->api_displays($apiRequest)
@@ -111,6 +112,7 @@ class ReportsController extends Controller
                 'fac_name' => $row['facName'] ?? '-',
                 'updated_at_formatted' => $row['updatedAt'] ?? '-',
                 'status' => (int) ($row['status'] ?? 0),
+                'excluded' => !empty($row['excluded']),
                 'has_past_issue' => !empty($row['hasPastIssue']),
             ];
         })->values();
@@ -811,6 +813,7 @@ class ReportsController extends Controller
 
     private function displayStatusLabel(object $display): string
     {
+        if (!empty($display->excluded)) return __('Excluded');
         $labels = [];
 
         if ((int) ($display->status ?? 0) !== 1) {

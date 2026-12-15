@@ -37,6 +37,10 @@
     };
 
     $desktopBrandName = trim((string) ($desktopBrandSettings['Site name'] ?? '')) ?: 'PerfectLum';
+    if ($desktopBrandName === 'Remote Display') {
+        $portal = app(\App\Services\Administration\ProductPresentation::class)->brand('portal');
+        $desktopBrandName = trim($portal['company'].' '.$portal['name']);
+    }
     $desktopBrandLogo = $desktopBrandAsset('Site logo', 'assets/images/perfectlum-logo.png');
     $desktopBrandFavicon = $desktopBrandAsset('favicon', 'assets/images/perfectlum_circle.png');
     $desktopBrandCompactLogo = $desktopBrandAsset('Sidebar collapsed logo', 'assets/images/perfectlum_circle.png');
@@ -74,7 +78,7 @@
 <link rel="stylesheet" href="{{ asset('assets/table-filters.css') }}?v=20261108-1">
 <link rel="stylesheet" href="{{ asset('assets/modal-consistency.css') }}?v=20261108-2">
 <script defer src="{{ asset('assets/table-editorial.js') }}?v=20261109-datetime-2"></script>
-<link rel="stylesheet" href="{{ asset('assets/dashboard-workspace.css') }}?v=20261109-2">
+<link rel="stylesheet" href="{{ asset('assets/dashboard-workspace.css') }}?v=20261215-1">
 <link rel="stylesheet" href="{{ asset('assets/dashboard-metric-modals.css') }}?v=20261109-5">
 </head>
 

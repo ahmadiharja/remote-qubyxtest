@@ -1276,7 +1276,7 @@ body.app-body.theme-chroma { background: #0A0A0C; }
     body[data-compact-desktop].app-body { width: 111.111111vw; height: 111.111111vh; }
     body[data-compact-desktop] .app-frame { height: 111.111111vh; }
 }
-.app-frame { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%; height: 100dvh; margin: 0; border-radius: 0; overflow: hidden; box-shadow: none; }
+.app-frame { display: flex; min-width: 0; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%; height: 100dvh; margin: 0; border-radius: 0; overflow: hidden; box-shadow: none; }
 
 /* Shared application footer. It takes its own row below the scrollable page. */
 .enterprise-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 24px; min-height: 34px; padding: 6px 32px; border-top: 1px solid #e1e7ed; background: #f5f7fa; color: #748294; font-size: var(--type-caption); line-height: 1.4; }
@@ -1315,7 +1315,11 @@ body:has(> .enterprise-footer--auth) { padding-bottom: 48px; }
 .app-chrome-brand { display: flex; flex: 0 0 calc(var(--app-sidebar-width) + 16px); align-items: center; gap: 10px; min-width: 0; padding-left: 20px; }
 .app-chrome-main { display: flex; flex: 1 1 0; align-items: center; gap: 12px; min-width: 0; padding-right: 24px; }
 @media (min-width: 1024px) {
-    .app-chrome-main { padding-right: 24px; }
+    /* Reserve room for the tools before the horizontal navigation is sized. */
+    .app-chrome-main { flex: 1 0 auto; padding-right: 24px; }
+    .app-chrome-brand img { max-width: 100%; }
+    .app-chrome-brand a { min-width: 0; flex-shrink: 1; }
+    #desktop-primary-nav .primary-nav-scroll { min-width: 0; }
     body[data-compact-desktop] #desktop-sidebar-shell { height: 100%; }
 }
 .app-chrome-search { flex: 0 1 300px; width: clamp(190px, 18vw, 300px); min-width: 190px; margin-left: auto; }
@@ -1350,9 +1354,11 @@ body:has(> .enterprise-footer--auth) { padding-bottom: 48px; }
     .primary-nav-item { gap: 6px; padding: 0 10px; }
 }
 @media (min-width: 1024px) and (max-width: 1199px) {
-    .app-chrome-brand { flex-basis: 200px; }
     .app-chrome-search { min-width: 176px; flex-basis: 190px; }
     .app-chrome-main { gap: 8px; padding-right: 16px; }
+    .app-chrome-brand { flex-basis: 168px; padding-left: 14px; }
+    .primary-nav-item { padding-inline: 8px; }
+    .primary-nav-item svg { display: none; }
 }
 
 /* Inset light workspace: rounded layer inside the dark chrome. */
@@ -2476,6 +2482,32 @@ body:has(> .enterprise-footer--auth) { padding-bottom: 48px; }
 #desktop-main-content .alert-settings-page .alert-settings-table .gridjs-wrapper,
 #desktop-main-content .alert-settings-page .alert-settings-table .gridjs-footer {
     border-radius: 0;
+}
+
+/* Keep native calendar, keyboard editing and ISO submission. */
+.asset-date-control { display: block; position: relative; min-width: 0; }
+.asset-date-control > input { width: 100%; }
+.asset-date-control > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #52647a; pointer-events: none; }
+.asset-date-control:focus-within > span { visibility: hidden; }
+.asset-date-control.is-empty input:not(:focus) { color: transparent !important; }
+.asset-date-control input::-webkit-calendar-picker-indicator { opacity: 1; }
+
+/* Keep the action column reachable on smaller desktop displays. */
+@media (max-width: 1279px) {
+    body.theme-lum #desktop-main-content #alerts-grid .gridjs-wrapper { overflow-x: auto; }
+    body.theme-lum #desktop-main-content #alerts-grid .gridjs-table,
+    body.theme-lum #desktop-main-content .dashboard-incidents table[data-tw-table="incidents"] {
+        min-width: 0 !important;
+        width: 100% !important;
+        table-layout: fixed;
+    }
+    body.theme-lum #desktop-main-content #alerts-grid .gridjs-table :is(td, th),
+    body.theme-lum #desktop-main-content .dashboard-incidents table[data-tw-table="incidents"] :is(td, th) {
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        padding-inline: 8px !important;
+    }
+    body.theme-lum #desktop-main-content .dashboard-incidents table[data-tw-table="incidents"] th:last-child { width: 106px; }
 }
 
 /* Dashboard: keep operational rows readable without a second vertical scroll. */
