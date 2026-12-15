@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Operations\IncidentController;
+use App\Http\Controllers\Operations\OverviewController;
 use App\Models\Display;
 use App\Models\Task;
+use App\Services\Operations\EventRecorder;
 use App\Services\Operations\IncidentService;
 use App\Services\Operations\NativePolicyMapper;
 use App\Services\Operations\QaStatusService;
 use App\Services\Operations\RemoteActionService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Route;
@@ -32,7 +36,11 @@ class NativeClientOperationsTest extends TestCase
         Schema::create('displays', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('workstation_id'); $t->boolean('active'); $t->boolean('connected'); $t->boolean('is_deleted'); $t->softDeletes(); });
         Schema::create('qa_tasks', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('display_id'); $t->string('name'); $t->integer('taskStatus')->nullable(); $t->string('lastrundate')->nullable(); $t->string('nextdate')->nullable(); $t->boolean('deleted')->default(0); $t->softDeletes(); });
         Schema::create('tasks', function (Blueprint $t) { $t->boolean('activation_known')->default(true); $t->id(); $t->unsignedBigInteger('display_id'); $t->string('type'); $t->string('testpattern'); $t->integer('schtype'); $t->string('startdate'); $t->string('starttime'); $t->integer('status'); $t->unsignedBigInteger('nextrun'); $t->unsignedBigInteger('user_id'); $t->boolean('sync'); $t->boolean('deleted'); $t->timestamps(); });
+        Schema::table('tasks', function (Blueprint $t) {
+            $t->boolean('disabled')->default(false); $t->unsignedBigInteger('lastrun')->default(0); $t->softDeletes();
+        });
         Schema::create('histories', function (Blueprint $t) {
+            $t->integer('type')->default(0); $t->text('header')->nullable();
             $t->id(); $t->integer('display_id'); $t->string('name'); $t->string('regulation')->default('');
             $t->integer('time'); $t->integer('result'); $t->boolean('disabled')->default(0); $t->softDeletes();
         });
@@ -59,6 +67,216 @@ class NativeClientOperationsTest extends TestCase
     private function display(): Display
     {
         return Display::query()->with('workstation.workgroup.facility')->findOrFail(1000);
+    }
+
+    private function nativeTask(string $type, int $due, array $extra = []): int
+    {
+        return DB::table('tasks')->insertGetId($extra + [
+            'display_id' => 1000, 'type' => $type, 'testpattern' => '', 'schtype' => 5,
+            'startdate' => '2025-02-20', 'starttime' => '09:00', 'status' => 0,
+            'nextrun' => $due, 'user_id' => 1, 'sync' => 1, 'deleted' => 0,
+        ]);
+    }
+
+    private function report(int $type, int $result, int $minutesAgo, array $extra = []): int
+    {
+        return DB::table('histories')->insertGetId($extra + [
+            'display_id' => 1000, 'type' => $type, 'result' => $result,
+            'name' => [2 => 'Calibration (DICOM)', 3 => 'Calibration Conformance (DICOM)', 11 => 'Luminance Conformance'][$type] ?? 'Pattern',
+            'regulation' => 'Test protocol', 'time' => now()->subMinutes($minutesAgo)->timestamp,
+        ]);
+    }
+
+    private function reader(array $parameters = []): Request
+    {
+        Schema::table('qa_tasks', fn (Blueprint $t) => $t->timestamps());
+        Schema::create('users', function (Blueprint $t) {
+            $t->id(); $t->integer('facility_id'); $t->boolean('enabled')->default(true); $t->boolean('status')->default(true);
+            $t->string('name')->nullable(); $t->string('fullname')->nullable(); $t->softDeletes();
+        });
+        Schema::create('roles', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('guard_name'); });
+        Schema::create('model_has_roles', function (Blueprint $t) { $t->integer('role_id'); $t->string('model_type'); $t->integer('model_id'); });
+        Schema::create('task_types', function (Blueprint $t) { $t->string('key'); $t->string('title'); });
+        Schema::create('display_preferences', function (Blueprint $t) { $t->integer('display_id'); $t->string('name'); $t->string('value'); });
+        Schema::create('workstation_preferences', function (Blueprint $t) { $t->integer('workstation_id'); $t->string('name'); $t->string('value'); });
+        DB::table('users')->insert(['id' => 1, 'facility_id' => 1, 'fullname' => 'Example Operator']);
+        DB::table('roles')->insert(['id' => 1, 'name' => 'user', 'guard_name' => 'web']);
+        DB::table('model_has_roles')->insert(['role_id' => 1, 'model_type' => 'App\\Models\\User', 'model_id' => 1]);
+        DB::table('task_types')->insert(['key' => 'cal', 'title' => 'Display Calibration']);
+        $request = Request::create('/incidents', 'GET', $parameters);
+        $request->setLaravelSession(app('session')->driver());
+        $request->session()->put('id', 1);
+        $this->app->instance('request', $request);
+        return $request;
+    }
+
+    public function test_additional_checks_count_latest_conformance_and_pending_quarterly_schedule(): void
+    {
+        $request = $this->reader();
+        $due = now()->addMonths(3)->timestamp;
+        $task = $this->nativeTask('con', $due);
+        $this->nativeTask('cal', now()->subDay()->timestamp);
+        $this->nativeTask('con', now()->subDay()->timestamp, ['disabled' => 1]);
+        $this->nativeTask('con', now()->subDay()->timestamp, ['activation_known' => 0]);
+        $this->nativeTask('con', now()->subDay()->timestamp, ['deleted_at' => now()]);
+        $this->nativeTask('con', now()->subDay()->timestamp, ['schtype' => 1, 'lastrun' => now()->timestamp]);
+        $this->report(3, 3, 75);
+        $pass = $this->report(3, 2, 60);
+        $this->report(3, 3, 50, ['disabled' => 1]);
+        $this->report(3, 3, 40, ['deleted_at' => now()]);
+        $this->report(3, 4, 30);
+        $this->report(2, 3, 20);
+        $this->report(41, 3, 5);
+        $this->report(3, 3, -10);
+        $data = app(OverviewController::class)->index($request)->getData();
+        $status = $data['rows']->first()['status'];
+        $this->assertSame('pass', $status['result']);
+        $this->assertSame('on_time', $status['schedule']);
+        $this->assertSame($pass, $status['evidence']['id']);
+        $this->assertSame(1, $status['expected_count']);
+        $this->assertSame($task, $status['next_check']['task_id']);
+        $this->assertSame($due, strtotime($status['next_due_at']));
+        $this->assertSame(0, $data['nativeQa']->first()['schedules']);
+        $this->assertSame('quarterly', $status['next_check']['frequency']);
+        $html = view('operations.partials.qa-evidence-overview', $data + [
+            'resultLabels' => ['pass' => 'Pass', 'no_result' => 'No result'],
+            'scheduleLabels' => ['on_time' => 'On time'],
+            'connectionLabels' => ['stale' => 'Stale'],
+        ])->render();
+        $this->assertStringContainsString('Quarterly', $html);
+        $this->assertStringContainsString('Calibration Conformance (DICOM)', $html);
+        $failed = $this->report(11, 3, 100);
+        $this->report(11, 2, 100, ['time' => DB::table('histories')->where('id', $failed)->value('time')]);
+        $status = app(QaStatusService::class)->forDisplay($this->display());
+        $this->assertSame('failed', $status['result']);
+        $this->assertSame(2, $status['expected_count']);
+        $this->assertSame('vwl', $status['evidence']['task_type']);
+    }
+
+    public function test_native_conformance_is_product_specific_and_calibration_cannot_supply_a_pass(): void
+    {
+        $this->nativeTask('con', now()->addDay()->timestamp);
+        $this->report(2, 2, 10);
+        $this->assertSame('no_result', app(QaStatusService::class)->forDisplay($this->display())['result']);
+        $this->report(3, 2, 5);
+        DB::table('workstations')->update(['app' => 'PerfectChroma']);
+        $status = app(QaStatusService::class)->forDisplay($this->display());
+        $this->assertSame('no_result', $status['result']);
+        $this->assertSame('no_schedule', $status['schedule']);
+    }
+
+    public function test_qa_and_incidents_recognize_perfectlum_editions_and_only_fall_back_for_missing_app(): void
+    {
+        $request = $this->reader();
+        $this->nativeTask('con', now()->addMonths(3)->timestamp);
+        $this->nativeTask('cal', now()->subDay()->timestamp);
+        $this->report(2, 3, 15);
+        $this->report(3, 2, 5);
+        DB::table('workstation_preferences')->insert(['workstation_id' => 100, 'name' => 'appname', 'value' => 'PerfectLum 4 for Vendor']);
+        foreach (['PerfectLum 4 for Vendor', 'PerfectLum PL4', 'PerfectLum Suite 4', '', 'PerfectLuminary', 'PerfectChroma'] as $app) {
+            DB::table('workstations')->update(['app' => $app]);
+            $lum = !in_array($app, ['PerfectLuminary', 'PerfectChroma'], true);
+            $status = app(OverviewController::class)->index($request)->getData()['rows']->first()['status'];
+            $this->assertSame($lum ? 'pass' : 'no_result', $status['result'], $app);
+            $this->assertSame($lum ? 'quarterly' : null, $status['next_check']['frequency'] ?? null, $app);
+            $evidence = app(IncidentController::class)->index($request)->getData()['evidence'];
+            $this->assertSame($lum ? 1 : 0, $evidence['counts']['overdue'], $app);
+            $this->assertSame($lum ? 1 : 0, $evidence['failed_runs'], $app);
+        }
+    }
+
+    public function test_vendor_edition_requires_linked_evidence_for_program_owned_checks(): void
+    {
+        config(['native_policy.programs_enabled' => true]);
+        (require database_path('migrations/2026_10_31_000001_create_native_display_programs.php'))->up();
+        (require database_path('migrations/2026_10_31_000003_separate_native_program_kinds.php'))->up();
+        DB::table('workstations')->update(['app' => 'PerfectLum 4 for Vendor']);
+        DB::table('operations_native_programs')->insert([
+            'id' => 1, 'facility_id' => 1, 'name' => 'Example QA', 'latest_version' => 1, 'created_by' => 1,
+        ]);
+        DB::table('operations_native_program_revisions')->insert([
+            'program_id' => 1, 'version' => 1, 'created_by' => 1, 'created_at' => now(),
+            'definition' => json_encode(['schema' => 'perfectlum-native-program-v2', 'rules' => [['use' => '*', 'task' => 'con']]]),
+        ]);
+        DB::table('operations_native_program_assignments')->insert([
+            'facility_id' => 1, 'scope_type' => 'display', 'scope_id' => 1000, 'program_id' => 1, 'version' => 1, 'created_by' => 1,
+        ]);
+        $this->report(3, 2, 5);
+        $status = app(QaStatusService::class)->forDisplay($this->display());
+        $this->assertSame('Example QA', $status['effective_program']['name']);
+        $this->assertSame('no_result', $status['result']);
+        $this->assertSame(1, $status['expected_count']);
+        $this->assertSame(0, $status['evidence_count']);
+    }
+
+    public function test_incident_page_shows_later_matching_pass_and_overdue_task_without_creating_findings(): void
+    {
+        $request = $this->reader();
+        $this->report(2, 3, 100);
+        $this->report(2, 3, 90);
+        $this->report(3, 3, 80);
+        $this->report(3, 2, 70);
+        $this->report(2, 2, 50, ['disabled' => 1]);
+        $this->report(2, 5, 40);
+        $this->report(2, 2, 30, ['name' => 'Calibration (Gamma)']);
+        DB::table('facilities')->insert(['id' => 2, 'name' => 'Other facility', 'timezone' => 'UTC']);
+        DB::table('workgroups')->insert(['id' => 20, 'facility_id' => 2, 'name' => 'Other group']);
+        DB::table('workstations')->insert(['id' => 200, 'workgroup_id' => 20, 'name' => 'Other PC', 'app' => 'PerfectLum']);
+        DB::table('displays')->insert([
+            ['id' => 777, 'workstation_id' => 200, 'active' => 1, 'connected' => 1, 'is_deleted' => 0],
+            ['id' => 778, 'workstation_id' => 100, 'active' => 1, 'connected' => 1, 'is_deleted' => 0],
+        ]);
+        DB::table('display_preferences')->insert(['display_id' => 778, 'name' => 'exclude', 'value' => '1']);
+        foreach ([777, 778] as $hidden) {
+            $this->report(2, 3, 20, ['display_id' => $hidden]);
+            $this->nativeTask('cal', now()->subHour()->timestamp, ['display_id' => $hidden]);
+        }
+        $this->nativeTask('cal', now()->subDay()->timestamp, ['schtype' => 1, 'sync' => 0, 'lastrun' => now()->subWeek()->timestamp]);
+        $this->nativeTask('cal', now()->subDay()->timestamp, ['schtype' => 1, 'lastrun' => now()->timestamp]);
+        $data = app(IncidentController::class)->index($request)->getData();
+        $this->assertSame(3, $data['evidence']['failed_runs']);
+        $this->assertSame(['failed', 'overdue', 'passed_since'], $data['evidence']['rows']->pluck('state')->all());
+        $this->assertSame('Calibration (DICOM)', $data['evidence']['rows']->first()['name']);
+        $html = view('operations.partials.incident-evidence', $data)->render();
+        $this->assertStringContainsString('Passed since failure · 1', $html);
+        $this->assertStringContainsString('Overdue tasks · 1', $html);
+        $this->assertSame(0, DB::table('operations_incidents')->count());
+        $this->assertSame(0, DB::table('operations_events')->count());
+        $this->assertSame(0, DB::table('operations_reconciliations')->count());
+    }
+
+    public function test_explicit_refresh_exposes_native_qa_evidence_and_a_later_pass_recovers_it(): void
+    {
+        $request = $this->reader();
+        $this->nativeTask('con', now()->subDay()->timestamp);
+        $this->report(3, 3, 10);
+        DB::table('workstations')->update(['last_connected' => now()]);
+        app(IncidentService::class)->refreshFacility(1);
+        $data = app(IncidentController::class)->index($request)->getData();
+        $this->assertEqualsCanonicalizing(['native_history', 'native_task'], $data['incidents']->pluck('evidence_type')->all());
+        $this->report(3, 2, 5);
+        DB::table('tasks')->update(['nextrun' => now()->addDay()->timestamp]);
+        app(IncidentService::class)->refreshFacility(1);
+        $this->assertSame(2, DB::table('operations_incidents')->where('state', 'resolved')->count());
+    }
+
+    public function test_event_labels_and_actor_names_respect_facility_scope_and_preserve_audit_keys(): void
+    {
+        $request = $this->reader(['tab' => 'events']);
+        DB::table('users')->insert(['id' => 2, 'facility_id' => 2, 'fullname' => 'Hidden Operator']);
+        $events = app(EventRecorder::class);
+        $events->record(1, 1, 'web', 'policy.assigned', 'assignment', 1, 'Assignment saved');
+        $events->record(1, 2, 'web', 'policy.created', 'policy', 1, 'Settings saved');
+        $events->record(2, 2, 'web', 'policy.created', 'policy', 2, 'Out of scope');
+        $data = app(IncidentController::class)->index($request)->getData();
+        $html = view('operations.partials.event-rows', $data)->render();
+        foreach (['Example Operator', 'Policy assigned', 'Policy created', 'policy.assigned', 'User #2'] as $label) {
+            $this->assertStringContainsString($label, $html);
+        }
+        $this->assertStringNotContainsString('Hidden Operator', $html);
+        $this->assertStringNotContainsString('Out of scope', $html);
+        $request->query->set('q', 'Policy assigned');
+        $this->assertSame(1, app(IncidentController::class)->index($request)->getData()['events']->total());
     }
 
     public function test_qa_status_uses_native_tasks_and_sync_even_with_fresh_agent_heartbeat(): void

@@ -295,7 +295,7 @@
 
                     <div class="flex items-center justify-between mt-4">
                         <label class="inline-flex items-center gap-2.5 cursor-pointer group select-none">
-                            <input name="remember" value="1" type="checkbox" class="custom-checkbox w-4 h-4 shrink-0 rounded appearance-none group-hover:ring-2 ring-white/20 transition-all">
+                            <input name="remember" value="1" aria-label="{{ __('Remember me') }}" type="checkbox" class="custom-checkbox w-4 h-4 shrink-0 rounded appearance-none group-hover:ring-2 ring-white/20 transition-all">
                             <span class="text-sm font-medium leading-none text-muted">{{ __('Remember me') }}</span>
                         </label>
                         <a href="{{ url('forgot-password') }}" class="text-sm text-muted hover:text-white transition-colors underline decoration-transparent hover:decoration-[#8a8899] underline-offset-2">{{ __('Forgot password?') }}</a>

@@ -364,10 +364,15 @@ public function print_preview(Request $request, $id)
                 $rawAnswer = $score['answer'] ?? null;
                 $answer = is_numeric((string) $rawAnswer) ? (int) $rawAnswer : null;
 
+                $name = $this->normalizeGraphText((string) ($score['name'] ?? '-'));
+                $value = fn (string $field) => \App\Support\ReportScore::withUnit(
+                    $name, $this->normalizeGraphText((string) ($score[$field] ?? '-'))
+                );
+
                 return [
-                    'name' => $this->normalizeGraphText((string) ($score['name'] ?? '-')),
-                    'limit' => $this->normalizeGraphText((string) ($score['limit'] ?? '-')),
-                    'measured' => $this->normalizeGraphText((string) ($score['measured'] ?? '-')),
+                    'name' => $name,
+                    'limit' => $value('limit'),
+                    'measured' => $value('measured'),
                     'statusLabel' => $answer === 1 ? 'PASSED' : ($answer === 0 ? 'FAILED' : '-'),
                     'statusTone' => $answer === 1 ? 'success' : ($answer === 0 ? 'danger' : 'neutral'),
                 ];

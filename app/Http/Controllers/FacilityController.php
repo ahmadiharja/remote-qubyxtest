@@ -71,13 +71,13 @@ class FacilityController extends Controller
     protected function normalizeWorkgroupPhone(Request $request): ?string
     {
         if (!$request->has('phone_country_code') && !$request->has('phone_local')) {
-            return $request->input('phone');
+            return trim((string) $request->input('phone')) === '+1' ? '' : $request->input('phone');
         }
 
         $countryCode = preg_replace('/[^0-9+]/', '', (string) $request->input('phone_country_code', ''));
         $localNumber = preg_replace('/\D+/', '', (string) $request->input('phone_local', ''));
 
-        if ($countryCode === '' && $localNumber === '') {
+        if ($localNumber === '') {
             return '';
         }
 
@@ -153,7 +153,7 @@ class FacilityController extends Controller
                     'id' => $workgroup->id,
                     'name' => $workgroup->name ?: ('Workgroup #' . $workgroup->id),
                     'address' => $workgroup->address ?: '-',
-                    'phone' => $workgroup->phone ?: '-',
+                    'phone' => \App\Models\Workgroup::displayPhone($workgroup->phone),
                 ];
             });
 

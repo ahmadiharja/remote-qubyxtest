@@ -46,6 +46,9 @@ class Tg18QcSchedulerTest extends TestCase
             $table->id(); $table->integer('workstation_id'); $table->string('name'); $table->string('value');
         });
         DB::table('workstation_preferences')->insert(['workstation_id'=>111,'name'=>'appversion','value'=>'4.1.20']);
+        Schema::create('display_preferences', function (Blueprint $table) {
+            $table->id(); $table->integer('display_id'); $table->string('name'); $table->string('value');
+        });
         Schema::create('displays', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('workstation_id');
             $table->boolean('is_deleted')->default(false); $table->string('manufacturer')->nullable();
@@ -319,6 +322,53 @@ class Tg18QcSchedulerTest extends TestCase
         $old=$echo; $old['nextrun']=$first['nextrun']; $this->sync('CALTASKS',['tasks'=>[$old]]);
         $this->assertSame($echo['nextrun'],(int)DB::table('tasks')->value('nextrun'));
     }
+    public function test_pc_task_edit_and_explicit_delete_follow_latest_web_confirmation(): void
+    {
+        $this->catalog();
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value' => '4.1.2']);
+        $client = ['displayId' => 7001, 'taskId' => '3', 'type' => 'tqq', 'schtype' => 1,
+            'startdate' => '2026-10-14', 'starttime' => '14:10', 'nextrun' => now()->addMinutes(10)->timestamp, 'lastrun' => 0];
+        $this->sync('CALTASKS', ['tasks' => [$client]]);
+        $id = DB::table('tasks')->where('client_id', 3)->value('id');
+        $this->assertNotNull($id);
+        $this->saveTask(['id' => $id, 'starttime' => '15:00']);
+        $web = $this->sync('CALTASKS', [])['tasks'][0];
+
+        $oldDelete = array_replace($client, ['deleted' => true]);
+        $this->assertSame($web, $this->sync('CALTASKS', ['tasks' => [$oldDelete]])['tasks'][0]);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'starttime' => '15:00', 'sync' => 0, 'deleted' => 0]);
+        $this->sync('CALTASKS', ['tasks' => [$web]]);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'sync' => 1]);
+        $this->assertNotNull(DB::table('native_task_deliveries')->where('task_id', $id)->value('observed_at'));
+
+        $pcEdit = array_replace($web, ['starttime' => '16:10', 'nextrun' => $web['nextrun'] + 4200]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$pcEdit]]));
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'starttime' => '16:10', 'sync' => 1]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$pcEdit]]));
+        $this->sync('CALTASKS', ['tasks' => []]);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'deleted' => 0]);
+
+        $delete = array_replace($pcEdit, ['deleted' => true, 'starttime' => '16:30', 'nextrun' => 0]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$delete]]));
+        $this->assertDatabaseMissing('tasks', ['id' => $id]);
+        $this->assertArrayNotHasKey('tasks', $this->sync('CALTASKS', ['tasks' => [$delete]]));
+        $this->assertDatabaseMissing('tasks', ['client_id' => 3]);
+    }
+
+    public function test_client_cannot_delete_a_confirmed_web_created_task(): void
+    {
+        $this->catalog();
+        $this->saveTask();
+        $wire = $this->sync('CALTASKS', [])['tasks'][0];
+        $echo = $wire + ['taskId' => 3];
+        $this->sync('CALTASKS', ['tasks' => [$echo]]);
+        $this->assertDatabaseHas('tasks', ['id' => $wire['serverTaskId'], 'sync' => 1]);
+        $this->sync('CALTASKS', ['tasks' => [array_replace($echo, ['deleted' => true])]]);
+        unset($echo['serverTaskId']);
+        $this->sync('CALTASKS', ['tasks' => [array_replace($echo, ['deleted' => true])]]);
+        $this->assertDatabaseHas('tasks', ['id' => $wire['serverTaskId'], 'deleted' => 0]);
+    }
+
     public function test_disable_enable_and_lost_delete_remain_idempotent(): void {
         $this->catalog(); $this->saveTask(); $wire=$this->sync('CALTASKS',[])['tasks'][0];
         $this->sync('CALTASKS',['tasks'=>[$wire]]);
@@ -419,6 +469,36 @@ class Tg18QcSchedulerTest extends TestCase
         $status=new \ReflectionMethod($controller,'resolveSchedulerStatus');
         $row->lastrun=0; $row->sync=0; $row->delivery_sent_at=now();
         $this->assertSame('Sent · unconfirmed',$status->invoke($controller,$row,0,false)['label']);
+    }
+
+    public function test_edit_form_shows_a_postponed_weekly_run_separately_from_its_start_time(): void
+    {
+        Carbon::setTestNow('2026-12-02 15:58:03 UTC');
+        DB::table('facilities')->where('id', 1)->update(['timezone' => 'Europe/Helsinki']);
+        DB::table('schedule_types')->insert(['client_id' => 3, 'title' => 'Weekly']);
+        $report = [
+            'taskId' => 1, 'displayId' => 7001, 'type' => 'dtp', 'schtype' => 3,
+            'startdate' => '2026.12.01', 'starttime' => '17:56', 'daysofweek' => '3', 'everynweek' => 1,
+            'disabled' => false, 'lastrun' => 0,
+            'nextrun' => Carbon::parse('2026-12-02 17:56:00', 'Europe/Helsinki')->timestamp,
+        ];
+        $this->sync('CALTASKS', ['tasks' => [$report]]);
+        $id = DB::table('tasks')->where('client_id', 1)->value('id');
+        $form = fn () => (new TasksController)->edit_task($this->request(['id' => $id]))->getData(true)['content'];
+        $this->assertStringContainsString('datetime="2026-12-02T17:56:00+02:00"', $form());
+
+        $report['nextrun'] = '1796230670';
+        $this->sync('CALTASKS', ['tasks' => [$report]]);
+        $html = $form();
+        $this->assertStringContainsString('datetime="2026-12-02T18:57:50+02:00">02 Dec 2026 18:57</time>', $html);
+        $this->assertStringContainsString('Reported by the desktop client', $html);
+        $this->assertMatchesRegularExpression('/<input(?=[^>]*name="starttime")(?=[^>]*value="17:56")[^>]*>/', $html);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'starttime' => '17:56', 'nextrun' => 1796230670]);
+
+        foreach ([['disabled' => 1], ['sync' => 0], ['nextrun' => 0]] as $override) {
+            DB::table('tasks')->where('id', $id)->update(array_replace(['disabled' => 0, 'sync' => 1, 'nextrun' => 1796230670], $override));
+            $this->assertStringNotContainsString('data-reported-next-run', $form());
+        }
     }
 
     public function test_new_server_task_does_not_inherit_an_execution_from_before_its_creation(): void {
@@ -639,6 +719,97 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertSame(1,(int)DB::table('tasks')->value('activation_known'));
         unset($echo['disabled']);$this->sync('CALTASKS',['tasks'=>[$echo]]);
         $this->assertSame(0,(int)DB::table('tasks')->value('activation_known'));
+    }
+
+    private function dueTaskFixtures(): void
+    {
+        Schema::table('users', function (Blueprint $t) {
+            $t->string('fullname')->nullable(); $t->string('name')->nullable(); $t->string('email')->nullable();
+        });
+        Schema::create('qa_tasks', function (Blueprint $t) {
+            $t->id(); $t->integer('display_id'); $t->string('name'); $t->string('freq')->default('Daily');
+            $t->bigInteger('nextdate'); $t->date('lastrundate')->nullable(); $t->integer('taskStatus')->default(0);
+            $t->boolean('sync')->default(true); $t->boolean('deleted')->default(false); $t->timestamps(); $t->softDeletes();
+        });
+        DB::table('task_types')->insert(['key'=>'cal','title'=>'Calibration','client_id'=>1,'ord'=>1,'status'=>1]);
+        DB::table('schedule_types')->insert(['client_id'=>7,'title'=>'Annually']);
+        DB::table('workstations')->where('id', 111)->update(['last_connected'=>now()]);
+    }
+
+    public function test_due_count_and_list_only_include_pending_occurrences_on_visible_displays(): void
+    {
+        $this->dueTaskFixtures();
+        $controller = new \App\Http\Controllers\DashboardController;
+        $count = new \ReflectionMethod($controller, 'dueTaskCount');
+        $now = now()->timestamp;
+        DB::table('workgroups')->insert(['id'=>12,'facility_id'=>1,'name'=>'Retired group','deleted_at'=>now()]);
+        DB::table('workstations')->insert(['id'=>112,'workgroup_id'=>11,'name'=>'Retired PC','deleted_at'=>now()]);
+        DB::table('workstations')->insert(['id'=>113,'workgroup_id'=>12,'name'=>'Former PC']);
+        DB::table('displays')->insert(['id'=>1112,'workstation_id'=>111,'is_deleted'=>1]);
+        DB::table('displays')->insert(['id'=>1113,'workstation_id'=>111,'deleted_at'=>now()]);
+        DB::table('displays')->insert(['id'=>1114,'workstation_id'=>112]);
+        DB::table('displays')->insert(['id'=>1115,'workstation_id'=>113]);
+        DB::table('displays')->insert(['id'=>1116,'workstation_id'=>111]);
+        DB::table('display_preferences')->insert(['display_id'=>1116,'name'=>'exclude','value'=>'1']);
+        $pending = ['display_id'=>1111,'type'=>'cal','schtype'=>1,'lastrun'=>$now-500,'nextrun'=>$now-200,'sync'=>0];
+        DB::table('tasks')->insert(['id'=>81] + $pending);
+        foreach ([1112,1113,1114,1115,1116,2111] as $display) {
+            DB::table('tasks')->insert(['display_id'=>$display] + $pending);
+            DB::table('qa_tasks')->insert(['display_id'=>$display,'name'=>'Old QA','updated_at'=>now(),'nextdate'=>$now-300]);
+        }
+        foreach ([['activation_known'=>0], ['disabled'=>1], ['deleted_at'=>now()], ['schtype'=>0],
+            ['lastrun'=>$now-200], ['lastrun'=>$now-100], ['nextrun'=>0,'startdate'=>'2026.10.12','starttime'=>'10:00'],
+            ['nextrun'=>$now+300]] as $changes) {
+            DB::table('tasks')->insert($changes + $pending);
+        }
+        $request = $this->request(['facility_id'=>2]);
+        $request->session()->put('role','super'); // persisted admin scope still wins
+        $list = $controller->api_due_tasks($request)->getData(true);
+        $this->assertSame(1, $count->invoke($controller, 1));
+        $this->assertSame(1, $list['total']);
+        $this->assertSame([81], array_column($list['data'], 'id'));
+        $this->assertSame('Overdue', $list['data'][0]['status']);
+        DB::table('qa_tasks')->insert(['display_id'=>1111,'name'=>'Live QA','nextdate'=>$now-300]);
+        DB::table('tasks')->insert(['nextrun'=>0,'lastrun'=>0,'startdate'=>'2026.10.14','starttime'=>'13:30'] + $pending);
+        DB::table('tasks')->insert(['nextrun'=>0,'lastrun'=>0,'startdate'=>'2026.10.14','starttime'=>'14:30'] + $pending);
+        $this->assertSame(3, $count->invoke($controller, 1));
+        $this->assertSame(3, $controller->api_due_tasks($request)->getData(true)['total']);
+        $this->assertSame(1, $controller->api_due_tasks($this->request(['search'=>'Live QA']))->getData(true)['total']);
+    }
+
+    public function test_scheduler_and_calibration_show_current_occurrence_separately_from_last_result(): void
+    {
+        $this->dueTaskFixtures();
+        $controller = new \App\Http\Controllers\DashboardController;
+        $now = now()->timestamp;
+        $pending = ['display_id'=>1111,'type'=>'cal','schtype'=>1,'lastrun'=>$now-500,'nextrun'=>$now-200,'sync'=>0];
+        DB::table('tasks')->insert(['id'=>80] + $pending);
+        DB::table('tasks')->insert(['id'=>81,'schtype'=>7,'nextrun'=>$now+1800,'sync'=>1] + $pending);
+        DB::table('tasks')->insert(['id'=>82,'nextrun'=>0] + $pending);
+        DB::table('tasks')->insert(['id'=>83,'lastrun'=>$now-100] + $pending);
+        DB::table('tasks')->insert(['id'=>84,'schtype'=>5,'type'=>'con','nextrun'=>$now+864000] + $pending);
+        $scheduler = function (string $view) use ($controller) {
+            $request = $this->request([]);
+            $request->query->replace(['status_scope'=>$view,'task_family'=>'caltasks','exclude_calibration'=>'0']);
+            return collect($controller->api_tasks($request)->getData(true)['data'])->keyBy('id');
+        };
+        $all = $scheduler('all');
+        $this->assertSame('Overdue', $all[80]['status']);
+        $this->assertSame('pending', $all[80]['information']['delivery']['key']);
+        $this->assertSame('completed', $all[80]['information']['execution']['key']);
+        $this->assertSame('Scheduled', $all[81]['status']);
+        $this->assertSame('warning', $all[81]['dueColor']);
+        $this->assertSame('neutral', $all[84]['dueColor']);
+        $this->assertSame('Scheduled', $all[84]['status']);
+        $this->assertSame('Completed', $all[82]['status']);
+        $this->assertFalse($all[83]['isOverdue']);
+        $this->assertSame([82,83], $scheduler('completed')->keys()->sort()->values()->all());
+        $this->assertSame([80,81,84], $scheduler('active')->keys()->sort()->values()->all());
+        $cal = collect($controller->api_calibration_tasks($this->request([]))->getData(true)['data'])->keyBy('id');
+        foreach ([80,81,82,83] as $id) $this->assertSame($all[$id]['status'], $cal[$id]['statusLabel']);
+        $due = $controller->api_calibration_tasks($this->request(['due_scope'=>'due']))->getData(true);
+        $this->assertSame([80], array_column($due['data'], 'id'));
+        $this->assertSame(5, DB::table('tasks')->count());
     }
 
     public function test_calibration_list_keeps_inactive_records_but_due_filter_excludes_them(): void {

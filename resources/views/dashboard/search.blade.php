@@ -103,8 +103,9 @@
                 .filter(Boolean);
         }
 
-        function currentFilterQuery() {
+        function currentFilterQuery(includeExcluded = false) {
             const params = new URLSearchParams();
+            if (includeExcluded) params.set('include_excluded', '1');
             const facilityId = document.getElementById('facility_field')?.value || '';
             const workgroupId = document.getElementById('workgroups_field')?.value || '';
             const workstationId = document.getElementById('workstations_field')?.value || '';
@@ -142,6 +143,7 @@
         }
 
         function renderDisplayStatus(row) {
+            if (row.excluded) return Perfectlum.badge('Excluded', 'warning');
             if (!row.connected) {
                 return Perfectlum.badge('Disconnected', 'warning');
             }
@@ -315,7 +317,7 @@
                     }
                 ],
                 server: {
-                    url: @json(url('api/displays')) + currentFilterQuery(),
+                    url: @json(url('api/displays')) + currentFilterQuery(true),
                     then: (payload) => payload.data.map((item) => [item, item.wsName, item.wgName, item.status, null]),
                     total: (payload) => payload.total
                 },

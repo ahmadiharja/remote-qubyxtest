@@ -36,6 +36,7 @@ class AllDisplaysExport extends StyledReportExport
 
     private function displayStatusLabel(object $display): string
     {
+        if (!empty($display->excluded)) return __('Excluded');
         $labels = [];
 
         if ((int) ($display->status ?? 0) !== 1) {

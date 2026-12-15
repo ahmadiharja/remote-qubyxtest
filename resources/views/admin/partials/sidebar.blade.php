@@ -48,6 +48,7 @@
                 sidebarGroupForMenu(menu) {
                     const groups = @js($sidebarGroupLookup);
                     if (menu === 'Dashboard') return 'Dashboard';
+                    if (menu === 'Profile Settings' && groups.some(group => group.name === 'Settings')) return 'Settings';
                     return groups.find(group => group.items.includes(menu))?.name || null;
                 },
                 syncSidebarActiveMenu(menu) {

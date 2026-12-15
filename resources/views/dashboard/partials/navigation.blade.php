@@ -29,7 +29,7 @@
         <nav class="dashboard-page-tabs" aria-label="{{ __('Dashboard pages') }}">
             <a href="{{ url('dashboard') }}" @if($dashboardPage === 'overview') aria-current="page" @endif>{{ __('Overview') }}</a>
             <a href="{{ route('operations.my-dashboard') }}" @if($dashboardPage === 'my-dashboard') aria-current="page" @endif>{{ __('My Dashboard') }}</a>
-            <a href="{{ route('operations.incidents') }}" @if($dashboardPage === 'incidents') aria-current="page" @endif>{{ __('Incident & Event Log') }}</a>
+            <a href="{{ route('operations.incidents') }}" @if($dashboardPage === 'incidents') aria-current="page" @endif>{{ __('Incidents & Event Log') }}</a>
         </nav>
     </div>
 </div>

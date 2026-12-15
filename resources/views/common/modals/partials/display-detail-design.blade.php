@@ -22,7 +22,8 @@
         <div class="dd-body">
             <div x-show="activeDisplayTab==='overview'" class="dd-columns dd-overview">
                 <aside class="dd-rail">
-                    <div x-show="displayDetail.permissions.edit" class="dd-quick-actions">
+                    <p x-show="displayDetail.exclude" class="dd-message">{{ __('Excluded from testing and calibration') }}</p>
+                    <div x-show="displayDetail.permissions.edit && !displayDetail.exclude" class="dd-quick-actions">
                         <button type="button" :disabled="quickCalibratingDisplay" @click="quickCalibrateDisplay()"><i data-lucide="monitor-play"></i><span x-text="quickCalibratingDisplay ? 'Calibrating...' : 'Calibrate'"></span></button>
                         <button type="button" @click="openDisplaySchedulerEditor()"><i data-lucide="calendar-clock"></i>{{ __('Scheduler') }}</button>
                     </div>

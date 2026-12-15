@@ -26,14 +26,14 @@ class WorkgroupController extends Controller
     protected function normalizeWorkgroupPhone(Request $request): ?string
     {
         if (!$request->has('phone_country_code') && !$request->has('phone_local')) {
-            return $request->input('phone');
+            return trim((string) $request->input('phone')) === '+1' ? '' : $request->input('phone');
         }
 
         $countryCode = preg_replace('/[^0-9+]/', '', (string) $request->input('phone_country_code', ''));
         $localNumber = preg_replace('/\D+/', '', (string) $request->input('phone_local', ''));
         $localNumber = ltrim($localNumber, '0');
 
-        if ($countryCode === '' && $localNumber === '') {
+        if ($localNumber === '') {
             return '';
         }
 
@@ -368,7 +368,7 @@ class WorkgroupController extends Controller
                 'id' => $workgroup->id,
                 'name' => $workgroup->name ?: ('Workgroup #' . $workgroup->id),
                 'address' => $workgroup->address ?: '-',
-                'phone' => $workgroup->phone ?: '-',
+                'phone' => \App\Models\Workgroup::displayPhone($workgroup->phone),
                 'facility' => [
                     'id' => optional($workgroup->facility)->id,
                     'name' => optional($workgroup->facility)->name ?: '-',

@@ -88,6 +88,7 @@
         'installationDate' => __('Installation Date'),
         'calibrationOptions' => __('Calibration Options'),
         'excludeDisplayFromTesting' => __('Exclude display from testing / calibration'),
+        'excluded' => __('Excluded'),
         'useGraphicboardLutsOnly' => __('Use graphicboard LUTs only'),
         'useInternalSensorIfPossible' => __('Use internal sensor if possible'),
         'financial' => __('Financial'),
@@ -988,6 +989,11 @@
         color: #e11d48;
     }
 
+    .desktop-display-status-pill.excluded {
+        background: #e2e8f0;
+        color: #334155;
+    }
+
     .desktop-display-status-tooltip {
         position: absolute;
         left: 50%;
@@ -1776,6 +1782,12 @@
     .display-table tbody tr:hover td {
         background: #f7fbff;
     }
+    .display-table tbody tr.display-row-excluded td {
+        background: #f1f5f9;
+    }
+    .display-table tbody tr.display-row-excluded td:not(:last-child) {
+        filter: grayscale(1);
+    }
     .display-sort-btn {
         border: 0;
         background: transparent;
@@ -2258,7 +2270,7 @@
                                 <input name="graphicboardOnly" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500">
                                 <span>{{ __('Use graphicboard LUTs only') }}</span>
                             </label>
-                            <p id="display-communication-missing" class="hidden text-xs text-slate-500">{{ __('Communication mode not reported by the client.') }}</p>
+                            <p id="display-communication-missing" class="hidden text-xs text-slate-500">{{ __('No communication modes available for this display.') }}</p>
                             <label id="display-hardware-communication" class="hidden space-y-2">
                                 <span class="block text-sm font-medium text-slate-600">{{ __('Display communication mode') }}</span>
                                 <select name="hardwareCommunicationMode" class="h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm"></select>
@@ -3007,6 +3019,7 @@
         const url = new URL('/api/displays', window.location.origin);
         const params = {
             type: state.selectedStatus || '',
+            include_excluded: state.selectedStatus ? '' : '1',
             facility_id: state.selectedFacilityId || '',
             workgroup_id: state.selectedWorkgroupId || '',
             workstation_id: state.selectedWorkstationId || '',
@@ -3278,6 +3291,7 @@
     }
 
     function renderDisplayIssueCell(item) {
+        if (item.excluded) return '<span aria-hidden="true">—</span>';
         const healthy = isDisplayHealthy(item);
         const attentionText = String(item.attentionText || '').trim();
         const attentionMode = String(item.attentionMode || '').trim();
@@ -3407,6 +3421,9 @@
     }
 
     function renderStatusCell(item) {
+        if (item.excluded) {
+            return `<div class="desktop-display-status-cell"><span class="desktop-display-status-pill excluded">${Perfectlum.escapeHtml(text.excluded)}</span></div>`;
+        }
         const healthy = isDisplayHealthy(item);
         const detail = String(item.attentionText || '').trim() || text.noAlertDetail;
 
@@ -3495,6 +3512,7 @@
             facName: r.facName,
             facId: r.facId,
             status: r.status,
+            excluded: Boolean(r.excluded),
             connected: r.connected,
             connection: r.connection || null,
             connectionReceivedAt: Date.now() / 1000,
@@ -3535,7 +3553,7 @@
         els.tableBody.innerHTML = state.displayRows.map((item) => {
             const encodedName = encodeURIComponent(String(item.displayName || '-'));
             return `
-                <tr class="display-row-clickable" data-action="open-display-row" data-display-id="${Number(item.id || 0)}">
+                <tr class="display-row-clickable${item.excluded ? ' display-row-excluded' : ''}" data-action="open-display-row" data-display-id="${Number(item.id || 0)}">
                     <td>${renderDisplayOverviewCell(item)}</td>
                     <td>${renderDisplayIssueCell(item)}</td>
                     <td>${renderUpdatedCell({ updatedAt: item.updatedAt, createdAt: item.createdAt, mode: item.latestActivityMode })}</td>
@@ -3729,15 +3747,34 @@
             const hardware = els.editForm.querySelector('[name="hardwareCommunicationMode"]');
             const hardwareLabel = document.getElementById('display-hardware-communication');
             setFieldValue('graphicboardOnly', communication?.checked === true);
-            graphicboard.disabled = !communication?.reported || (communication.checked && !communication.hardware.length);
-            graphicboard.dataset.originalChecked = communication?.checked ? '1' : '0';
+            const hardwareModes = communication?.hardware || [];
+            graphicboard.disabled = communication?.graphicboard == null || (graphicboard.checked && hardwareModes.length === 0);
             graphicboard.dataset.graphicboardMode = communication?.graphicboard ?? '';
-            document.getElementById('display-communication-missing').classList.toggle('hidden', communication?.reported === true);
-            fillSelect(hardware, communication?.hardware || [], '');
-            hardware.prepend(new Option(@js(__('Select a mode')), '', true, true));
-            hardwareLabel.classList.add('hidden');
-            graphicboard.onchange = () => hardwareLabel.classList.toggle('hidden', !communication?.checked || graphicboard.checked);
-            setFieldValue('InternalSensor', fields.InternalSensor);
+            hardware.dataset.originalMode = communication?.selected ?? '';
+            document.getElementById('display-communication-missing').classList.toggle('hidden', communication?.graphicboard != null || hardwareModes.length > 0);
+            hardware.replaceChildren(new Option(@js(__('Select a mode')), ''));
+            for (const mode of hardwareModes) hardware.add(new Option(mode.label, mode.value));
+            hardware.value = graphicboard.checked ? '' : hardware.dataset.originalMode;
+            const internalSensor = els.editForm.querySelector('[name="InternalSensor"]');
+            setFieldValue('InternalSensor', !graphicboard.checked && fields.InternalSensor);
+            const updateHardwareVisibility = () => hardwareLabel.classList.toggle('hidden', graphicboard.checked || hardwareModes.length === 0);
+            const defaultHardwareMode = hardwareModes.find(mode => mode.value === '3')?.value
+                ?? (hardwareModes.length === 1 ? hardwareModes[0].value : '');
+            internalSensor.disabled = hardwareModes.length === 0;
+            graphicboard.onchange = () => {
+                if (graphicboard.checked) {
+                    internalSensor.checked = false;
+                } else if (!hardware.value) {
+                    hardware.value = defaultHardwareMode;
+                }
+                updateHardwareVisibility();
+            };
+            internalSensor.onchange = () => {
+                if (!internalSensor.checked) return;
+                graphicboard.checked = false;
+                graphicboard.onchange();
+            };
+            updateHardwareVisibility();
 
             if (fields.firmware_name && fields.firmware_url) {
                 els.firmwareName.textContent = fields.firmware_name;
@@ -3791,9 +3828,12 @@
             const formData = new FormData(els.editForm);
             formData.append('_token', csrfToken());
             const graphicboard = els.editForm.querySelector('[name="graphicboardOnly"]');
-            if (!graphicboard.disabled && graphicboard.checked !== (graphicboard.dataset.originalChecked === '1')) {
-                const mode = graphicboard.checked ? graphicboard.dataset.graphicboardMode : formData.get('hardwareCommunicationMode');
-                if (!mode) throw new Error(@js(__('Select a display communication mode.')));
+            const hardware = els.editForm.querySelector('[name="hardwareCommunicationMode"]');
+            const mode = graphicboard.checked ? graphicboard.dataset.graphicboardMode : hardware.value;
+            if (!mode && hardware.dataset.originalMode === graphicboard.dataset.graphicboardMode && graphicboard.dataset.graphicboardMode !== '') {
+                throw new Error(@js(__('Select a display communication mode.')));
+            }
+            if (mode && mode !== hardware.dataset.originalMode) {
                 formData.set('CommunicationType', mode);
             }
             formData.delete('hardwareCommunicationMode');

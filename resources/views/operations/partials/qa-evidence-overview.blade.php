@@ -35,7 +35,7 @@
     @endif
     @if($attention ?? false)<div class="ui-active-filter" role="status"><span>Needs attention · {{ $displays->total() }} displays. Pending results, due tasks, blocked policies or missing client contact.</span><a class="op-link" href="{{ route('operations.overview',request()->except('attention','page')) }}">Clear attention filter</a></div>@endif
     <section class="op-panel qa-evidence-panel" aria-label="QA status by display">
-        <div class="ui-section-heading"><div><h2 class="op-card-title">Additional check results</h2><p class="ui-table-secondary">Previously configured checks remain available here. Their results do not certify completion of the regulation QA suite.</p></div><div class="flex flex-wrap items-center gap-3"><a class="op-btn" href="{{ route('operations.overview',array_merge(request()->except('page','attention'), ($attention ?? false) ? [] : ['attention'=>'1'])) }}" @if($attention ?? false) aria-current="true" @endif>Needs attention · {{ $attentionCount ?? 0 }}</a><span class="ui-result-count">{{ $displays->total() }} displays</span></div></div>
+        <div class="ui-section-heading"><div><h2 class="op-card-title">Additional check results</h2><p class="ui-table-secondary">Includes conformance checks, TG18-QC and assigned QA tests. Calibration runs are separate. These results do not certify completion of the regulation QA suite.</p></div><div class="flex flex-wrap items-center gap-3"><a class="op-btn" href="{{ route('operations.overview',array_merge(request()->except('page','attention'), ($attention ?? false) ? [] : ['attention'=>'1'])) }}" @if($attention ?? false) aria-current="true" @endif>Needs attention · {{ $attentionCount ?? 0 }}</a><span class="ui-result-count">{{ $displays->total() }} displays</span></div></div>
         <p class="ui-table-scroll-hint">Scroll sideways to see all columns.</p>
         <div class="ui-table-scroll"><table data-tw-table="qa-results" data-tw-total="{{ $displays->total() }}" data-tw-title="Additional check results" class="op-table qa-evidence-table"><colgroup><col class="qa-col-display"><col class="qa-col-scope"><col class="qa-col-clinical"><col class="qa-col-result"><col class="qa-col-schedule"><col class="qa-col-contact"><col class="qa-col-policy"><col class="qa-col-details"></colgroup><thead><tr><th>Display</th><th>Location</th><th>Clinical use</th><th>Recorded result</th><th>Schedule</th><th>Connection</th><th>Additional test plan / settings</th><th><span class="sr-only">Evidence details</span></th></tr></thead><tbody>
         @forelse($rows as $row)
@@ -53,8 +53,18 @@
                 <td><a class="op-link ui-table-primary ui-truncate" title="#{{ $display->id }} · {{ $name }}" href="{{ url('displays-management?display_id='.$display->id) }}">{{ $name }}</a><span class="ui-table-secondary ui-truncate" title="{{ $display->serial ?: 'Serial unknown' }}">{{ $display->serial ?: 'Serial unknown' }}</span></td>
                 <td><span class="ui-truncate" title="{{ $display->workstation?->workgroup?->facility?->name }}">{{ $display->workstation?->workgroup?->facility?->name ?: '—' }}</span><span class="ui-table-secondary ui-truncate" title="{{ $display->workstation?->workgroup?->name }} / {{ $display->workstation?->name }}">{{ $display->workstation?->workgroup?->name }} / {{ $display->workstation?->name }}</span></td>
                 <td><span class="ui-clinical-use">{{ $clinicalLabel }}</span></td>
-                <td><span class="op-badge" data-tone="{{ $qaTone }}">{{ $resultLabels[$s['result']] ?? $s['result'] }}</span>@if($s['expected_count'])<span class="ui-table-secondary qa-test-count">{{ $s['evidence_count'] }}/{{ $s['expected_count'] }} tests recorded</span>@endif</td>
-                <td><span class="op-badge" data-tone="{{ $scheduleTone }}">{{ $programCompleted ? 'Program completed' : ($scheduleLabels[$s['schedule']] ?? $s['schedule']) }}</span>@if($s['next_due_at'])<time class="ui-table-secondary ui-date" datetime="{{ $s['next_due_at'] }}">{{ \Carbon\Carbon::parse($s['next_due_at'])->setTimezone($timezone)->format('d M Y H:i') }}</time>@endif</td>
+                <td><span class="op-badge" data-tone="{{ $qaTone }}">{{ $resultLabels[$s['result']] ?? $s['result'] }}</span>
+                    @if($s['expected_count'])<span class="ui-table-secondary qa-test-count">{{ $s['evidence_count'] }}/{{ $s['expected_count'] }} tests recorded</span>@endif
+                    @if($s['expected_count'] === 1 && $hasEvidence && $s['evidence']['source'] === 'native_history' && $s['result'] !== 'not_applicable')
+                        <a class="op-link ui-table-secondary ui-truncate" title="{{ $s['evidence']['name'] }}" href="{{ route('history.reports', ['history_id' => $s['evidence']['id']]) }}">{{ $s['evidence']['name'] }}</a>
+                    @endif
+                </td>
+                <td><span class="op-badge" data-tone="{{ $scheduleTone }}">{{ $programCompleted ? 'Program completed' : ($scheduleLabels[$s['schedule']] ?? $s['schedule']) }}</span>
+                    @if($s['next_check'] ?? null)
+                        <a class="op-link ui-table-secondary" title="{{ $s['next_check']['name'] }}" href="{{ route('displays.scheduler', ['display_id' => $display->id, 'task_family' => 'caltasks']) }}">{{ ucfirst($s['next_check']['frequency'] ?: 'View schedule') }}</a>
+                    @endif
+                    @if($s['next_due_at'])<time class="ui-table-secondary ui-date" datetime="{{ $s['next_due_at'] }}">{{ \Carbon\Carbon::parse($s['next_due_at'])->setTimezone($timezone)->format('d M Y H:i') }}</time>@endif
+                </td>
                 <td><span class="op-badge" data-tone="{{ $s['connection']==='recent'?'good':($s['connection']==='stale'?'warn':'neutral') }}">{{ $connectionLabels[$s['connection']] }}</span>@if($s['last_connected_at'])<time class="ui-table-secondary ui-date" datetime="{{ $s['last_connected_at'] }}" title="Last contact · {{ $timezone }}">{{ \Carbon\Carbon::parse($s['last_connected_at'])->setTimezone($timezone)->format('d M Y H:i') }}</time>@endif</td>
                 <td>@if($s['effective_program'] ?? null)<a class="op-link ui-truncate" title="{{ $s['effective_program']['name'] }}" href="{{ route('operations.programs.assignments',['facility_id'=>$display->workstation->workgroup->facility_id,'kind'=>'qa']) }}#program-display-{{ $display->id }}">{{ $s['effective_program']['name'] }}</a><span class="ui-table-secondary">r{{ $s['effective_program']['version'] }} · {{ ucfirst($s['effective_program']['scope_type']) }}</span>@endif
                 @if($s['effective_policy'])<a class="op-link ui-truncate" title="{{ $s['effective_policy']['policy_name'] }}" href="{{ route('operations.policies',['policy_id'=>$s['effective_policy']['policy_id']]) }}">{{ $s['effective_policy']['policy_name'] }}</a><span class="ui-table-secondary">Settings v{{ $s['effective_policy']['version'] }}</span>@elseif(!($s['effective_program'] ?? null))<span class="ui-table-secondary">{{ $s['clinical_use']==='nonclinical' ? 'Not applicable' : 'None assigned' }}</span>@endif</td>
@@ -71,6 +81,20 @@
                         <div><dt>Policy application</dt>@if($s['effective_program'] ?? null)<dd>{{ $s['effective_program']['name'] }} · r{{ $s['effective_program']['version'] }} · {{ ucfirst($s['effective_program']['scope_type']) }}</dd>@endif
                         @if($s['effective_policy'])<dd>Shared settings: {{ $s['effective_policy']['policy_name'] }} · v{{ $s['effective_policy']['version'] }}</dd><dd>@if($s['policy_application']==='native_client_reported_matching')PerfectLum reported matching settings; QA result remains separate.@elseif($s['policy_application']==='native_queued')Native settings queued for sync.@elseif($s['policy_application']==='native_sent_unconfirmed')Settings sent; awaiting client echo.@elseif($s['policy_application']==='native_blocked')Native settings blocked; open policy target details.@elseif($s['policy_application']==='native_pending')Awaiting native settings reconciliation.@else Historical definition; not supported by the current PerfectLum client.@endif</dd>@else<dd>{{ ($s['effective_program'] ?? null) ? 'Shared QA settings: client configuration retained.' : ($s['clinical_use']==='nonclinical' ? 'QA not applicable.' : 'No policy assigned.') }}</dd>@endif</div>
                     </dl>
+                    @if(!empty($s['scheduler_checks']) && $s['result'] !== 'not_applicable')
+                    <div class="ui-table-scroll"><table class="op-table" aria-label="Client checks for {{ $name }}">
+                        <thead><tr><th>Client check</th><th>Latest result</th><th>Report</th><th>Next run</th></tr></thead>
+                        <tbody>@foreach($s['scheduler_checks'] as $type => $check)
+                            @php($report = $check['evidence'] ?? null)
+                            <tr>
+                                <td>{{ $report['name'] ?? \App\Services\Operations\NativeDisplayProgram::TASKS[$type] }}</td>
+                                <td>{{ $resultLabels[$report['result'] ?? 'no_result'] }}</td>
+                                <td>@if($report)<a class="op-link" href="{{ route('history.reports', ['history_id' => $report['id']]) }}">History #{{ $report['id'] }}</a> · {{ \Carbon\Carbon::createFromTimestampUTC($report['observed_at'])->setTimezone($timezone)->format('d M Y H:i') }}@else — @endif</td>
+                                <td>@if(isset($check['due'])){{ ucfirst($check['frequency'] ?: 'Scheduled') }} · {{ \Carbon\Carbon::createFromTimestampUTC($check['due'])->setTimezone($timezone)->format('d M Y H:i') }}@else No pending run @endif</td>
+                            </tr>
+                        @endforeach</tbody>
+                    </table></div>
+                    @endif
                     @if(!empty($s['program_tasks']))
                     <div class="ui-table-scroll"><table class="op-table" aria-label="Assigned QA tasks for {{ $name }}"><thead><tr><th>Assigned task</th><th>Delivery</th><th>Recorded result</th><th>Report</th></tr></thead><tbody>
                     @foreach($s['program_tasks'] as $task)

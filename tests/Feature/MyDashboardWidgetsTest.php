@@ -502,14 +502,17 @@ class MyDashboardWidgetsTest extends TestCase
 
     private function scheduledTaskFixtures(): void
     {
+        Schema::create('display_preferences', function (Blueprint $t) {
+            $t->integer('display_id'); $t->string('name'); $t->string('value');
+        });
         Schema::create('task_types', function (Blueprint $t) { $t->string('key'); $t->string('title'); });
         Schema::create('tasks', function (Blueprint $t) { $t->boolean('activation_known')->default(true);
             $t->id(); $t->integer('display_id'); $t->string('type')->default('dtp'); $t->integer('schtype')->default(1);
             $t->bigInteger('nextrun')->default(0); $t->bigInteger('lastrun')->default(0); $t->string('startdate')->nullable(); $t->string('starttime')->nullable();
-            $t->boolean('deleted')->default(false); $t->boolean('disabled')->default(false);
+            $t->boolean('deleted')->default(false); $t->boolean('disabled')->default(false); $t->softDeletes();
         });
         Schema::create('qa_tasks', function (Blueprint $t) {
-            $t->id(); $t->integer('display_id'); $t->string('name'); $t->bigInteger('nextdate'); $t->boolean('deleted')->default(false); $t->softDeletes();
+            $t->id(); $t->integer('display_id'); $t->string('name'); $t->bigInteger('nextdate'); $t->boolean('deleted')->default(false); $t->timestamps(); $t->softDeletes();
         });
         DB::table('task_types')->insert([['key'=>'dtp','title'=>'Display Test Pattern'],['key'=>'cal','title'=>'Calibration']]);
         DB::table('facilities')->update(['timezone'=>'Asia/Jakarta']);
@@ -537,7 +540,7 @@ class MyDashboardWidgetsTest extends TestCase
             DB::table('tasks')->insert(['id'=>9,'display_id'=>1,'schtype'=>0,'startdate'=>'2026-10-13','starttime'=>'19:30']);
             DB::table('tasks')->insert(['id'=>10,'display_id'=>1]);
             DB::table('tasks')->insert(['id'=>11,'display_id'=>1,'nextrun'=>$now->subHours(2)->timestamp,'lastrun'=>$now->subHour()->timestamp]);
-            DB::table('qa_tasks')->insert(['id'=>1,'display_id'=>1,'name'=>'QA later today','nextdate'=>$now->addHour()->timestamp]);
+            DB::table('qa_tasks')->insert(['id'=>1,'display_id'=>1,'name'=>'QA later today','updated_at'=>$now,'nextdate'=>$now->addHour()->timestamp]);
             DB::table('qa_tasks')->insert(['id'=>2,'display_id'=>1,'name'=>'Deleted QA','nextdate'=>$now->subDay()->timestamp,'deleted_at'=>$now]);
             $this->controller()->widgets($this->request(1,'POST',['operation'=>'create','widget'=>'scheduled_tasks','workgroup_id'=>11]));
             $widgets=$this->controller()->index($this->request(1))->getData()['widgets'];

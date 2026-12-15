@@ -83,6 +83,76 @@ class HierarchyScopeTest extends TestCase
         ]);
     }
 
+    public function test_global_search_shares_the_limit_across_matching_types_and_includes_excluded_inventory(): void
+    {
+        Schema::create('display_preferences', function (Blueprint $table) {
+            $table->id(); $table->integer('display_id'); $table->string('name'); $table->string('value');
+        });
+        DB::table('display_preferences')->insert(['display_id' => 1111, 'name' => 'exclude', 'value' => '1']);
+        foreach (range(1112, 1117) as $id) {
+            DB::table('displays')->insert(['id' => $id, 'workstation_id' => 111, 'manufacturer' => 'A display']);
+        }
+        DB::table('displays')->where('id', 1116)->update(['is_deleted' => 1]);
+        DB::table('displays')->where('id', 1117)->update(['deleted_at' => now()]);
+        DB::table('displays')->update(['model' => 'NX500']);
+        $request = $this->request(4, 'super', '/api/global-search?q=NX500&facility_id=2&limit=12');
+        $controller = app(\App\Http\Controllers\DashboardController::class);
+        $results = $controller->api_global_search($request)->getData(true)['data'];
+        $this->assertSame([1111,1112,1113,1114,1115], array_column($results, 'recordId'));
+
+        DB::table('workstations')->where('id', 111)->update(['name' => 'NX500 workstation']);
+        $request->query->set('limit', 4);
+        $results = $controller->api_global_search($request)->getData(true)['data'];
+        $this->assertSame(['workstation','display','display','display'], array_column($results, 'type'));
+        DB::table('workgroups')->where('id', 11)->update(['deleted_at' => now()]);
+        $this->assertSame([], $controller->api_global_search($request)->getData(true)['data']);
+    }
+
+    public function test_asset_pages_use_scoped_perfectlum_editions_and_retain_installation_dates(): void
+    {
+        $this->assertTrue(\App\Support\PerfectLumClient::matches('  PERFECTLUM 4 for Example  '));
+        $this->assertFalse(\App\Support\PerfectLumClient::matches('PerfectLumOther'));
+        $this->assertFalse(\App\Support\PerfectLumClient::matches(null));
+        Schema::table('workstations', fn (Blueprint $t) => $t->string('app')->nullable());
+        foreach (['display', 'workstation'] as $entity) {
+            Schema::create($entity.'_preferences', function (Blueprint $t) use ($entity) {
+                $t->id(); $t->integer($entity.'_id'); $t->string('name'); $t->string('value');
+            });
+        }
+        Schema::create('display_hours', function (Blueprint $t) {
+            $t->id(); $t->integer('display_id'); $t->timestamp('start'); $t->integer('duration');
+        });
+        (require database_path('migrations/2026_11_07_000001_create_display_asset_records.php'))->up();
+        DB::table('workstations')->update(['app' => 'PerfectLum 4 for Example']);
+        foreach ([112 => ' PerfectLum ', 113 => null, 114 => 'PerfectChroma', 115 => 'PerfectLumOther', 116 => 'PerfectLum'] as $id => $app) {
+            DB::table('workstations')->insert(['id' => $id, 'workgroup_id' => 11, 'name' => 'Station '.$id, 'app' => $app]);
+            DB::table('displays')->insert(['id' => $id * 10, 'workstation_id' => $id, 'is_deleted' => $id === 116]);
+        }
+        foreach ([113,114] as $id) {
+            DB::table('workstation_preferences')->insert(['workstation_id' => $id, 'name' => 'appname', 'value' => 'perfectlum']);
+        }
+        DB::table('display_preferences')->insert([
+            ['display_id' => 1111, 'name' => 'InstalationDate', 'value' => '2024.03.12'],
+            ['display_id' => 1111, 'name' => 'exclude', 'value' => '1'],
+        ]);
+        $request = $this->request(4, 'super', '/assets/inventory');
+        $scope = \App\Services\Operations\ScopeAccess::fromRequest($request);
+        $assets = app(\App\Services\DisplayAssets::class);
+        $listing = $assets->listing($request, $scope);
+        $this->assertSame(3, $listing['summary']['total']);
+        $this->assertEqualsCanonicalizing([1111,1120,1130], $listing['rows']->pluck('id')->all());
+        $row = $assets->detail($scope, 1111);
+        $this->assertSame('2024-03-12', $row['installation_date']);
+        foreach (array_keys($assets::PAGES) as $page) {
+            $cells = $assets->cells($row, $page);
+            $this->assertStringContainsString('A display', $cells[0]);
+            if (in_array($page, ['inventory','lifecycle'], true)) $this->assertContains('12 Mar 2024', $cells);
+        }
+        $this->assertFalse($scope->canWrite());
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        $assets->detail($scope, 2111);
+    }
+
     public function test_page_context_uses_persisted_role_and_facility(): void
     {
         $viewRoot = sys_get_temp_dir().'/hierarchy-scope-test-'.bin2hex(random_bytes(8));

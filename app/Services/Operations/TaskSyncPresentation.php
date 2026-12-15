@@ -2,6 +2,7 @@
 
 namespace App\Services\Operations;
 
+use App\Models\ScheduleType;
 use Carbon\CarbonImmutable;
 
 /** Read-only UI states: delivery, schedule and last outcome are independent. */
@@ -26,6 +27,43 @@ final class TaskSyncPresentation
         return $ts ? CarbonImmutable::createFromTimestampUTC($ts)->setTimezone(\App\Support\ViewerClock::timezone($timezone))->format('d M Y, H:i') : null;
     }
 
+    /** A previous result cannot close a later reminder, even for a Once task. */
+    public static function completedOnce(object $row): bool
+    {
+        if (($row->record_type ?? 'task') !== 'task'
+            || (int) ($row->schedule_type_id ?? $row->schtype ?? -1) !== ScheduleType::ONCE) {
+            return false;
+        }
+        $last = self::timestamp($row->lastrun ?? null);
+        $next = self::timestamp($row->nextrun ?? null);
+
+        return $last && (!$next || $last >= $next);
+    }
+
+    /** Only the first occurrence can fall back to the configured start time. */
+    public static function pendingTimestamp(object $row, ?string $facilityTimezone = null): ?int
+    {
+        if (!($row->activation_known ?? true) || !empty($row->disabled) || !empty($row->deleted)
+            || !empty($row->deleted_at)) return null;
+
+        $next = self::timestamp($row->nextrun ?? $row->nextdate ?? $row->due_at ?? null);
+        if (($row->record_type ?? 'task') === 'qa_task') return $next;
+        if ((int) ($row->schedule_type_id ?? $row->schtype ?? -1) === ScheduleType::STARTUP
+            || self::completedOnce($row)) return null;
+        if ($next || !empty($row->lastrun) || !empty($row->nextrun)) return $next;
+
+        $date = str_replace('.', '-', trim((string) ($row->startdate ?? '')));
+        $time = substr(trim((string) ($row->starttime ?? '')), 0, 5);
+        if (!$date || !$time) return null;
+        try {
+            $tz = self::timezone($facilityTimezone ?: ($row->fac_timezone ?? null));
+            $start = CarbonImmutable::createFromFormat('!Y-m-d H:i', "$date $time", $tz);
+            return $start && $start->format('Y-m-d H:i') === "$date $time" ? self::timestamp($start->timestamp) : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public function states(object $row): array
     {
         $sourceTz = self::timezone($row->fac_timezone ?? null);
@@ -41,10 +79,10 @@ final class TaskSyncPresentation
         // Native clients seed a newly scheduled row with the display's previous
         // result. Preserve that protocol timestamp without crediting a new run.
         $inheritedResult = !$qa && $last && $next && $next > $last && $registered && $last < $registered;
-        $onceComplete = !$qa && (int) ($row->schedule_type_id ?? $row->schtype ?? -1) === \App\Models\ScheduleType::ONCE
-            && $last && (!$next || $last >= $next);
-        if ($onceComplete) $next = null;
+        $onceComplete = self::completedOnce($row);
         $activationKnown = $qa || (bool) ($row->activation_known ?? true);
+        if ($activationKnown) $next = self::pendingTimestamp($row, $sourceTz);
+        elseif ($onceComplete) $next = null;
         $state = static fn ($key, $label, $tone) => compact('key', 'label', 'tone');
         $delivery = $sync
             ? (($qa || !empty($row->delivery_observed_at)) ? $state('reported', 'Client reported', 'info') : $state('no_pending', 'No pending changes', 'neutral'))
@@ -56,7 +94,7 @@ final class TaskSyncPresentation
             2 => $state('error', 'Run error', 'danger'),
             default => $state('unknown', 'Result unknown', 'neutral'),
         };
-        $startup = !$qa && (int) ($row->schedule_type_id ?? $row->schtype ?? -1) === \App\Models\ScheduleType::STARTUP;
+        $startup = !$qa && (int) ($row->schedule_type_id ?? $row->schtype ?? -1) === ScheduleType::STARTUP;
         $activation = !$activationKnown ? $state('unknown', 'Enabled state not reported', 'neutral')
             : ($disabled ? $state('disabled', 'Disabled', 'neutral') : $state('enabled', 'Enabled', 'info'));
         // A reported reminder is evidence of its date, not of the Enable Task checkbox.
@@ -64,13 +102,15 @@ final class TaskSyncPresentation
             : ($disabled ? $state('disabled', 'Disabled', 'neutral')
             : ($startup ? $state('startup', 'At client start-up', 'info')
             : (!$next ? $state('none', $last ? 'No next run' : 'Not reported', 'neutral')
-            : ($next <= now()->timestamp ? $state('due', 'Due', 'danger') : $state('scheduled', 'Scheduled', 'neutral')))));
+            : ($next <= now()->timestamp ? $state('due', 'Overdue', 'danger') : $state('scheduled', 'Scheduled', 'neutral')))));
         $lastLabel = self::time($last, $tz, true);
         if ($inheritedResult) $lastLabel = null;
         if ($last && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($row->lastrun ?? ''))) {
             $lastLabel = CarbonImmutable::createFromTimestampUTC($last)->setTimezone($tz)->format('d M Y').' · time not reported';
         }
         return [
+            // The table shows one current state. Delivery and previous results remain in details.
+            'current' => $onceComplete ? $execution : (!$activationKnown ? $activation : $schedule),
             'delivery' => $delivery, 'execution' => $execution, 'schedule' => $schedule,
             'lastRun' => $lastLabel, 'nextRun' => (!$activationKnown || !$disabled) ? self::time($next, $tz, true) : null,
             'activation' => $activation, 'atStartup' => $startup,

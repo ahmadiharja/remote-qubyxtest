@@ -4,6 +4,8 @@ use Illuminate\Database\Eloquent\Model;
 use App\Events\TreeChanged;
 class DisplayPreference extends Model
 {
+    public const CALIBRATION_HARDWARE_NAMES = ['CommunicationType', 'InternalSensor'];
+
     // Table Name
     protected $table = 'display_preferences';
     // Primary Key

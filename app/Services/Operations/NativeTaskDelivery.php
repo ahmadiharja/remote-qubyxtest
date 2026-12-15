@@ -101,6 +101,68 @@ final class NativeTaskDelivery
         return false;
     }
 
+    public function acceptClientDeletion(Task $task, array $report): bool
+    {
+        if (!$this->isClientOwnedReport($task, $report) || $task->deleted || (int) $task->sync !== 1) return false;
+        $receipt = DB::table('native_task_deliveries')->where('task_id', $task->id)->first();
+        if ($receipt && ($receipt->deleted || !$receipt->observed_at)) return false;
+
+        // A PC can edit the schedule and then delete it before its next sync.
+        // The reported type still has to match the existing task.
+        if (!$this->same('type', $report['type'] ?? null, $task->type)) return false;
+
+        DB::table('tasks')->where('id', $task->id)->update(['deleted' => 1, 'nextrun' => 0]);
+        return true;
+    }
+
+    public function acceptsConfirmedClientEdit(Task $task, array $report): bool
+    {
+        if ((int) $task->sync !== 1 || $task->deleted || (string) ($report['type'] ?? '') !== (string) $task->type) return false;
+        $changed = false;
+        foreach (self::DEFINITION as $field) {
+            if ($field !== 'disabled' && array_key_exists($field, $report) && !$this->same($field, $report[$field], $task->$field)) {
+                $changed = true;
+                break;
+            }
+        }
+        if (!$changed || !$this->isClientOwnedReport($task, $report)) return false;
+
+        $receipt = DB::table('native_task_deliveries')->where('task_id', $task->id)->first();
+        if (!$receipt || $receipt->deleted || !$receipt->observed_at) return false;
+        $superseded = json_decode($receipt->superseded_next_runs, true) ?: [];
+        return !in_array((int) ($report['nextrun'] ?? 0), $superseded, true);
+    }
+
+    public function rememberClientEdit(Task $task, int $previousNextRun): void
+    {
+        $receipt = DB::table('native_task_deliveries')->where('task_id', $task->id)->first();
+        $superseded = json_decode($receipt->superseded_next_runs, true) ?: [];
+        if ($previousNextRun > 0 && $previousNextRun !== (int) $task->nextrun) $superseded[] = $previousNextRun;
+        $payload = json_encode($this->payload($task));
+        DB::table('native_task_deliveries')->where('task_id', $task->id)->update([
+            'payload' => $payload,
+            'fingerprint' => hash('sha256', $payload),
+            'superseded_next_runs' => json_encode(array_values(array_unique($superseded))),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function isClientOwnedReport(Task $task, array $report): bool
+    {
+        $clientId = (string) ($report['taskId'] ?? '');
+        if (!empty($report['serverTaskId']) || !ctype_digit($clientId) || (int) $clientId <= 0
+            || (int) $clientId !== (int) $task->client_id || (int) ($task->getRawOriginal('serverTaskId') ?? 0) > 0) return false;
+
+        $station = $task->display?->workstation;
+        $facilityId = $station?->workgroup?->facility_id;
+        if (!$facilityId) return false;
+        $origin = app(TaskCreationOrigin::class)->forRows(collect([(object) [
+            'id' => $task->id, 'display_id' => $task->display_id, 'ws_id' => $station->id, 'fac_id' => $facilityId,
+        ]]))[$task->id]['key'];
+        // Pre-ledger PC tasks retain taskId; a bound client_id alone is insufficient.
+        return $origin === 'pc_client' || ($origin === 'unknown' && (int) $task->getRawOriginal('taskId') === (int) $clientId);
+    }
+
     public function acceptEcho(Task $task, array $echo, bool $acceptActivationChange = false): bool
     {
         $receipt = DB::table('native_task_deliveries')->where('task_id', $task->id)->first();

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 final class NativePolicyMaterializer
 {
     private const QA_SCHEDULING_MARKERS = ['UsedRegulationForLastScheduling', 'UsedClassificationForLastScheduling'];
+    private const QA_RESPONSE_KEYS = ['UsedRegulation', 'UsedClassification', 'bodyRegion', 'AutoDailyTests'];
     private const BOOLEAN_KEYS = ['AutoDailyTests', 'AdjustGamut', 'CreateICCICMProfile',
         'SetWhiteLevel', 'SetBlackLevel', 'AdjustColorTemperature'];
     private const DECIMAL_KEYS = ['Gamma', 'WhiteLevel', 'BlackLevel', 'WhiteLevel_u', 'BlackLevel_u', 'ColorTemperature', 'ColorX', 'ColorY'];
@@ -125,42 +126,51 @@ final class NativePolicyMaterializer
         return ['managed' => $owned->keys()->all(), 'matched' => $matched];
     }
 
-    /** Qt applies preference callbacks one at a time. Confirm the regulation
-     * before its class, and the pair before enabling automatic daily tests. */
-    public function outboundPreferences(int $workstationId, \Illuminate\Support\Collection $pending, array $incoming): \Illuminate\Support\Collection
+    /** Send related QA values together. Incoming observations still acknowledge each owned value. */
+    public function outboundPreferences(int $workstationId, \Illuminate\Support\Collection $pending, array $incoming,
+        ?\Illuminate\Support\Collection $eligible = null, array $blocked = []): \Illuminate\Support\Collection
     {
         $cutoff = IntegrationSafety::permitsWorkstation($workstationId) ? null : IntegrationSafety::perfectLumSyncOpenedAt();
-        if ($cutoff && !DB::table('operations_native_targets')->where('workstation_id', $workstationId)
-            ->where('kind', 'qa')->where('created_at', '>=', $cutoff)->exists()) return $pending;
+        $target = DB::table('operations_native_targets')->where('workstation_id', $workstationId)->where('kind', 'qa')
+            ->when($cutoff, fn ($query) => $query->where('created_at', '>=', $cutoff))->first();
+        if ($cutoff && !$target) return $pending;
         $keys = DB::table('operations_native_keys')->where('workstation_id', $workstationId)->where('kind', 'qa')->get()->keyBy('name');
         if (!isset($keys['UsedRegulation'])) return $pending;
-        $reportedMatches = function (string $name) use ($keys, $incoming): bool {
-            $key = $keys[$name] ?? null;
-            if (!$key) return false;
-            $value = $incoming[$name] ?? ($key->observed_at ? $key->observed_value : null);
-            return $value !== null && $this->sameValue($name, (string) $value, (string) $key->owned_value);
-        };
-        $regulationReady = $reportedMatches('UsedRegulation');
-        $classReady = $regulationReady && $reportedMatches('UsedClassification');
+        $isQa = static fn ($pref) => in_array($pref->name, self::QA_RESPONSE_KEYS, true);
+        if (!$pending->contains($isQa)) return $pending;
+        $other = $pending->reject($isQa)->values();
+        if (array_intersect(self::QA_RESPONSE_KEYS, $blocked) || in_array($target?->state, ['blocked', 'conflict'], true)) return $other;
+
+        // Include previously confirmed companions when only part of the bundle is pending.
+        // The controller already excluded conflicts and rows outside the workstation cutoff.
+        $rows = ($eligible ?? $pending)->filter($isQa)->groupBy('name');
+        $regulation = (string) $keys['UsedRegulation']->owned_value;
+        $bundle = collect();
+        foreach (self::QA_RESPONSE_KEYS as $name) {
+            $candidates = $rows->get($name, collect());
+            if ($candidates->count() > 1) return $other;
+            $row = $candidates->first();
+            if (!isset($keys[$name]) && $name === 'bodyRegion') {
+                // An unset DIN region must not override the client's current region.
+                if ($row) $bundle->push($row);
+                elseif ($regulation !== 'DIN 6868-157') $bundle->push((object) ['id' => null, 'name' => $name, 'value' => '']);
+                continue;
+            }
+            if (!isset($keys[$name]) || !$row || !$this->sameValue($name, (string) $row->value, (string) $keys[$name]->owned_value)) {
+                return $other;
+            }
+            $bundle->push($row);
+        }
         // These builds advertise the canonical DIN name, but their receivers check
         // a legacy regulation list. Keep ownership/catalog values canonical.
-        $legacyDinReceiver = (string) $keys['UsedRegulation']->owned_value === 'DIN 6868-157'
-            && $pending->contains(fn ($pref) => $pref->name === 'UsedRegulation' && (string) $pref->value === 'DIN 6868-157')
-            && $this->usesLegacyDinReceiver($workstationId, $incoming);
-        return $pending->filter(function ($pref) use ($keys, $regulationReady): bool {
-            if (!isset($keys[$pref->name])) return true;
-            return $regulationReady || in_array($pref->name, ['UsedRegulation', 'AutoDailyTests'], true);
-        })->map(function ($pref) use ($keys, $classReady, $legacyDinReceiver) {
-            if ($legacyDinReceiver && $pref->name === 'UsedRegulation' && (string) $pref->value === 'DIN 6868-157') {
+        $legacyDinReceiver = $regulation === 'DIN 6868-157' && $this->usesLegacyDinReceiver($workstationId, $incoming);
+        return $other->concat($bundle->map(function ($pref) use ($legacyDinReceiver) {
+            if ($legacyDinReceiver && $pref->name === 'UsedRegulation') {
                 $pref = clone $pref;
                 $pref->value = 'E DIN 6868-157';
             }
-            if (isset($keys[$pref->name]) && $pref->name === 'AutoDailyTests' && !$classReady) {
-                $pref = clone $pref;
-                $pref->value = '0';
-            }
             return $pref;
-        });
+        }));
     }
 
     /** Called under the workstation lock after the outbound response values are selected. */

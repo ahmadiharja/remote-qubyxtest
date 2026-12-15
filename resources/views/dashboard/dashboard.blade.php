@@ -20,9 +20,7 @@
         ? __('Latest displays requiring follow-up in your scope.')
         : __('Latest displays requiring follow-up.');
 
-    $pastIssueSectionDescription = $isUserDashboard
-        ? __('Unresolved issues from previous activity in your scope.')
-        : __('Unresolved issues from previous activity.');
+    $pastIssueSectionDescription = __('Displays marked OK with a failed test that has yet to pass again.');
 
     $recentSectionDescription = $isUserDashboard
         ? __('Latest completed test results available to your account.')
@@ -39,7 +37,7 @@
         'dueTasks' => __('Due Tasks'),
         'displaysNeedAttention' => __('Displays that need attention'),
         'pastIssues' => __('Past Issues'),
-        'displaysWithPastIssues' => __('Displays with past issues'),
+        'displaysWithPastIssues' => __('Displays awaiting a retest'),
         'noActions' => __('No actions'),
         'healthyDisplays' => __('Healthy displays'),
         'displaysNeedFollowUp' => __('Displays requiring follow-up'),
@@ -70,7 +68,7 @@
             'past_issues' => [
                 'eyebrow' => __('Past Issue'),
                 'title' => $dashboardText['displaysWithPastIssues'],
-                'description' => __('Review failed task classifications that were superseded by other activity but have not been resolved by the same task passing later.'),
+                'description' => $pastIssueSectionDescription,
                 'fullUrl' => route('displays.management', ['type' => 'past_issue']),
             ],
             'workstations' => [

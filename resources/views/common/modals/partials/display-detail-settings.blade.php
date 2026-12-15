@@ -73,13 +73,13 @@
                         <span>{{ __('Exclude from calibration') }}</span>
                     </label>
                     <label class="dd-check" :class="{ 'is-selected': displayForm.graphicboardOnly }">
-                        <input type="checkbox" x-model="displayForm.graphicboardOnly" :disabled="!displayDetail.communicationMode?.reported || (displayDetail.communicationMode.checked && !displayDetail.communicationMode.hardware.length)">
+                        <input type="checkbox" :checked="displayForm.graphicboardOnly" @change="setDisplayGraphicboardOnly($event.target.checked)" :disabled="displayDetail.communicationMode?.graphicboard == null || (displayDetail.communicationMode.checked && !displayDetail.communicationMode.hardware.length)">
                         <span>{{ __('Graphicboard LUTs only') }}</span>
                     </label>
-                    <p x-show="!displayDetail.communicationMode?.reported" class="text-xs text-slate-500">{{ __('Communication mode not reported by the client.') }}</p>
+                    <p x-show="displayDetail.communicationMode?.graphicboard == null && !displayDetail.communicationMode?.hardware.length" class="text-xs text-slate-500">{{ __('No communication modes available for this display.') }}</p>
                     
                     <label class="dd-check" :class="{ 'is-selected': displayForm.internalSensor }">
-                        <input type="checkbox" x-model="displayForm.internalSensor">
+                        <input type="checkbox" :checked="displayForm.internalSensor" @change="setDisplayInternalSensor($event.target.checked)" :disabled="!displayDetail.communicationMode?.hardware.length">
                         <span>{{ __('Internal sensor') }}</span>
                     </label>
                 </fieldset></div><div class="dd-calibration-fields"><label class="dd-field" for="display-setting-lut">
@@ -99,12 +99,12 @@
                                 <option :value="option.value" :selected="String(option.value) === String(displayForm.backlightStabilization)" x-text="option.label"></option>
                             </template>
                         </select>
-                    </label><label class="dd-field">
+                    </label><label class="dd-field" x-show="displayDetail.communicationMode?.hardware.length">
                         <span class="dd-label">{{ __('Display communication mode') }}</span>
-                        <select x-model="displayForm.hardwareCommunicationMode" class="dd-control" :disabled="displayForm.graphicboardOnly || !displayDetail.communicationMode?.reported || !(displayDetail.communicationMode?.hardware || []).length">
+                        <select x-model="displayForm.hardwareCommunicationMode" class="dd-control" :disabled="displayForm.graphicboardOnly">
                             <option value="" x-text="displayForm.graphicboardOnly ? @js(__('Graphicboard LUTs only')) : @js(__('Select a mode'))"></option>
                             <template x-for="mode in displayDetail.communicationMode?.hardware || []" :key="mode.value">
-                                <option :value="mode.value" x-text="mode.label"></option>
+                                <option :value="mode.value" :selected="mode.value === displayForm.hardwareCommunicationMode" x-text="mode.label"></option>
                             </template>
                         </select>
                     </label></div></div></section>
@@ -114,15 +114,24 @@
                     </label>
 <label class="dd-field" for="display-setting-installation">
                         <span class="dd-label">{{ __('Installation date') }}</span>
-                        <input id="display-setting-installation" type="date" class="dd-control" x-model="displayForm.installationDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !displayForm.installationDate }">
+                            <input id="display-setting-installation" type="date" class="dd-control" x-model="displayForm.installationDate">
+                            <span aria-hidden="true" x-cloak x-show="!displayForm.installationDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label></div>
 <section class="dd-asset-section"><h4>{{ __('Dates') }}</h4><div class="dd-asset-row"><label class="dd-field" for="display-setting-purchase">
                         <span class="dd-label">{{ __('Purchase date') }}</span>
-                        <input id="display-setting-purchase" type="date" class="dd-control" x-model="financialForm.purchaseDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !financialForm.purchaseDate }">
+                            <input id="display-setting-purchase" type="date" class="dd-control" x-model="financialForm.purchaseDate">
+                            <span aria-hidden="true" x-cloak x-show="!financialForm.purchaseDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label>
 <label class="dd-field" for="display-setting-replacement">
                         <span class="dd-label">{{ __('Expected replacement date') }}</span>
-                        <input id="display-setting-replacement" type="date" class="dd-control" x-model="financialForm.expectedReplacementDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !financialForm.expectedReplacementDate }">
+                            <input id="display-setting-replacement" type="date" class="dd-control" x-model="financialForm.expectedReplacementDate">
+                            <span aria-hidden="true" x-cloak x-show="!financialForm.expectedReplacementDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label></div></section>
 <section class="dd-asset-section dd-values-section"><h4>{{ __('Asset values') }}</h4><div class="dd-asset-values"><p id="display-settings-currency-help" class="display-settings-help" style="grid-column:1/-1;font-size:10.8px;margin:0 0 4px" x-text="displayDetail?.assetCurrency?.currency ? ('Currency: ' + displayDetail.assetCurrency.currency + (displayDetail.assetCurrency.recorded_currency ? ' · Recorded on this asset' : ' · Facility default')) : 'Set the default asset currency in Facility settings before entering monetary values.'"></p><label class="dd-field" for="display-setting-initial-value">
                         <span class="dd-label">{{ __('Initial value') }}</span>

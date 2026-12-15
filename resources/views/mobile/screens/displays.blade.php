@@ -181,6 +181,11 @@
             overflow: hidden;
         }
 
+        .mobile-displays-list .mobile-entity-card.is-excluded {
+            background: #f1f5f9;
+            filter: grayscale(1);
+        }
+
         .mobile-displays-loading,
         .mobile-displays-empty,
         .mobile-displays-skeleton {
@@ -552,6 +557,7 @@
             }
 
             function issueBadges(item) {
+                if (item.excluded) return [{ label: @js(__('Excluded')) }];
                 const failed = n(item.status) !== 1;
                 const past = !failed && !!item.hasPastIssue;
                 if (failed) {
@@ -572,11 +578,11 @@
                     title: item.displayName || item.name || '-',
                     scope: [item.facName, item.wgName, item.wsName].filter(Boolean).join('  |  ') || '-',
                     metaRow: [
-                        `${connected} · ${failed ? 'Not OK' : (past ? 'Past issue' : 'OK')}`,
+                        item.excluded ? connected : `${connected} · ${failed ? 'Not OK' : (past ? 'Past issue' : 'OK')}`,
                         `Last Sync : ${formatDate(item.updatedAt)}`,
                     ],
                     badges: issueBadges(item),
-                    className: failed || past ? 'has-issues' : '',
+                    className: item.excluded ? 'is-excluded' : (failed || past ? 'has-issues' : ''),
                     attrs: { 'data-open-display-card': n(item.id) },
                 });
             }
@@ -601,6 +607,7 @@
                     if (state.workgroupId) url.searchParams.set('workgroup_id', state.workgroupId);
                     if (state.workstationId) url.searchParams.set('workstation_id', state.workstationId);
                     if (typeMap[state.filter]) url.searchParams.set('type', typeMap[state.filter]);
+                    else url.searchParams.set('include_excluded', '1');
                     if (state.search) url.searchParams.set('search', state.search);
                     const response = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
                     const payload = await response.json();

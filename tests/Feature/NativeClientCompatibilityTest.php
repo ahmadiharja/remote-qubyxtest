@@ -105,9 +105,19 @@ class NativeClientCompatibilityTest extends TestCase
             $this->assertSame(0, (int) DB::table('workstation_preferences')->value('sync'));
             $this->assertSame('15', DB::table('workstation_preferences')->value('value'));
         }
-        $this->sync('PREFERENCES', ['DataBaseSynchronizationInterval'=>'15']);
+        $this->assertSame([], $this->sync('PREFERENCES', ['DataBaseSynchronizationInterval'=>'15']));
         $this->assertSame(1, (int) DB::table('workstation_preferences')->value('sync'));
         $this->assertSame([], $this->sync('PREFERENCES', []));
+
+        DB::table('workstation_preferences')->insert([
+            ['workstation_id'=>1, 'name'=>'Language', 'value'=>'English', 'sync'=>0],
+            ['workstation_id'=>1, 'name'=>'AutoDailyTests', 'value'=>'0', 'sync'=>0],
+        ]);
+        $this->assertSame(['Language'=>'English', 'AutoDailyTests'=>'0'], $this->sync('PREFERENCES', ['AutoDailyTests'=>'invalid']));
+        $this->assertDatabaseHas('workstation_preferences', ['name'=>'Language', 'value'=>'English', 'sync'=>1]);
+        $this->assertDatabaseHas('workstation_preferences', ['name'=>'AutoDailyTests', 'value'=>'0', 'sync'=>0]);
+        $this->assertSame([], $this->sync('PREFERENCES', ['AutoDailyTests'=>false]));
+        $this->assertDatabaseHas('workstation_preferences', ['name'=>'AutoDailyTests', 'value'=>'0', 'sync'=>1]);
     }
 
     public function test_display_preference_retry_covers_empty_polls_new_edits_blank_values_and_boolean_echoes(): void
