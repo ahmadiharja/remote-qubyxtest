@@ -1184,7 +1184,7 @@
 
             const id = Number(row.dataset.workstationId || 0);
             if (id > 0) {
-                window.location.assign(workstationUrl(id));
+                window.Perfectlum.navigateDesktop(workstationUrl(id));
             }
         });
 

@@ -1441,6 +1441,7 @@ function shouldHandleDesktopSpaUrl(url) {
     return shouldHandleDesktopUrl(url)
         && (
             desktopSpaRoutes.has(url.pathname)
+            || (document.body.classList.contains('theme-lum') && url.pathname.startsWith('/workstations/'))
             || desktopSpaRoutePrefixes.some((prefix) => url.pathname.startsWith(prefix))
         );
 }
@@ -2263,7 +2264,9 @@ function bootDesktopShell() {
             const type = /^\/(dashboard|my-dashboard|qa-overview|insights|organization-info)$/.test(path) ? 'dashboard'
                 : /^\/(site-settings|global-settings|profile-settings|facility-info)(\/|$)/.test(path) ? 'form'
                 : /^\/(client-monitor|scope-explorer)$/.test(path) ? 'detail' : 'table';
-            navigation.stopSkeleton = window.PerfectlumLoading?.start(scrollArea, { type });
+            const tabBody = target.pathname === previousUrl.pathname
+                && scrollArea?.querySelector('.pl-entity-detail .pl-entity-body');
+            navigation.stopSkeleton = window.PerfectlumLoading?.start(tabBody || scrollArea, { type, viewport: !!tabBody });
         }
 
         try {

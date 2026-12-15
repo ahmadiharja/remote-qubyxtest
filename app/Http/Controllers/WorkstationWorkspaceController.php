@@ -12,7 +12,8 @@ final class WorkstationWorkspaceController extends Controller
     public function show(Request $request, int $id, WorkstationWorkspace $workspace): Response
     {
         $scope = ScopeAccess::fromRequest($request);
-        $page = $workspace->forWorkstation($scope, $id, $request->query('tab') === 'log');
+        $tab = $request->query('tab');
+        $page = $workspace->forWorkstation($scope, $id, is_string($tab) ? $tab : 'overview');
 
         return response()->view('workstations.workspace', $page + [
             'scope' => $scope, 'user' => $scope->user(),

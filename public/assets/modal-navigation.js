@@ -35,9 +35,21 @@
                 const method={facility:'MobileFacilityModal',workgroup:'MobileWorkgroupModal',workstation:'MobileWorkstationModal',display:'MobileDisplayModal'}[detail.type];
                 if(window[method]?.open){window[method].open(detail.id);return;}
             }
+            const source = location.href;
+            const loader = window.PerfectlumHierarchyModalLoader;
+            const lum = document.body.classList.contains('theme-lum');
+            if(lum && loader && detail.type==='workstation' && detail.tab==='edit' && document.querySelector('.pl-entity-detail')) {
+                await loader.load({quiet:true});
+                await loader.editorReady;
+                if(location.href!==source)return;
+                if(!window.PerfectlumWorkstationEditor)throw new Error('Unable to load workstation settings. Reload and try again.');
+                window.PerfectlumWorkstationEditor.open(Number(detail.id));
+                return;
+            }
             if(detail.type==='history') {
-                if(window.PerfectlumHierarchyModalLoader){
-                    await window.PerfectlumHierarchyModalLoader.load();
+                if(loader){
+                    await loader.load({quiet:lum});
+                    if(location.href!==source)return;
                     window.dispatchEvent(new CustomEvent('open-hierarchy-report',{detail:{id:Number(detail.id),title:'Report summary'}}));return;
                 }
                 // Mobile reports keep their own workspace and authorization flow.

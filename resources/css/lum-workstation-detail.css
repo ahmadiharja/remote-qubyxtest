@@ -1,0 +1,130 @@
+/* Workstation topology and activity use the same identity strip and controls as display details. */
+.lum-workstation-workspace .ws-overview {
+    display:grid;
+    grid-template-columns:minmax(0,1.72fr) minmax(318px,1fr);
+    gap:16px;
+    margin-bottom:16px;
+}
+.lum-workstation-workspace .ws-network {
+    position:relative;
+    text-align:center;
+    padding-bottom:19px;
+}
+.lum-workstation-workspace .ws-hub {
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+    padding:4px 10px;
+    min-height:26px;
+    max-width:80%;
+    color:#284d68;
+    font-size:12px;
+    font-weight:500;
+    border:1px solid var(--edge);
+    border-radius:6px;
+    background:#f1f6fa;
+    overflow-wrap:anywhere;
+}
+.lum-workstation-workspace .ws-screens {
+    position:relative;
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(min(210px,100%),1fr));
+    padding-top:18px;
+    row-gap:22px;
+}
+.lum-workstation-workspace .ws-screens[data-count="2"] {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.lum-workstation-workspace .ws-screens[data-count="2"]::before {
+    content:"";
+    position:absolute;
+    inset:-13px 25% auto;
+    height:29px;
+    border:1.5px solid #97b8ca;
+    border-bottom:none;
+    border-radius:11px 11px 0 0;
+}
+.lum-workstation-workspace .ws-screens[data-count="1"]::before {
+    content:"";
+    position:absolute;
+    height:15px;
+    left:50%;
+    border-left:1.5px solid #97b8ca;
+}
+.lum-workstation-workspace .ws-screen { min-width:0; padding-inline:12px }
+.lum-workstation-workspace .ws-display { display:grid; justify-items:center; gap:3px; overflow-wrap:anywhere }
+.lum-workstation-workspace .ws-display > .pl-monitor {
+    display:block;
+    width:min(100%,138px);
+    height:auto;
+    stroke-width:1;
+    margin-bottom:3px;
+}
+.lum-workstation-workspace .ws-display strong { font-size:13.5px; font-weight:600 }
+.lum-workstation-workspace .ws-display small { font-size:12px; color:var(--muted) }
+.lum-workstation-workspace .ws-display:hover strong { color:var(--blue); text-decoration:underline; text-underline-offset:3px }
+.lum-workstation-workspace .ws-test {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:4px 9px;
+    flex-wrap:wrap;
+    margin-top:9px;
+    color:var(--muted);
+    font-size:12px;
+}
+.lum-workstation-workspace .ws-test a:hover { outline:1px solid var(--dot) }
+.lum-workstation-workspace .ws-activity { display:flex; flex-direction:column; justify-content:space-between }
+.lum-workstation-workspace .ws-activity dl { padding:4px 20px 10px; font-size:13px }
+.lum-workstation-workspace .ws-activity dl > div {
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:12px;
+    padding-block:8px;
+}
+.lum-workstation-workspace .ws-activity dl > div + div { border-top:1px solid var(--edge) }
+.lum-workstation-workspace .ws-activity dt { flex:none; color:var(--muted) }
+.lum-workstation-workspace .ws-activity dd { text-align:right; font-weight:500; overflow-wrap:anywhere }
+.lum-workstation-workspace .ws-activity > .ld-actions { padding:6px 20px 15px; justify-content:space-between }
+.lum-workstation-workspace .ws-activity .ld-btn { min-height:32px; padding:5px 11px }
+.lum-workstation-workspace .ws-activity [data-pl-all-tasks] { margin-left:auto }
+
+.lum-workstation-workspace dialog.ws-picker {
+    width:min(420px,92vw);
+    padding:0 0 8px;
+    margin:auto;
+    border:1px solid var(--edge);
+    border-radius:12px;
+    background:#fff;
+    color:var(--ink);
+    box-shadow:0 12px 48px #132f4840;
+    max-height:80dvh;
+    overflow:auto;
+}
+.lum-workstation-workspace .ws-picker::backdrop { background:#0c29494a }
+.lum-workstation-workspace .ws-picker [data-ws-dismiss] { padding:8px; color:var(--muted) }
+.lum-workstation-workspace .ws-picker [data-ws-target] {
+    display:flex;
+    align-items:center;
+    gap:14px;
+    width:100%;
+    padding:14px 20px;
+    border-top:1px solid var(--edge);
+    text-align:left;
+    font-weight:600;
+}
+.lum-workstation-workspace .ws-picker span { flex:1; min-width:0; overflow-wrap:anywhere }
+.lum-workstation-workspace .ws-picker small { display:block; font-weight:400; color:var(--muted) }
+.lum-workstation-workspace .ws-picker button:hover { color:var(--blue); background:#eff7fc }
+.lum-workstation-workspace .ws-picker button:focus-visible { outline-offset:-3px }
+@container lum-detail (max-width:800px) {
+    .lum-workstation-workspace .ws-overview { grid-template-columns:minmax(0,1fr) }
+}
+@container lum-detail (max-width:440px) {
+    .lum-workstation-workspace .ws-activity dl > div { flex-wrap:wrap; gap:4px 10px }
+    .lum-workstation-workspace .ws-screen { padding-inline:8px }
+    .lum-workstation-workspace .ws-screens[data-count="2"]::before { height:24px }
+}
