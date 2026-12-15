@@ -2390,6 +2390,7 @@ function renderDashboardWorkstationCard(item) {
     function renderDashboardDueTaskActions(row) {
         const detailPayload = JSON.stringify({
             id: Number(row?.id || 0),
+            type: row?.type,
             taskName: row?.taskName || '-',
             scheduleName: row?.scheduleName || '-',
             dueAt: row?.dueAt || '-',
