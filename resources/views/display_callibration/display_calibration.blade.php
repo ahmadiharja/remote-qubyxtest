@@ -1744,6 +1744,7 @@
                     <td><div data-calibration-row-trigger="${Perfectlum.escapeHtml(item.id)}" class="calibration-cell-center cursor-pointer rounded-2xl px-1 py-1 transition hover:bg-slate-50"><span class="ui-status-badge" data-tone="neutral">${Perfectlum.escapeHtml(item.scheduleName || '-')}</span></div></td>
                     <td>${window.TaskInformation.renderExecution(item)}</td>
                     <td data-calibration-row-trigger="${Number(item.id)}" class="cursor-pointer">
+                        ${item.information?.current?.key === 'due' ? '<span class="sync-help text-center">Due since</span>' : ''}
                         <div class="type-data-date text-center">${renderCalibrationDateTimeCell(item.dueAt || '-', dueClass)}</div>
                         <span class="sync-help text-center">${Perfectlum.escapeHtml(item.information?.timezone || '')}</span>
                     </td>

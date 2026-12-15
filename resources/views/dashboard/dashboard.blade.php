@@ -2482,7 +2482,7 @@ function renderDashboardWorkstationCard(item) {
 
             notify('success', payload.msg || 'Task deleted successfully.');
             if (window.currentDashboardStatModalKey === 'due_tasks') {
-                window.openDashboardStatModal('due_tasks');
+                window.openDashboardStatModal('due_tasks', window.dashboardNativeModalState?.overdueOnly);
             }
             window.refreshDashboardGrids?.();
         } catch (error) {
@@ -2567,6 +2567,10 @@ function renderDashboardWorkstationCard(item) {
     }
 
     function dashboardFetchJsonNative(url) {
+        const facility = @json($displayFacilityId);
+        if (facility && /^\/api\/(?:due-tasks|displays|latest-performed)\?/.test(url)) {
+            url += '&facility_id=' + encodeURIComponent(facility);
+        }
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         if (controller) {
             dashboardPageRuntime.abortControllers.add(controller);
@@ -2691,7 +2695,7 @@ function renderDashboardWorkstationCard(item) {
         if (!silent) holder.innerHTML = `<div data-pl-skeleton="table" role="status" aria-label="${dashboardEscapeHtml(@json(__('Loading records...')))}">${dashboardEscapeHtml(@json(__('Loading records...')))}</div>`;
         const requestId = Number(state.requestId || 0) + 1;
         state.requestId = requestId;
-        return dashboardFetchJsonNative(config.endpoint(page, limit, state.search || '')).then((payload) => {
+        return dashboardFetchJsonNative(config.endpoint(page, limit, state.search || '') + (state.overdueOnly ? '&overdue_only=1' : '')).then((payload) => {
             if (requestId !== state.requestId || state !== window.dashboardNativeModalState) return;
             const items = payload.data || [];
             const total = Number(payload.total || items.length || 0);
@@ -3299,7 +3303,7 @@ function renderDashboardWorkstationCard(item) {
         }
     });
 
-    window.openDashboardStatModal = function (key) {
+    window.openDashboardStatModal = function (key, overdueOnly = false) {
         window.clearTimeout(window.dashboardStatCloseTimer);
         const config = dashboardNativeModalConfig[key];
         const modal = document.getElementById('dashboard-stat-modal');
@@ -3319,7 +3323,7 @@ function renderDashboardWorkstationCard(item) {
         window.currentDashboardStatModalKey = key;
         const modalLimit = key === 'workstations' ? 12 : 10;
         const searchable = key === 'displays_ok' || isDisplayDrawer;
-        window.dashboardNativeModalState = { key, page: 1, limit: modalLimit, total: 0, search: '', searchTimer: null, requestId: 0 };
+        window.dashboardNativeModalState = { key, overdueOnly, page: 1, limit: modalLimit, total: 0, search: '', searchTimer: null, requestId: 0 };
         const headerSearch = document.getElementById('dashboard-stat-header-search');
         const searchSlot = document.getElementById('dashboard-stat-search-slot');
         headerSearch?.classList.toggle('hidden', !isDisplayDrawer);
@@ -3334,7 +3338,7 @@ function renderDashboardWorkstationCard(item) {
                 : (isDisplayDrawer ? @json(__('Search displays or locations...')) : searchInput.dataset.defaultPlaceholder);
         }
         document.getElementById('dashboard-stat-modal-eyebrow').textContent = config.eyebrow;
-        document.getElementById('dashboard-stat-modal-title').textContent = config.title;
+        document.getElementById('dashboard-stat-modal-title').textContent = overdueOnly ? @json(__('Tasks overdue')) : config.title;
         const description = document.getElementById('dashboard-stat-modal-description');
         description.textContent = isDisplayDrawer ? '' : config.description;
         description.hidden = isDisplayDrawer;
@@ -3399,7 +3403,7 @@ function renderDashboardWorkstationCard(item) {
     window.RemoteRefresh?.register('dashboard-feeds', {
         root:'[data-dashboard-page="overview"]', clock:true,
         refresh:async()=>{
-            const lists=[['failed-displays-grid','attention','/api/displays?type=failed&sort=updated_at&order=desc&limit=7&page=1'],['past-issues-grid','past','/api/displays?type=past_issue&sort=updated_at&order=desc&limit=6&page=1'],['latest-performed-grid','activity','/api/latest-performed?limit=7'],['due-tasks-grid','due','/api/due-tasks?limit=8&without_total=1']];
+            const lists=[['past-issues-grid','past','/api/displays?type=past_issue&sort=updated_at&order=desc&limit=6&page=1'],['latest-performed-grid','activity','/api/latest-performed?limit=7'],['due-tasks-grid','due','/api/due-tasks?limit=8&without_total=1']];
             for(const [id,kind,url]of lists){
                 const target=document.getElementById(id);if(!target)continue;
                 const payload=await dashboardFetchJsonNative(url);
@@ -3412,52 +3416,15 @@ function renderDashboardWorkstationCard(item) {
     window.renderDashboardGrids = function () {
         if (window.dashboardGridsRendered) return;
 
-        const failedTarget = document.getElementById('failed-displays-grid');
         const pastIssueTarget = document.getElementById('past-issues-grid');
         const latestTarget = document.getElementById('latest-performed-grid');
         const dueTarget = document.getElementById('due-tasks-grid');
-
-        if (failedTarget) {
-            dashboardDeferRender(() => {
-                dashboardFetchJsonNative('/api/displays?type=failed&sort=updated_at&order=desc&limit=7&page=1').then((payload) => {
-                    const items = payload.data || [];
-                    const columns = [
-                        dashboardGridText.display,
-                        dashboardGridText.errorDetails,
-                        { label: dashboardGridText.actions, center: true },
-                    ];
-                    const rows = items.map(dashboardFailedDisplayRow);
-                    failedTarget.innerHTML = dashboardOverviewList('attention', items);
-                    if (window.lucide) window.lucide.createIcons();
-                }).catch(() => { failedTarget.innerHTML = dashboardNativeEmpty(@json(__('Unable to load failed displays'))); });
-            }, 220);
-        }
 
         if (pastIssueTarget) {
             dashboardDeferRender(() => {
                 dashboardFetchJsonNative('/api/displays?type=past_issue&sort=updated_at&order=desc&limit=6&page=1').then((payload) => {
                     const items = payload.data || [];
                     window.dashboardPastIssuesCache = payload;
-                    const columns = [
-                        dashboardGridText.display,
-                        @json(__('Past Issue')),
-                        @json(__('Last Sync')),
-                        { label: dashboardGridText.actions, center: true },
-                    ];
-                    const rows = items.map((item) => `<tr>
-                        <td class="w-[42%]">
-                            ${dashboardDisplayIdentity(item)}
-                        </td>
-                        <td class="w-[44%]">
-                            ${dashboardAttentionSummary(item, true)}
-                        </td>
-                        <td><span class="dashboard-table-date" title="${dashboardEscapeHtml(item.updatedAt || '-')}">${dashboardEscapeHtml(dashboardDisplayTimestamp(item.updatedAt))}</span></td>
-                        <td class="w-[14%] text-center">
-                            <div class="flex items-center justify-center">
-                                ${dashboardRenderInvestigateAction(item, 'past')}
-                            </div>
-                        </td>
-                    </tr>`);
                     pastIssueTarget.innerHTML = dashboardOverviewList('past', items);
                     if (window.lucide) window.lucide.createIcons();
                 }).catch(() => { pastIssueTarget.innerHTML = dashboardNativeEmpty(@json(__('Unable to load past issues'))); });
@@ -3468,27 +3435,6 @@ function renderDashboardWorkstationCard(item) {
             dashboardDeferRender(() => {
                 dashboardFetchJsonNative('/api/latest-performed?limit=7').then((payload) => {
                     const items = Array.isArray(payload) ? payload : [];
-                    const columns = [
-                        dashboardGridText.task,
-                        dashboardGridText.result,
-                    ];
-                    const rows = items.map((item) => `<tr>
-                        <td class="w-[66%]">
-                            <div class="dashboard-table-identity">
-                                <span class="dashboard-entity-tile" data-kind="history" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span>
-                                <div class="dashboard-identity-copy">
-                                    <button type="button" data-dashboard-history-open="${Number(item.historyId || 0)}" data-dashboard-history-name="${dashboardEscapeHtml(item.name || '-')}" class="dashboard-recent-title" title="${dashboardEscapeHtml(item.name || '-')}" aria-label="${dashboardEscapeHtml(`${@json(__('Open report'))}: ${item.name || '-'}`)}">${dashboardEscapeHtml(dashboardActivityLabel(item.name))}</button>
-                                    <p class="dashboard-row-meta truncate" title="${dashboardEscapeHtml(item.displayName || '-')}">${dashboardEscapeHtml(item.displayName || '-')}</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="w-[34%] text-left">
-                            <div class="dashboard-activity-result">
-                                ${dashboardResultBadgeNative(item.result)}
-                                <span class="dashboard-table-date" title="${dashboardEscapeHtml(item.timeFormatted || '-')}">${dashboardEscapeHtml(dashboardDisplayTimestamp(item.timeFormatted))}</span>
-                            </div>
-                        </td>
-                    </tr>`);
                     latestTarget.innerHTML = dashboardOverviewList('activity', items);
                 }).catch(() => { latestTarget.innerHTML = dashboardNativeEmpty(@json(__('Unable to load recent activity'))); });
             }, 300);
@@ -3498,26 +3444,6 @@ function renderDashboardWorkstationCard(item) {
             dashboardDeferRender(() => {
                 dashboardFetchJsonNative('/api/due-tasks?limit=8&without_total=1').then((payload) => {
                     const items = payload.data || [];
-                    const columns = [
-                        dashboardGridText.taskName,
-                        dashboardGridText.display,
-                        { label: dashboardGridText.scheduleType, center: true },
-                        { label: dashboardGridText.dueDate, center: true },
-                        { label: dashboardGridText.status, center: true },
-                        { label: dashboardGridText.actions, center: true },
-                    ];
-                    const rows = items.map((item) => `<tr>
-                        <td><div class="dashboard-due-task-name" title="${dashboardEscapeHtml(item.taskName || '-')}">${dashboardEscapeHtml(item.taskName || '-')}</div></td>
-                        <td>
-                            ${dashboardDisplayIdentity(item)}
-                        </td>
-                        <td class="text-center"><span class="dashboard-schedule-label">${dashboardEscapeHtml(item.scheduleName || '-')}</span></td>
-                        <td class="text-center"><span class="dashboard-table-date" title="${dashboardEscapeHtml(item.dueAt || '-')}">${dashboardEscapeHtml(dashboardDisplayTimestamp(item.dueAt))}</span></td>
-                        <td class="text-center">${dashboardDueBadgeNative(item.dueColor || item.statusColor)}</td>
-                        <td class="text-center">
-                            ${renderDashboardDueTaskActions(item)}
-                        </td>
-                    </tr>`);
                     dueTarget.innerHTML = dashboardOverviewList('due', items);
                     if (window.lucide) window.lucide.createIcons();
                 }).catch(() => { dueTarget.innerHTML = dashboardNativeEmpty(@json(__('Unable to load due tasks'))); });
@@ -3542,8 +3468,7 @@ function renderDashboardWorkstationCard(item) {
     };
 
     function initDashboardPage() {
-        const gridRoot = document.getElementById('failed-displays-grid')
-            || document.getElementById('past-issues-grid')
+        const gridRoot = document.getElementById('past-issues-grid')
             || document.getElementById('latest-performed-grid')
             || document.getElementById('due-tasks-grid');
 
@@ -3939,7 +3864,7 @@ function renderDashboardWorkstationCard(item) {
 
         const dashboardTaskSavedHandler = () => {
             if (window.currentDashboardStatModalKey === 'due_tasks') {
-                window.openDashboardStatModal('due_tasks');
+                window.openDashboardStatModal('due_tasks', window.dashboardNativeModalState?.overdueOnly);
             }
         };
         dashboardAddListener(window, 'task-saved', dashboardTaskSavedHandler);

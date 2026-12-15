@@ -45,7 +45,7 @@ final class DisplayWorkspace
             ]),
             'workstation.workgroup.facility',
             'workstation.preferences' => fn ($q) => $q->whereIn('name', [
-                ...self::CALIBRATION_KEYS, 'DataBaseSynchronizationInterval', 'appname', 'appversion',
+                ...self::CALIBRATION_KEYS, 'DataBaseSynchronizationInterval', 'DataBaseSynchronizationInterval_LastTime', 'appname', 'appversion',
             ]),
         ])->findOrFail($id);
         $station = $display->workstation;
@@ -71,9 +71,11 @@ final class DisplayWorkspace
 
         $connection = app(DisplayConnectionStatus::class)->forDisplay($display, $station, timezone: $timezone);
         if ($connection['tone'] === 'muted') $connection['tone'] = 'neutral';
-        $lastSync = $connection['lastContactFormatted'];
+        $sync = (string) $station->preferences->firstWhere('name', 'DataBaseSynchronizationInterval_LastTime')?->value;
+        $lastSync = ctype_digit($sync) && (int) $sync <= 4102444800 ? TaskSyncPresentation::time($sync, $timezone, true) : null;
         $status = $this->qaStatus->forDisplay($display);
         $qa = $this->qaResult($status['result']);
+        $qa['label'] = QaOverviewRows::resultLabel($status);
         $qaEvidence = $this->evidence($status['evidence'], $timezone);
         $standalone = $this->evidence($status['standalone_reports'][0] ?? null, $timezone);
         $schedule = match ($status['schedule']) {
@@ -100,16 +102,17 @@ final class DisplayWorkspace
         $settingsPending = $station->preferences->whereIn('name', self::CALIBRATION_KEYS)
             ->contains(fn ($row) => $row->sync !== null && !$row->sync);
         $asset = $tab === 'asset' ? $this->asset($display, $identity, $status['clinical_use']) : [];
+        $usage = $tab === 'asset' ? $this->dailyUsage($id, $timezone) : [];
         $tasks = in_array($tab, ['tasks', 'overview'], true)
             ? $this->tasks($identity, $sourceZone, $timezone, $tab === 'tasks') : collect();
         $upcoming = $excluded ? collect() : $tasks->whereNotNull('dueTimestamp')->sortBy('dueTimestamp')->values();
         [$history, $historyCount] = $this->history($id, $sourceZone, $timezone, $tab);
         $months = $tab === 'overview' ? $this->months($display, $timezone) : [];
-        $events = $tab === 'log' ? $this->events($identity, $history, $timezone, $connection['lastContact']) : collect();
+        $events = $tab === 'log' ? $this->events($identity, $history, $timezone, $connection['lastContact'], $lastSync ? (int) $sync : null) : collect();
 
         return compact('display', 'identity', 'excluded', 'canManage', 'policyMode', 'canSchedule', 'canCalibrate',
             'timezone', 'lastSync', 'connection', 'qa', 'qaEvidence', 'standalone', 'schedule', 'nextDue', 'policy',
-            'calibrationPolicy', 'settings', 'settingsPending', 'asset', 'tasks', 'upcoming', 'history', 'historyCount', 'months', 'events');
+            'calibrationPolicy', 'settings', 'settingsPending', 'asset', 'usage', 'tasks', 'upcoming', 'history', 'historyCount', 'months', 'events');
     }
 
     private function badge(string $label, string $tone = 'neutral'): array
@@ -202,11 +205,32 @@ final class DisplayWorkspace
             'Clinical use' => NativeDisplayProgram::USES[$use] ?? 'Unassigned',
             'Resolution' => $width && $height ? "$width × $height" : 'Not reported',
             'Internal sensor' => $prefs->has('InternalSensor') ? (CalibrationSettings::boolean($prefs['InternalSensor']) ? 'Yes' : 'No') : 'Not reported',
+            'Purchase date' => $record['purchase_date'] ?: 'Not recorded',
             'Installation date' => $record['installation_date'] ?: 'Not recorded',
             'Warranty end' => $this->assets->date($record['warranty_end']) ?: 'Not recorded',
             'Backlight counter' => is_numeric($record['runtime_hours']) ? $record['runtime_hours'].' h' : 'Not recorded',
             'PerfectLum version' => $record['client_version'] ?: 'Not reported',
         ];
+    }
+
+    /** Preserve missing days. A PC duration in seconds is not a backlight lifetime reading. */
+    private function dailyUsage(int $displayId, string $zone): array
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('display_hours')) return [];
+        $today = CarbonImmutable::now($zone)->startOfDay();
+        $first = $today->subDays(29);
+        $latest = DB::table('display_hours')->where('display_id', $displayId)
+            ->where('start', '>=', $first->toDateString())->where('start', '<', $today->addDay()->toDateString())
+            ->selectRaw('MAX(id)')->groupByRaw('DATE(start)');
+        $seconds = DB::table('display_hours')->whereIn('id', $latest)->whereBetween('duration', [0, 86400])
+            ->selectRaw('DATE(start) as usage_day, duration')->pluck('duration', 'usage_day');
+        if ($seconds->isEmpty()) return [];
+        $days = [];
+        for ($day = $first; $day <= $today; $day = $day->addDay()) {
+            $value = $seconds->get($day->toDateString());
+            $days[$day->format('d M')] = $value === null ? null : round($value / 3600, 2);
+        }
+        return $days;
     }
 
     private function tasks(array $identity, string $sourceZone, string $timezone, bool $details): Collection
@@ -231,12 +255,15 @@ final class DisplayWorkspace
             $row->perfectlum = true; // Already restricted by DisplayAssets::query.
         }
         $owners = $details ? $this->sources->forRows($rows) : [];
-        $linked = $details && $rows->isNotEmpty() ? $this->linkedReports($id, $sourceZone) : [];
+        foreach ($rows as $row) $row->fac_timezone = $sourceZone;
+        $linked = $details ? PerfectLumRunReport::forTasks($rows, $owners) : [];
         $qa = ScheduledTaskSummary::visibleQaTasks(DB::table('qa_tasks')
             ->join('displays', 'displays.id', '=', 'qa_tasks.display_id')
             ->join('workstations', 'workstations.id', '=', 'displays.workstation_id'))
             ->where('qa_tasks.display_id', $id)->where('qa_tasks.deleted', 0)->whereNull('qa_tasks.deleted_at')
-            ->where('qa_tasks.nextdate', '>', 0)->where('qa_tasks.nextdate', '<', 4294967295)
+            ->where(fn ($q) => $q->whereBetween('qa_tasks.nextdate', [1, 4294967294])
+                ->orWhere(fn ($r) => $r->whereNotNull('qa_tasks.lastrundate')
+                    ->whereNotIn('qa_tasks.lastrundate', ['', '0', '0000-00-00'])))
             ->get(['qa_tasks.id', 'qa_tasks.name', 'qa_tasks.freq as frequency', 'qa_tasks.lastrundate as lastrun',
                 'qa_tasks.nextdate as nextrun', 'qa_tasks.taskStatus as status', 'qa_tasks.created_at', 'qa_tasks.sync']);
         foreach ($qa as $row) $row->record_type = 'qa_task';
@@ -257,12 +284,6 @@ final class DisplayWorkspace
                 $lastRun = CarbonImmutable::createFromTimestampUTC((int) $row->lastrun)->setTimezone($timezone)->format('d M Y, H:i:s');
             }
             $report = $native && $lastRun ? ($linked[$row->id] ?? null) : null;
-            // A recurring task's previous report must not masquerade as its latest execution.
-            $delay = $report ? (int) $row->lastrun - $report['at'] : null;
-            $window = $native && in_array($row->type, ['cal', 'awl'], true) && (int) $row->schtype === ScheduleType::ONCE
-                ? (($owner['key'] ?? '') === 'policy' ? 1800 : 120) : 10;
-            $created = TaskSyncPresentation::timestamp($row->created_at) ?? 0;
-            $historyId = $report && $delay >= 0 && $delay <= $window && $report['at'] >= $created ? $report['id'] : null;
             $schedulerUrl = route('displays.scheduler', $native
                 ? ['task_id' => $row->id, 'status_scope' => 'all', 'task_family' => 'caltasks']
                 : ['display_id' => $id, 'task_family' => 'qatasks']);
@@ -273,28 +294,12 @@ final class DisplayWorkspace
                 'frequency' => $row->frequency ?: 'Not reported',
                 'source' => $owner['name'] ?? $owner['label'] ?? null, 'status' => $status,
                 'result' => $state['execution'], 'activation' => $state['activation'], 'delivery' => $state['delivery'],
-                'lastRun' => $lastRun, 'nextRun' => $state['nextRun'], 'historyId' => $historyId,
+                'lastRun' => $lastRun, 'nextRun' => $state['nextRun'], 'historyId' => $report['id'] ?? null,
+                'outcome' => $report['result'] ?? PerfectLumRunReport::qaOutcome($row, $state),
                 'schedulerUrl' => $schedulerUrl, 'dueTimestamp' => TaskSyncPresentation::pendingTimestamp($row),
-                'created' => $created,
+                'created' => TaskSyncPresentation::timestamp($row->created_at ?? null) ?? 0,
             ];
         })->sortBy([['created', 'desc'], ['id', 'desc']])->values();
-    }
-
-    private function linkedReports(int $id, string $sourceZone): array
-    {
-        $links = DB::table('native_history_task_links as l')
-            ->join('histories as h', fn ($q) => $q->on('h.id', '=', 'l.history_id')->on('h.display_id', '=', 'l.display_id'))
-            ->where('l.display_id', $id)->whereNotNull('l.task_id')->whereNull('h.deleted_at')
-            ->where('h.disabled', 0)->whereIn('h.result', [2, 3])->where('h.time', '>', 0)
-            ->select(['l.task_id', 'h.id', 'h.header', 'h.time'])->lazyById(250, 'h.id', 'id');
-        $latest = [];
-        foreach ($links as $link) {
-            $at = ViewerClock::historyTimestamp($link, $sourceZone);
-            if ($at > ($latest[$link->task_id]['at'] ?? 0)) {
-                $latest[$link->task_id] = ['at' => $at, 'id' => (int) $link->id];
-            }
-        }
-        return $latest;
     }
 
     private function history(int $id, string $sourceZone, string $timezone, string $tab): array
@@ -372,11 +377,15 @@ final class DisplayWorkspace
         return $months;
     }
 
-    private function events(array $identity, Collection $history, string $timezone, ?int $lastContact): Collection
+    private function events(array $identity, Collection $history, string $timezone, ?int $lastContact, ?int $clientSync): Collection
     {
         $events = $history->where('timestamp', '>', 0)->map(fn ($row) => [
             'timestamp' => $row['timestamp'], 'name' => $row['name'], 'detail' => $row['result']['label'], 'historyId' => $row['id'],
         ]);
+        if ($clientSync) {
+            $events->push(['timestamp' => $clientSync, 'name' => 'Client sync',
+                'detail' => $identity['workstation'], 'historyId' => null]);
+        }
         if ($lastContact) {
             $events->push(['timestamp' => $lastContact, 'name' => 'Workstation contact',
                 'detail' => $identity['workstation'], 'historyId' => null]);

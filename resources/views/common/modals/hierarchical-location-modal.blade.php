@@ -519,7 +519,8 @@
             },
             
             pushView(type, id) {
-                if (type === 'display' && document.body.classList.contains('theme-lum')) {
+                if ((type === 'display' || (type === 'workstation' && !location.pathname.startsWith('/m/')))
+                    && document.body.classList.contains('theme-lum')) {
                     window.dispatchEvent(new CustomEvent('open-hierarchy', {detail:{type, id}}));
                     return;
                 }
@@ -883,6 +884,10 @@
 
                 try {
                     this.workstationDetail = await Perfectlum.request(`/api/workstation-modal/${id}`);
+                    if(this.current.tab==='move' && this.workstationDetail.permissions?.changeWorkgroup) {
+                        this.viewStack[this.viewStack.length-1].tab='overview';
+                        this.$nextTick(()=>this.openWorkstationHierarchyEdit());
+                    }
                     if(this.current.tab==='edit' && this.workstationDetail.permissions?.edit) {
                         this.viewStack[this.viewStack.length-1].tab='overview';
                         this.$nextTick(()=>this.openWorkstationEditor());

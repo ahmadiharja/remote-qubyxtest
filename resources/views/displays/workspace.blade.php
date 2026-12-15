@@ -26,7 +26,7 @@
         @foreach($location as $type=>$label)
             <i data-lucide="chevron-right"></i>
             @if($identity[$type.'Id'])
-                <a href="{{ \App\Support\ModalNavigation::url($type, $identity[$type.'Id']) }}">{{ $label }}</a>
+                <a href="{{ $type === 'workstation' ? route('lum.workstation.show', ['id'=>$identity['workstationId']]) : \App\Support\ModalNavigation::url($type, $identity[$type.'Id']) }}">{{ $label }}</a>
             @else
                 <span>{{ $label }}</span>
             @endif
@@ -38,7 +38,8 @@
             <div class="ld-meta">
                 <span>{{ __('Serial') }} <b>{{ $identity['serial'] ?: __('Unknown') }}</b></span>
                 <span class="ld-contact" data-tone="{{ $connection['tone'] }}">{{ $connection['label'] }}</span>
-                <span>{{ __('Last sync') }} {{ $lastSync ?: __('Not reported') }}</span>
+                <span>{{ __('Server last contact') }} {{ $connection['lastContactFormatted'] ?: __('Not reported') }}</span>
+                <span>{{ __('Client last sync') }} {{ $lastSync ?: __('Not reported') }}</span>
             </div>
         </div>
         <div class="ld-actions">
@@ -113,7 +114,7 @@
                     @forelse($upcoming->take(3) as $task)
                         <div>
                             <button type="button" class="ld-link" data-task-information="{{ $task['id'] }}" data-task-kind="{{ $task['kind'] }}">{{ $task['name'] }}</button>
-                            <span data-tone="{{ $task['status']['tone'] }}">{{ $task['nextRun'] ?: $task['status']['label'] }}</span>
+                            <span data-tone="{{ $task['status']['tone'] }}">@if($task['status']['key'] === 'due'){{ __('Due since') }} @endif{{ $task['nextRun'] ?: $task['status']['label'] }}</span>
                         </div>
                     @empty
                         <p class="ld-note">{{ $excluded ? __('Testing is disabled for this display.') : __('No upcoming tasks reported.') }}</p>
@@ -131,7 +132,8 @@
                 @include('displays.workspace-badge',['badge'=>$standalone['result']])
                 <span>{{ $standalone['at'] }} · {{ __('Outside the assigned QA program') }}</span>
             </div>
-        @elseif($qaEvidence && !$excluded)
+        @endif
+        @if($qaEvidence && !$excluded && (!$standalone || $qaEvidence['historyId'] !== $standalone['historyId']))
             <div class="ld-context"><strong>{{ __('QA evidence') }}</strong>
                 @if($qaEvidence['historyId'])<a class="ld-link" href="{{ $reportUrl($qaEvidence['historyId']) }}">{{ $qaEvidence['name'] }}</a>
                 @else<span>{{ $qaEvidence['name'] }}</span>@endif
@@ -195,7 +197,7 @@
             @if($tasks->isNotEmpty())
                 <div class="ld-scroll">
                     <table class="ld-adaptive" aria-label="{{ __('Tasks & schedule') }}">
-                        <thead><tr><th>{{ __('Task') }}</th><th>{{ __('Schedule') }}</th><th>{{ __('Status') }}</th><th>{{ __('Last execution') }}</th><th>{{ __('Next run') }}</th><th>{{ __('Last result') }}</th></tr></thead>
+                        <thead><tr><th>{{ __('Task') }}</th><th>{{ __('Schedule') }}</th><th>{{ __('Status') }}</th><th>{{ __('Last execution') }}</th><th>{{ __('Next run') }}</th><th>{{ __('Measurement') }}</th></tr></thead>
                         <tbody>
                         @foreach($tasks as $task)
                             <tr>
@@ -203,10 +205,27 @@
                                     <small>{{ $task['source'] }} · #{{ $task['id'] }}</small></td>
                                 <td data-label="{{ __('Schedule') }}">{{ $task['frequency'] }} <small>{{ $task['activation']['label'] }}</small></td>
                                 <td data-label="{{ __('Status') }}">@include('displays.workspace-badge',['badge'=>$task['status']])</td>
-                                <td data-label="{{ __('Last execution') }}" class="ld-date">{{ $task['lastRun'] ?: __('Not recorded') }}</td>
-                                <td data-label="{{ __('Next run') }}" class="ld-date">{{ $task['nextRun'] ?: '—' }}</td>
-                                <td data-label="{{ __('Last result') }}">@include('displays.workspace-badge',['badge'=>$task['result']])
-                                    @if($task['historyId'])<a class="ld-link ld-under" href="{{ $reportUrl($task['historyId']) }}">{{ __('View report') }}</a>@endif
+                                <td data-label="{{ __('Last execution') }}" class="ld-date">{{ $task['lastRun'] ?: '—' }}
+                                    <small>{{ $task['result']['label'] }}</small>
+                                </td>
+                                <td data-label="{{ __('Next run') }}" class="ld-date">
+                                    @if($task['status']['key'] === 'due')<small>{{ __('Due since') }}</small>@endif
+                                    {{ $task['nextRun'] ?: '—' }}
+                                </td>
+                                <td data-label="{{ __('Measurement') }}">
+                                    @if($task['outcome'])
+                                        @include('displays.workspace-badge',['badge'=>$task['outcome']])
+                                    @elseif($task['lastRun'])
+                                        <small>{{ __('No linked report') }}</small>
+                                    @else
+                                        —
+                                    @endif
+                                    @if($task['historyId'])
+                                        <div class="ld-actions">
+                                            <a class="ld-link" href="{{ $reportUrl($task['historyId']) }}">{{ __('View report') }}</a>
+                                            <a class="ld-link" href="{{ url('histories/'.$task['historyId'].'/preview?download=1') }}" download aria-label="{{ __('Download PDF') }} · {{ $task['name'] }}">PDF</a>
+                                        </div>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -225,7 +244,7 @@
                 <div class="ld-actions">
                     @if($cal && $settingsPending)<span class="ld-badge" data-tone="warning">{{ __('Changes pending sync') }}</span>@endif
                     @if(!$cal)<a class="ld-link" href="{{ route('assets.index', ['section'=>'inventory', 'workstation_id'=>$identity['workstationId'], 'search'=>$identity['serial']]) }}">{{ __('Asset inventory') }} <i data-lucide="arrow-up-right"></i></a>@endif
-                    @if($canManage)
+                    @if($canManage && (!$cal || !$calibrationPolicy['source']))
                         <a class="ld-btn" href="{{ \App\Support\ModalNavigation::url($cal ? 'workstation' : 'display', $cal ? $identity['workstationId'] : $displayId, $cal ? 'edit' : 'settings') }}">
                             <i data-lucide="settings-2"></i>{{ $cal ? __('Workstation settings') : __('Display settings') }}
                         </a>
@@ -235,7 +254,8 @@
             @if($cal)
                 <div class="ld-context"><strong>{{ __('Calibration policy') }}</strong><span>{{ $calibrationPolicy['name'] }}</span>
                     @if($calibrationPolicy['source'])<span>{{ $calibrationPolicy['source'] }}</span>@endif
-                    <span>{{ __('Workstation') }} · {{ $identity['workstation'] }}</span>
+                    <a class="ld-link" href="{{ route('lum.workstation.show', ['id'=>$identity['workstationId']]) }}">{{ $identity['workstation'] }}</a>
+                    @if($calibrationPolicy['source'])<span>{{ __('Managed by policy') }}</span>@endif
                 </div>
             @endif
             <dl class="ld-facts">
@@ -244,6 +264,27 @@
                 @endforeach
             </dl>
         </section>
+        @if(!$cal)
+            <section class="ld-panel">
+                <div class="ld-panel-head"><h2>{{ __('Daily usage') }}</h2><span class="ld-total">{{ __('Last 30 days') }}</span></div>
+                @if($usage)
+                    <figure class="ld-usage">
+                        <div class="ld-levels" aria-hidden="true"><span>24 h</span><span>12 h</span><span>0 h</span></div>
+                        <div class="ld-days">
+                            @foreach($usage as $day=>$hours)
+                                <span style="--height:{{ round(($hours ?? 0) * 100 / 24, 3) }}%" @class(['ld-missing'=>$hours === null])
+                                      title="{{ $day }} · {{ $hours === null ? __('Not reported') : $hours.' h' }}">
+                                    <span class="sr-only">{{ $day }} · {{ $hours === null ? __('Not reported') : $hours.' h' }}</span>
+                                </span>
+                            @endforeach
+                        </div>
+                        <figcaption><span>{{ array_key_first($usage) }}</span><span>{{ count(array_filter($usage, 'is_numeric')) }} {{ __('days reported') }}</span><span>{{ array_key_last($usage) }}</span></figcaption>
+                    </figure>
+                @else
+                    <p class="ld-note">{{ __('No valid daily readings in the last 30 days.') }}</p>
+                @endif
+            </section>
+        @endif
     @elseif($tab === 'log')
         <section class="ld-panel">
             <div class="ld-panel-head"><h2>{{ __('Recent events') }}</h2></div>

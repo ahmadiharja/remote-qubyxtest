@@ -26,7 +26,7 @@ final class TableWorkspaceSnapshot
         'scheduler' => ['Scheduler', ['Task', 'Display', 'Source', 'Last execution', 'Next run']],
         'calibration' => ['Calibrate Display', ['Display', 'Task Type', 'Schedule Type', 'Last execution', 'Next run', 'Created']],
         'qa-regulation' => ['Regulation QA', ['Display', 'QA policy / configured regulation', 'Assignment', 'Settings delivery', 'QA schedules']],
-        'qa-results' => ['Additional Check Results', ['Display', 'Location', 'Clinical use', 'Recorded result', 'Schedule', 'Connection', 'Additional test plan / settings']],
+        'qa-results' => ['QA Overview', ['Display', 'Clinical use', 'Location', 'QA result', 'Schedule', 'Connection', 'Policy']],
         'policy-delivery' => ['Display Deployment', ['Display / PC', 'Display use', 'Applied test plan', 'Delivery & results']],
         'incidents' => ['Findings', ['Finding', 'Subject / evidence', 'Severity', 'State', 'First / latest observed']],
         'events' => ['Event Log', ['Time', 'Event', 'Subject', 'Source / actor', 'Summary / details']],

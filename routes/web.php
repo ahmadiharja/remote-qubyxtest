@@ -225,6 +225,8 @@ Route::group(['middleware' => ['auth', \App\Http\Middleware\InvalidateLiveRevisi
   Route::post('create-build', [UpdateController::class, 'create_build'])->middleware('throttle:build');
   Route::get('load-tree/{WORKSTATION}/{LEAF}', [TreeController::class, 'load_tree']);
   Route::post('load-tree/{WORKSTATION}/{LEAF}', [TreeController::class, 'load_tree']);
+  Route::get('workstations/{id}', [\App\Http\Controllers\WorkstationWorkspaceController::class, 'show'])
+      ->whereNumber('id')->name('lum.workstation.show');
   Route::get('displays/{id}', [\App\Http\Controllers\DisplayWorkspaceController::class, 'show'])
       ->whereNumber('id')->name('lum.display.show');
   Route::match(['get', 'post'], 'displays-management', [DisplaysController::class, 'displays'])->name('displays.management');

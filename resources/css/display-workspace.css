@@ -115,3 +115,16 @@ body.theme-lum #desktop-main-content .lum-display-workspace h2 { margin:0!import
     .lum-display-workspace .ld-adaptive td .ld-actions { white-space:normal; flex-wrap:wrap; gap:6px 12px }
     .ld-adaptive .ld-link { text-align:left }
 }
+
+.lum-display-workspace .ld-usage { display:grid; grid-template-columns: 34px 1fr; gap: 8px; margin: 10px 22px 20px; color: var(--muted); font-size:12px; }
+.ld-usage .ld-levels, .ld-usage figcaption { display:flex; justify-content:space-between; }
+.ld-usage .ld-levels { flex-direction:column; margin-block:-8px; }
+.ld-usage figcaption { grid-column:2; }
+.ld-usage .ld-days {
+    display:grid; grid-template-columns:repeat(30,minmax(0,1fr)); gap:clamp(2px,.4vw,8px);
+    height:128px; border-block:1px solid var(--edge);
+    background:linear-gradient(transparent 49.5%,var(--edge) 49.5% 50.5%,transparent 50.5%);
+}
+.ld-usage .ld-days > span { display:flex; align-items:flex-end; }
+.ld-usage .ld-days > span::before { content:''; width:100%; height:max(2px,var(--height)); background:#24879d; border-radius:3px 3px 0 0; }
+.ld-usage .ld-days > .ld-missing::before { background:var(--edge); }

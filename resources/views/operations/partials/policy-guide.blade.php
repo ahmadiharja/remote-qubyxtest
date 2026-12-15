@@ -1,4 +1,4 @@
-<dialog id="qa-policy-guide" class="qaw-guide" aria-labelledby="qaw-guide-title" data-account="{{ session('id') ?? auth()->id() }}" data-auto="{{ $errors->any() ? 'false' : 'true' }}">
+<dialog id="qa-policy-guide" class="qaw-guide" aria-labelledby="qaw-guide-title" data-account="{{ session('id') ?? auth()->id() }}" data-auto="{{ request()->routeIs('operations.overview') || $errors->any() ? 'false' : 'true' }}">
     <header class="qaw-guide-header"><div><span class="qaw-eyebrow">PerfectLum · Getting started</span><h2 id="qaw-guide-title">From policy to recorded results</h2></div><button class="op-btn" type="button" data-guide-close aria-label="Close policy guide"><i data-lucide="x" aria-hidden="true"></i></button></header>
     <div class="qaw-guide-layout">
         <nav class="qaw-guide-steps" aria-label="Guide chapters">

@@ -98,7 +98,7 @@ class NativeClientOperationsTest extends TestCase
         Schema::create('model_has_roles', function (Blueprint $t) { $t->integer('role_id'); $t->string('model_type'); $t->integer('model_id'); });
         Schema::create('task_types', function (Blueprint $t) { $t->string('key'); $t->string('title'); });
         Schema::create('display_preferences', function (Blueprint $t) { $t->integer('display_id'); $t->string('name'); $t->string('value'); });
-        Schema::create('workstation_preferences', function (Blueprint $t) { $t->integer('workstation_id'); $t->string('name'); $t->string('value'); });
+        Schema::create('workstation_preferences', function (Blueprint $t) { $t->id(); $t->integer('workstation_id'); $t->string('name'); $t->string('value'); });
         DB::table('users')->insert(['id' => 1, 'facility_id' => 1, 'fullname' => 'Example Operator']);
         DB::table('roles')->insert(['id' => 1, 'name' => 'user', 'guard_name' => 'web']);
         DB::table('model_has_roles')->insert(['role_id' => 1, 'model_type' => 'App\\Models\\User', 'model_id' => 1]);
@@ -153,6 +153,40 @@ class NativeClientOperationsTest extends TestCase
         $this->assertSame('vwl', $status['evidence']['task_type']);
     }
 
+    public function test_overview_filters_are_independent_and_scoped_before_counting(): void
+    {
+        $request = $this->reader();
+        $this->nativeTask('con', now()->subDay()->timestamp);
+        $this->report(3, 2, 5);
+        DB::table('displays')->insert(['id' => 1001, 'workstation_id' => 100, 'active' => 1, 'connected' => 0, 'is_deleted' => 0]);
+        DB::table('display_preferences')->insert(['display_id' => 1001, 'name' => 'exclude', 'value' => 'true']);
+        DB::table('workstation_preferences')->insert(['workstation_id' => 100, 'name' => 'DataBaseSynchronizationInterval', 'value' => '60']);
+        DB::table('facilities')->insert(['id' => 2, 'name' => 'Other']);
+        DB::table('workgroups')->insert(['id' => 20, 'facility_id' => 2, 'name' => 'Other group']);
+        DB::table('workstations')->insert(['id' => 200, 'workgroup_id' => 20, 'name' => 'Other PC', 'app' => 'PerfectLum']);
+        DB::table('displays')->insert(['id' => 2000, 'workstation_id' => 200, 'active' => 1, 'connected' => 1, 'is_deleted' => 0]);
+        foreach ([
+            [['schedule' => 'overdue'], [1000]],
+            [['result' => 'pass'], [1000]],
+            [['connection' => 'offline'], [1001]],
+            [['result' => 'not_tested'], [1001]],
+            [['result' => 'issue'], []],
+            [['schedule' => 'overdue', 'connection' => 'offline'], []],
+        ] as [$params, $expected]) {
+            $request->query->replace($params);
+            $data = app(OverviewController::class)->index($request)->getData();
+            $this->assertSame(2, $data['counts']['total']);
+            $this->assertSame(1, $data['counts']['offline']);
+            $this->assertSame(1, $data['counts']['overdue']);
+            $this->assertSame($expected, $data['rows']->pluck('display.id')->all());
+        }
+        $request->query->replace(['monitored' => '1', 'result' => 'pass']);
+        $data = app(OverviewController::class)->index($request)->getData();
+        $this->assertSame(1, $data['counts']['total']);
+        $this->assertSame(0, $data['counts']['offline']);
+        $this->assertSame('online', $data['rows']->first()['connection']['state']);
+    }
+
     public function test_native_conformance_is_product_specific_and_calibration_cannot_supply_a_pass(): void
     {
         $this->nativeTask('con', now()->addDay()->timestamp);
@@ -176,7 +210,9 @@ class NativeClientOperationsTest extends TestCase
         foreach (['PerfectLum 4 for Vendor', 'PerfectLum PL4', 'PerfectLum Suite 4', '', 'PerfectLuminary', 'PerfectChroma'] as $app) {
             DB::table('workstations')->update(['app' => $app]);
             $lum = !in_array($app, ['PerfectLuminary', 'PerfectChroma'], true);
-            $status = app(OverviewController::class)->index($request)->getData()['rows']->first()['status'];
+            $rows = app(OverviewController::class)->index($request)->getData()['rows'];
+            $this->assertCount($lum ? 1 : 0, $rows, $app);
+            $status = $lum ? $rows->first()['status'] : app(QaStatusService::class)->forDisplay($this->display());
             $this->assertSame($lum ? 'pass' : 'no_result', $status['result'], $app);
             $this->assertSame($lum ? 'quarterly' : null, $status['next_check']['frequency'] ?? null, $app);
             $evidence = app(IncidentController::class)->index($request)->getData()['evidence'];

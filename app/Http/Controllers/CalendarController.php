@@ -243,34 +243,30 @@ class CalendarController extends Controller
     /** Keep a display's other runs separate from the scheduled task's evidence. */
     protected function perfectLumCalendarDetails(Collection $tasks): Collection
     {
-        $candidates = $tasks->filter(fn (Task $task) => in_array($task->type, ['cal', 'con', 'awl', 'vwl'], true));
+        $candidates = $tasks;
         if ($candidates->isEmpty()) return collect();
         foreach ($candidates as $task) $task->ws_id = $task->display->workstation_id;
         TaskSyncPresentation::markPerfectLum($candidates);
         $verified = $candidates->where('perfectlum', true)->keyBy('id');
         if ($verified->isEmpty()) return collect();
 
-        // Read only the most recent linked report per task, regardless of the number of projected dates.
-        $evidence = DB::table('tasks as t')->whereIntegerInRaw('t.id', $verified->keys())
-            ->leftJoin('native_task_deliveries as d', fn ($join) => $join
-                ->on('d.task_id', '=', 't.id')->on('d.display_id', '=', 't.display_id')->where('d.deleted', 0))
-            ->select('t.id', 'd.workstation_id', 'd.observed_at')
-            ->selectSub(DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
-                ->whereColumn('l.task_id', 't.id')->whereColumn('l.display_id', 't.display_id')
-                ->whereColumn('h.display_id', 't.display_id')
-                ->where('h.disabled', 0)->whereNull('h.deleted_at')
-                ->orderByDesc('h.time')->orderByDesc('h.id')->limit(1)->select('h.id'), 'history_id')
-            ->get()->keyBy('id');
-        $reports = History::query()->whereIntegerInRaw('id', $evidence->pluck('history_id')->filter())
+        foreach ($verified as $task) {
+            $task->fac_timezone = $task->display->workstation->workgroup->facility->timezone ?: 'UTC';
+            $task->fac_id = $task->display->workstation->workgroup->facility_id;
+        }
+        $evidence = DB::table('native_task_deliveries')->whereIntegerInRaw('task_id', $verified->keys())
+            ->where('deleted', 0)->get(['task_id', 'display_id', 'workstation_id', 'observed_at'])->keyBy('task_id');
+        $links = \App\Services\Operations\PerfectLumRunReport::forTasks($verified);
+        $reports = History::query()->whereIntegerInRaw('id', array_column($links, 'id'))
             ->get(['id', 'display_id', 'name', 'time', 'header', 'result', 'regulation', 'classification'])->keyBy('id');
         $presentation = app(TaskSyncPresentation::class);
 
-        return $verified->map(function (Task $task) use ($evidence, $reports, $presentation) {
-            $task->fac_timezone = $task->display->workstation->workgroup->facility->timezone ?: 'UTC';
+        return $verified->map(function (Task $task) use ($evidence, $reports, $presentation, $links) {
             $receipt = $evidence->get($task->id);
-            $task->delivery_observed_at = (int) $receipt?->workstation_id === (int) $task->ws_id ? $receipt?->observed_at : null;
+            $task->delivery_observed_at = (int) $receipt?->workstation_id === (int) $task->ws_id
+                && (int) $receipt?->display_id === (int) $task->display_id ? $receipt?->observed_at : null;
             $states = $presentation->states($task);
-            $report = $reports->get($receipt?->history_id);
+            $report = $reports->get($links[$task->id]['id'] ?? null);
             $summary = null;
             if ($states['lastRun'] && $report && (int) $report->display_id === (int) $task->display_id) {
                 $report->time = \App\Support\ViewerClock::historyTimestamp($report, $task->fac_timezone);
@@ -481,13 +477,16 @@ class CalendarController extends Controller
         $qatasks = $qatasks->filter(function($task) {
             return (int) $task->display->preference('exclude') === 0;
         });
+        foreach ($qatasks as $task) $task->ws_id = $task->display->workstation_id;
+        TaskSyncPresentation::markPerfectLum($qatasks);
         foreach ($qatasks as $task) {
             $displayTimezone = $task->display->workstation->workgroup->facility->timezone ?: $timezone;
             $dateOnly = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $task->lastrundate) === 1;
             $lastRun = TaskSyncPresentation::timestamp($task->lastrundate, $displayTimezone);
             $lastLabel = $lastRun ? Carbon::createFromTimestampUTC($lastRun)->setTimezone($displayTimezone)->format($dateOnly ? 'd M Y' : 'd M Y H:i') : 'Not recorded';
             if ($lastRun && $dateOnly) $lastLabel .= ' · time not reported';
-            $latestHistory = $this->latestDisplayHistorySummary((int) $task->display->id, $displayTimezone, $historySummaryCache);
+            // Legacy QA is scored by its own client status, with no native task/report foreign key.
+            $latestHistory = $task->perfectlum ? null : $this->latestDisplayHistorySummary((int) $task->display->id, $displayTimezone, $historySummaryCache);
             $data = [
                 'display' => $task->display->serial,
                 'workstation' => $task->display->workstation->name,

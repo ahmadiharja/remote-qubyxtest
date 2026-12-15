@@ -157,3 +157,23 @@ body.theme-lum #desktop-main-content :is(.scheduler-table,.calibration-table) .s
     text-align: left;
 }
 body.theme-lum #desktop-main-content :is(.scheduler-table,.calibration-table) [data-task-information]:hover { text-decoration: underline; }
+
+#task-information-dialog .lum-delivery { margin-top: 12px; }
+#task-information-dialog .lum-delivery summary {
+    color: var(--task-accent);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+#task-information-dialog .lum-delivery summary:hover { text-decoration: underline; }
+#task-information-dialog .lum-report { flex-wrap: wrap; }
+#task-information-dialog .lum-report > div:first-child { flex: 1 1 245px; }
+body.theme-lum .lum-measurement {
+    display: flex;
+    align-items: center;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+}
+body.theme-lum .lum-measurement a { color: #026889; font-weight: 600; text-underline-offset: 3px; }
+body.theme-lum .lum-measurement a:hover { text-decoration: underline; }

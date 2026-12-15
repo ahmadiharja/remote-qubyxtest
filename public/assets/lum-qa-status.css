@@ -1,0 +1,64 @@
+/* PerfectLum QA only. Use the existing table controls and column preferences. */
+body.theme-lum #desktop-main-content .qa-overview { gap: 16px; }
+body.theme-lum #desktop-main-content .qa-overview .page-heading { margin: 0; }
+body.theme-lum #desktop-main-content .qa-overview .qa-filter-panel {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+.qa-overview .lqa-monitored,
+.qa-overview .lqa-chips,
+.qa-overview .lqa-scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--ui-muted);
+    font-size: 13px;
+}
+.qa-overview .lqa-monitored { min-height: 36px; }
+.qa-overview .lqa-scope { gap: 10px; margin-bottom: 10px; }
+.qa-overview .lqa-scope strong { color: var(--ui-text); font-weight: 600; }
+.qa-overview .lqa-chips a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 5px 10px;
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    border: 1px solid var(--ui-border);
+    border-radius: 6px;
+    font-weight: 500;
+    text-decoration: none;
+}
+.qa-overview .lqa-chips a:hover { border-color: #8ebccd; }
+.qa-overview .lqa-chips a:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.qa-overview .lqa-chips a[aria-current] { color: #075775; background: #e6f4fa; border-color: #82bdcf; }
+.qa-overview .lqa-chips span {
+    min-width: 20px;
+    text-align: center;
+    font-size: 12px; line-height: 20px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: #eff3f7;
+}
+.qa-overview .lqa-chips [aria-current] span { background: #cbe6f1; }
+body.theme-lum #desktop-main-content .qa-overview .qa-evidence-table {
+    min-width: 926px !important;
+}
+body.theme-lum #desktop-main-content .qa-overview .qa-evidence-table > tbody > tr > td {
+    padding: 8px 9px !important;
+}
+body.theme-lum #desktop-main-content .qa-overview .qa-evidence-table > tbody > tr.qa-evidence-row > td { padding: 0 !important; }
+body.theme-lum #desktop-main-content .qa-overview .qa-evidence-table > tbody > tr > td.lqa-actions { padding-inline: 4px !important; }
+.qa-overview .lqa-actions .ui-detail-button { gap: 3px; min-height: 26px; padding: 2px 5px; }
+.qa-overview .lqa-actions .op-link { display: block; margin-top: 3px; white-space: nowrap; }
+.qa-overview .lqa-schedule { display: inline-block; }
+.qa-overview .lqa-schedule:hover .op-badge { text-decoration: underline; text-underline-offset: 3px; }
+.qa-overview .qa-evidence-table time { font-variant-numeric: tabular-nums; }
+.qa-overview .qa-evidence-table .qa-evidence-detail { white-space: normal; }
+.qa-overview .qaw-footnote { margin: 0; }
+@media (max-width: 760px) {
+    .qa-overview .lqa-chips { gap: 5px; }
+    .qa-overview .lqa-chips a { gap: 5px; padding-inline: 7px; }
+}

@@ -34,7 +34,7 @@
         'issue' => __('Attention'),
         'displayHours' => __('Runtime'),
         'updated' => __('Updated'),
-        'lastActivity' => __('Last sync'),
+        'lastActivity' => __('Server last contact'),
         'added' => __('Added'),
         'noRecordedActivity' => __('No sync recorded'),
         'status' => __('Status'),
@@ -2173,7 +2173,7 @@
                     <tr>
                         <th><button type="button" data-display-sort="display_name" class="display-sort-btn"><span>{{ __('Display') }}</span><span class="display-sort-indicator" data-display-sort-indicator="display_name">↓</span></button></th>
                         <th>{{ __('Attention') }}</th>
-                        <th><button type="button" data-display-sort="updated_at" class="display-sort-btn"><span>{{ __('Last Sync') }}</span><span class="display-sort-indicator" data-display-sort-indicator="updated_at">↕</span></button></th>
+                        <th><button type="button" data-display-sort="updated_at" class="display-sort-btn"><span>{{ __('Server last contact') }}</span><span class="display-sort-indicator" data-display-sort-indicator="updated_at">↕</span></button></th>
                         <th><button type="button" data-display-sort="status" class="display-sort-btn"><span>{{ __('Status') }}</span><span class="display-sort-indicator" data-display-sort-indicator="status">↕</span></button></th>
                         <th class="text-center">{{ __('Actions') }}</th>
                     </tr>

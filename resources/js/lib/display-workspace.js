@@ -1,14 +1,14 @@
 import '../../css/display-workspace.css';
 
 // Delegate once. The desktop shell can replace the workspace or refresh its data in place.
-const workspace = () => document.querySelector('.lum-display-workspace');
+const workspace = () => document.querySelector('.lum-display-workspace[data-display-id]');
 const showTasks = (page) => {
     if (page?.isConnected) location.assign(page.dataset.tasksUrl);
 };
 
 document.addEventListener('click', event => {
     const button = event.target.closest('[data-ld-calibrate],[data-ld-create],[data-ld-trends]');
-    const page = button?.closest('.lum-display-workspace');
+    const page = button?.closest('.lum-display-workspace[data-display-id]');
     if (!page) return;
     const {displayId, displayName, facility, workgroup, workstation} = page.dataset;
 
