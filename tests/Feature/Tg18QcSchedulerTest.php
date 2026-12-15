@@ -485,6 +485,99 @@ class Tg18QcSchedulerTest extends TestCase
             (int) DB::table('native_history_task_links')->sole()->task_id);
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('manualRunSyncOrder')]
+    public function test_web_once_conformance_replaces_previous_display_time_with_exact_completion(bool $historyFirst): void
+    {
+        (require database_path('migrations/2026_09_30_000003_create_operations_foundation.php'))->up();
+        Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value'=>'4.0']);
+        DB::table('task_types')->insert(['key'=>'con', 'title'=>'Calibration Conformance', 'client_id'=>1, 'ord'=>1, 'status'=>1]);
+        $this->catalog(111, '{"con":"Calibration Conformance"}');
+        DB::table('settings_names')->insert(['workstation_id'=>111, 'setting_name'=>'schedtype', 'setting_value'=>'{"1":"Once"}']);
+        $fields = $this->manualTaskFormFields(['manual_task_group'=>'calibration']);
+        $fields += ['tasktype'=>'con', 'scheduletype'=>'1', 'startdate'=>'2026-10-14', 'starttime'=>'14:05'];
+        $this->assertSame(1, (new TasksController)->update_task($this->request($fields))->getData(true)['success']);
+        $wire = collect($this->sync('CALTASKS', [])['tasks'])->sole();
+        $id = $wire['serverTaskId'];
+        $this->assertSame('con', $wire['type']);
+        $this->assertSame(1, (int) $wire['schtype']);
+        $this->assertSame(now()->addMinutes(5)->timestamp, $wire['nextrun']);
+        $request = $this->request([]);
+        $this->app->instance('request', $request);
+        $details = fn () => (new \App\Http\Controllers\TaskInformationController)->show($request, 'task', $id,
+            app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true);
+
+        // Opening the legacy Scheduler can echo a previous measurement for this display.
+        $receipt = ['displayId'=>7001, 'serverTaskId'=>$id, 'taskId'=>7701, 'status'=>0,
+            'lastrun'=>now()->subMinutes(8)->timestamp, 'nextrun'=>$wire['nextrun']];
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$receipt]])['tasks'] ?? []);
+        Carbon::setTestNow(now()->addMinutes(5));
+        $pending = $details();
+        $this->assertSame('web', $pending['source']['origin']['key']);
+        $this->assertSame('awaiting', $pending['states']['current']['key']);
+        $this->assertSame('not_run', $pending['states']['execution']['key']);
+        $this->assertSame('14 Oct 2026, 13:52:00', $pending['states']['clientLastExecution']);
+        $this->assertNull($pending['states']['lastRun']);
+        $this->assertNull($pending['history']);
+
+        // Legacy reports use wall-clock seconds. Finish crosses a minute boundary.
+        $reported = \Carbon\CarbonImmutable::parse('2026-10-14 14:06:58', 'Asia/Jakarta');
+        $finished = $reported->addSeconds(4);
+        Carbon::setTestNow($finished->utc());
+        $history = ['displayid'=>7001, 'type'=>3, 'name'=>'Calibration Conformance (DICOM + CIE D65)',
+            'time'=>$reported->timestamp + $reported->offset, 'result'=>2, 'isdisabled'=>0,
+            'header'=>['elements'=>['Software Version'=>'PerfectLum 4.0', 'Date Report Created'=>$reported->format('Y.m.d H:i')]]];
+        $completion = ['lastrun'=>$finished->timestamp, 'nextrun'=>0] + $receipt;
+        if ($historyFirst) $this->sync('HISTORY', [$history]);
+        $reply = $this->sync('CALTASKS', ['tasks'=>[$completion]])['tasks'] ?? [];
+        if (!$historyFirst) $this->sync('HISTORY', [$history]);
+        $report = DB::table('histories')->sole();
+        $this->assertSame($reported->timestamp, \App\Support\ViewerClock::historyTimestamp($report, 'Asia/Jakarta'));
+        $this->assertSame($finished->timestamp, (int) DB::table('tasks')->sole()->lastrun);
+        // A history-first stop correction must never rearm the task or rewind Finish.
+        if ($reply) {
+            $stop = collect($reply)->sole();
+            $this->assertTrue($historyFirst);
+            $this->assertTrue($stop['disabled']);
+            $this->assertSame($receipt['taskId'], $stop['taskId']);
+            $this->assertSame(0, $stop['nextrun']);
+            $this->assertSame($finished->timestamp + $finished->offset, $stop['lastrun']);
+        }
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$completion]])['tasks'] ?? []);
+        $this->assertDatabaseHas('tasks', ['id'=>$id, 'sync'=>1]);
+        $this->assertSame('reported', $details()['states']['delivery']['key']);
+        $this->sync('HISTORY', [$history]);
+        $this->assertEmpty($this->sync('CALTASKS', [])['tasks'] ?? []);
+        $this->assertDatabaseCount('tasks', 1);
+        $this->assertDatabaseHas('tasks', ['id'=>$id, 'client_id'=>$receipt['taskId'], 'schtype'=>1, 'sync'=>1,
+            'status'=>0, 'lastrun'=>$finished->timestamp, 'nextrun'=>0, 'deleted'=>0]);
+        $this->assertSame($report->id, DB::table('histories')->sole()->id);
+        $link = DB::table('native_history_task_links')->sole();
+        $this->assertSame($report->id, $link->history_id);
+        $this->assertSame($id, $link->task_id);
+        $this->assertSame($finished->timestamp, (int) DB::table('native_task_deliveries')->sole()->last_observed_lastrun);
+        $done = $details();
+        $this->assertSame('completed', $done['states']['current']['key']);
+        $this->assertSame('completed', $done['states']['execution']['key']);
+        $this->assertSame('reported', $done['states']['delivery']['key']);
+        $this->assertSame('14 Oct 2026, 14:07:02', $done['states']['lastRunExact']);
+        $this->assertArrayNotHasKey('clientLastExecution', $done['states']);
+        $this->assertNull($done['states']['nextRun']);
+        $this->assertSame('14 Oct 2026, 14:06', $done['history']['at']);
+        $this->assertSame(url('history-reports?history_id='.$report->id), $done['history']['url']);
+
+        // A second display echo can be inside the Finish window. Only the first Finish counts.
+        Carbon::setTestNow($finished->addSeconds(2)->utc());
+        $later = ['lastrun'=>now()->timestamp] + $completion;
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$later]])['tasks'] ?? []);
+        $this->assertSame($finished->timestamp, (int) DB::table('tasks')->sole()->lastrun);
+        $this->assertSame($finished->timestamp, (int) DB::table('native_task_deliveries')->sole()->last_observed_lastrun);
+        $unchanged = $details();
+        $this->assertSame($done['states']['lastRunExact'], $unchanged['states']['lastRunExact']);
+        $this->assertSame('completed', $unchanged['states']['current']['key']);
+        $this->assertSame($done['history'], $unchanged['history']);
+    }
+
     private function deliverDailyConformance(): array
     {
         Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
