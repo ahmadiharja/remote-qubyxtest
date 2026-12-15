@@ -44,7 +44,7 @@ final class NativePolicyResolver
         foreach ($rows as $row) $this->warmAssignments[$row->facility_id][$row->kind][] = $row;
     }
 
-    public function effectiveForWorkstation(Workstation $workstation, string $kind): ?array
+    public function effectiveForWorkstation(Workstation $workstation, string $kind, bool $skipDirect = false): ?array
     {
         abort_unless(in_array($kind, NativePolicyMapper::KINDS, true), 422);
         $workstation->loadMissing('workgroup.facility');
@@ -55,6 +55,7 @@ final class NativePolicyResolver
         $cutoff = PerfectLumStagingControls::cutoff($workstation);
         $scope = ['facility' => (int) $facility->id, 'workgroup' => (int) $group->id, 'workstation' => (int) $workstation->id];
         foreach (['workstation', 'workgroup', 'facility'] as $level) {
+            if ($skipDirect && $level === 'workstation') continue;
             if ($this->warmAssignments !== null && in_array((int) $facility->id, $this->warmFacilityIds, true)) {
                 $row = collect($this->warmAssignments[$facility->id][$kind] ?? [])->first(fn ($candidate) =>
                     $candidate->scope_type === $level && (int) $candidate->scope_id === $scope[$level]
