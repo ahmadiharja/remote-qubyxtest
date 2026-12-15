@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Operations;
 
 use App\Http\Controllers\Controller;
-use App\Services\Operations\QaStatusService;
+use App\Models\Display;
+use App\Services\Operations\QaOverviewRows;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\ScopeSelection;
+use App\Support\PerfectLumClient;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class OverviewController extends Controller
 {
-    public function __construct(private readonly QaStatusService $status)
+    public function __construct(private readonly QaOverviewRows $overview)
     {
     }
 
@@ -20,29 +23,34 @@ class OverviewController extends Controller
         $scope = ScopeAccess::fromRequest($request);
         $scope->authorizeRead();
         $filters = ScopeSelection::fromRequest($request, $scope);
-        $query = $scope->displays($filters['facility_id'], $filters['workgroup_id'], $filters['workstation_id'])
-            ->where('active', 1)->with('workstation.workgroup.facility');
-        $allDisplays = $query->orderBy('id')->get();
-        $this->status->warm($allDisplays);
-        $allRows = $allDisplays->map(fn ($display) => ['display' => $display, 'status' => $this->status->forDisplay($display)]);
-        $counts = array_count_values($allRows->pluck('status.result')->all());
-        $needsAttention = static fn ($row) => in_array($row['status']['result'], ['failed', 'run_error'], true)
-            || ($row['status']['result'] === 'no_result' && $row['status']['expected_count'] > 0)
-            || in_array($row['status']['schedule'], ['overdue', 'due_today'], true)
-            || in_array($row['status']['connection'], ['stale', 'unknown'], true)
-            || $row['status']['policy_application'] === 'native_blocked'
-            || collect($row['status']['program_tasks'] ?? [])->contains(fn ($task) => in_array($task['state'], ['blocked', 'conflict', 'needs_reschedule', 'web_override'], true));
-        $attentionCount = $allRows->filter($needsAttention)->count();
-        $request->validate(['attention' => ['nullable', 'in:1']]);
-        $attention = $request->query('attention') === '1';
+        $request->validate([
+            'attention' => ['nullable', 'in:1'],
+            'monitored' => ['nullable', 'in:1'],
+            'schedule' => ['nullable', 'in:overdue'],
+            'connection' => ['nullable', 'in:offline'],
+        ]);
         $resultFilter = $request->query('result');
-        abort_if($resultFilter !== null && !in_array($resultFilter, ['pass', 'failed', 'run_error', 'issue', 'no_result', 'not_applicable'], true), 422);
-        $attentionRows = $attention ? $allRows->filter($needsAttention) : $allRows;
-        $filteredRows = $resultFilter ? $attentionRows->filter(fn ($row) => $resultFilter === 'issue'
-            ? in_array($row['status']['result'], ['failed', 'run_error'], true)
-            : $row['status']['result'] === $resultFilter)->values() : $attentionRows->values();
-        // Internal read-only table export: evaluate the scope once. A public
-        // query parameter cannot change the ordinary page size.
+        abort_if($resultFilter !== null && !in_array($resultFilter, [
+            'pass', 'failed', 'run_error', 'issue', 'no_result', 'not_tested', 'not_applicable',
+        ], true), 422);
+
+        $monitorOnly = $request->boolean('monitored');
+        $selected = array_filter([
+            'result' => $resultFilter, 'schedule' => $request->query('schedule'),
+            'connection' => $request->query('connection'), 'attention' => $request->query('attention'),
+        ]);
+        $allDisplays = $scope->displays($filters['facility_id'], $filters['workgroup_id'], $filters['workstation_id'])
+            ->where('active', 1)->whereHas('workstation', PerfectLumClient::workstations(...))
+            ->when($monitorOnly, fn ($q) => $q->whereNotIn('displays.id', Display::testingExclusions()))
+            ->with('workstation.workgroup.facility')->orderBy('id')->get();
+
+        $allRows = $this->overview->forDisplays($allDisplays);
+        $counts = $this->overview->counts($allRows);
+        $filteredRows = $allRows;
+        foreach ($selected as $key => $value) {
+            $filteredRows = $filteredRows->filter(fn ($row) => $this->overview->matches($row, $key === 'attention' ? 'attention' : $value));
+        }
+        // Only the internal export request can override normal pagination.
         $perPage = $request->attributes->get('table_workspace_export') === true ? 10000 : 10;
         $page = min(LengthAwarePaginator::resolveCurrentPage(), max(1, (int) ceil($filteredRows->count() / $perPage)));
         $rows = $filteredRows->forPage($page, $perPage)->values();
@@ -50,27 +58,38 @@ class OverviewController extends Controller
             'path' => $request->url(), 'query' => $request->query(),
         ]);
 
-        $qaStations = $allDisplays->pluck('workstation')->unique('id');
-        $resolver = app(\App\Services\Operations\NativePolicyResolver::class);
-        $resolver->warm($qaStations);
-        $qaPreferences = \Illuminate\Support\Facades\DB::table('workstation_preferences')->whereIn('workstation_id',$qaStations->pluck('id'))
-            ->whereIn('name',['UsedRegulation','UsedClassification'])->get()->groupBy('workstation_id');
-        $qaTargets = \Illuminate\Support\Facades\DB::table('operations_native_targets')->whereIn('workstation_id',$qaStations->pluck('id'))->where('kind','qa')->get()->keyBy('workstation_id');
-        $qaCounts = \Illuminate\Support\Facades\DB::table('qa_tasks')->whereIn('display_id',$allDisplays->pluck('id'))->where('deleted',0)->whereNull('deleted_at')
-            ->selectRaw('display_id, COUNT(*) as total')->groupBy('display_id')->pluck('total','display_id');
-        $nativeQa = $rows->map(function($row) use($resolver,$qaPreferences,$qaTargets,$qaCounts) {
-            $d=$row['display']; $w=$d->workstation; $p=$resolver->effectiveForWorkstation($w,'qa');
-            return ['display'=>$d,'policy'=>$p,'regulation'=>($qaPreferences[$w->id] ?? collect())->firstWhere('name','UsedRegulation')?->value,
-                'delivery'=>$p ? ($qaTargets[$w->id]->state ?? 'queued') : 'unmanaged','schedules'=>(int)($qaCounts[$d->id] ?? 0)];
+        // Reuse the status resolver's assignment and schedule counts for both summary and detail.
+        $regulations = DB::table('workstation_preferences')->whereIn('workstation_id', $rows->pluck('display.workstation_id'))
+            ->where('name', 'UsedRegulation')->pluck('value', 'workstation_id');
+        $excluded = Display::testingExclusions()->whereIn('display_id', $rows->pluck('display.id'))->pluck('display_id')->flip();
+        $nativeQa = $rows->mapWithKeys(function ($row) use ($regulations, $excluded) {
+            $display = $row['display'];
+            $status = $row['status'];
+            $native = str_starts_with($status['policy_application'], 'native_');
+            return [$display->id => [
+                'display' => $display,
+                'policy' => $native ? $status['effective_policy'] : null,
+                'regulation' => $regulations[$display->workstation_id] ?? null,
+                'delivery' => match ($status['policy_application']) {
+                    'native_client_reported_matching' => 'matching',
+                    'native_queued', 'native_pending' => 'queued',
+                    'native_sent_unconfirmed' => 'sent',
+                    'native_blocked' => 'blocked',
+                    default => 'unmanaged',
+                },
+                'schedules' => $status['legacy_task_count'],
+                'excluded' => $excluded->has($display->id),
+            ]];
         });
 
         return view('operations.overview', [
             'nativeQa' => $nativeQa, 'title' => 'QA Overview', 'activeMenu' => 'QA Overview', 'canWrite' => $scope->canWrite(),
             'filters' => $filters, 'facilities' => $scope->facilities()->orderBy('name')->get(),
             'workgroups' => $scope->workgroups($filters['facility_id'])->orderBy('name')->get(),
-            'workstations' => $scope->workstations($filters['facility_id'])->orderBy('name')->get(),
-            'rows' => $rows, 'displays' => $displays, 'counts' => $counts, 'scopeTotal' => $allDisplays->count(), 'resultFilter' => $resultFilter,
-            'attention' => $attention, 'attentionCount' => $attentionCount,
+            'workstations' => $scope->workstations($filters['facility_id'])
+                ->where(PerfectLumClient::workstations(...))->orderBy('name')->get(),
+            'rows' => $rows, 'displays' => $displays, 'counts' => $counts,
+            'selected' => $selected, 'monitorOnly' => $monitorOnly,
         ]);
     }
 }

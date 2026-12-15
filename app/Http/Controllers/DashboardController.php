@@ -2,6 +2,11 @@
 
 namespace App\Http\Controllers;
 use App\Models\Display;
+use App\Models\Workstation;
+use App\Services\Operations\ClientAvailability;
+use App\Services\Operations\DashboardAttention;
+use App\Services\Operations\QaOverviewRows;
+use App\Support\PerfectLumClient;
 use App\Models\ScheduleType;
 use App\Services\Operations\IncidentEvidence;
 use App\Services\Operations\ScheduledTaskSummary;
@@ -25,10 +30,19 @@ class DashboardController extends Controller
     }
 
     /** Card, badge and drill-down must all start with the same live, actionable tasks. */
+    private function lumWorkstationIds()
+    {
+        $stations = Workstation::query()->select('workstations.id');
+        PerfectLumClient::workstations($stations);
+        return $stations;
+    }
+
     private function dueTaskQueries(?int $facilityId, int $now): array
     {
+        $lum = \Illuminate\Support\Facades\Schema::hasColumn('workstations', 'app') ? $this->lumWorkstationIds() : null;
         $base = fn (string $table) => $this->displayInventory($facilityId)
             ->join($table, $table.'.display_id', '=', 'displays.id')
+            ->when($lum, fn ($q) => $q->whereIn('workstations.id', $lum))
             ->where($table.'.deleted', 0)->whereNull($table.'.deleted_at')
             ->whereNotIn('displays.id', Display::testingExclusions());
 
@@ -46,13 +60,37 @@ class DashboardController extends Controller
 
     protected function dueTaskCount(?int $facilityId): int
     {
+        return $this->dashboardDueSummary($facilityId)['total'];
+    }
+
+    /** Include pending results in Due Tasks, but never mark them overdue during the receipt window. */
+    protected function dashboardDueSummary(?int $facilityId): array
+    {
         $now = now()->timestamp;
         [$reported, $firstRun, $qa] = $this->dueTaskQueries($facilityId, $now);
-        // Keep the common timestamp paths as indexed counts. First runs need the facility timezone.
-        $fallback = $firstRun->get(['tasks.startdate', 'tasks.starttime', 'facilities.timezone as fac_timezone'])
-            ->filter(fn ($task) => ($due = TaskSyncPresentation::pendingTimestamp($task)) && $due <= $now);
+        $native = static fn (Builder $query) => $query->get([
+            'tasks.display_id', 'tasks.type', 'tasks.sync', 'tasks.nextrun', 'tasks.lastrun',
+            'tasks.schtype', 'tasks.startdate', 'tasks.starttime', 'facilities.timezone as fac_timezone',
+            DB::raw('(SELECT observed_at FROM native_task_deliveries WHERE task_id = tasks.id AND display_id = tasks.display_id) as delivery_observed_at'),
+        ]);
+        $total = $overdue = 0;
+        $deadlines = [];
+        $pending = $native($reported)->concat($native($firstRun));
+        foreach ($qa->get(['qa_tasks.display_id', 'qa_tasks.nextdate']) as $task) {
+            $task->record_type = 'qa_task';
+            $pending->push($task);
+        }
+        foreach ($pending as $task) {
+            $deadline = TaskSyncPresentation::pendingTimestamp($task);
+            if (!$deadline || $deadline > $now) continue;
+            $total++;
+            $task->perfectlum = true;
+            if (TaskSyncPresentation::awaitingResult($task, $deadline, $now)) continue;
+            $overdue++;
+            $deadlines[$task->display_id] = min($deadlines[$task->display_id] ?? $deadline, $deadline);
+        }
 
-        return $reported->count() + $fallback->count() + $qa->count();
+        return compact('total', 'overdue', 'deadlines');
     }
 
     protected function resolveRecordDueTimestamp($record): int
@@ -394,6 +432,7 @@ class DashboardController extends Controller
         // Missing preferences mean monitored. Duplicate preferences must never
         // duplicate a display or cancel an explicit exclusion.
         $rows = $this->displayInventory($facilityId)
+            ->whereIn('workstations.id', $this->lumWorkstationIds())
             ->leftJoinSub(Display::testingExclusions()->distinct(), 'excluded', 'excluded.display_id', '=', 'displays.id')
             ->select([
                 'excluded.display_id as excluded_id',
@@ -446,14 +485,31 @@ class DashboardController extends Controller
         [$role, $facility_id, $user] = $this->inventoryContext($request);
         $user_id = $user->id;
 
+        $scope = ScopeAccess::fromRequest($request);
         $displaySummary = app(\App\Services\Operations\LiveRevision::class)->remember(
-            'dashboard.display_rows.v3.' . md5(implode('|', [
+            'dashboard.lum.rows.v4.' . md5(implode('|', [
                 $user_id,
                 $role ?: 'guest',
                 $facility_id ?: 'all',
             ])),
             $facility_id ? (int) $facility_id : null,
-            fn () => $this->dashboardDisplaySummary($facility_id)
+            function () use ($scope, $facility_id) {
+                $summary = $this->dashboardDisplaySummary($facility_id);
+                $displays = $scope->displays($facility_id)->where('active', 1)
+                    ->whereHas('workstation', PerfectLumClient::workstations(...))
+                    ->whereNotIn('displays.id', Display::testingExclusions())
+                    ->with('workstation.workgroup.facility')->get();
+                $qa = app(QaOverviewRows::class);
+                $rows = $qa->forDisplays($displays);
+
+                // Cache only compact projections, never full histories or client payloads.
+                $summary['qaCounts'] = $qa->counts($rows);
+                $summary['qa'] = $rows->mapWithKeys(fn ($row) => [
+                    $row['display']->id => array_intersect_key($row['status'], ['result' => 1, 'schedule' => 1]),
+                ])->all();
+
+                return $summary;
+            }
         );
         $dashboardDisplayRows = $displaySummary['monitored'];
         $totalVisibleDisplays = count($dashboardDisplayRows);
@@ -461,28 +517,12 @@ class DashboardController extends Controller
         $d_past_issue = collect($dashboardDisplayRows)->filter(fn ($row) => (int) ($row['status'] ?? 0) === 1 && !empty($row['has_unresolved_failure']))->count();
         $d_ok = max($totalVisibleDisplays - $d_fail, 0);
         
-        $d_fail_recent=array(); $i=0;
-            
-        $stationQuery = \App\Models\Workstation::query()
-            ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-            ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
-            ->whereNull('workstations.deleted_at')->whereNull('workgroups.deleted_at')->whereNull('facilities.deleted_at')
-            ->when($facility_id, fn($q) => $q->where('workgroups.facility_id', '=', $facility_id));
-        $workstations = (clone $stationQuery)->count();
-        $staleThreshold = now()->subDays(7);
-        $stale_workstations = $stationQuery
-            ->where(function ($q) use ($staleThreshold) {
-                $q->whereNull('workstations.last_connected')
-                    ->orWhere('workstations.last_connected', '<', $staleThreshold);
-            })
-            ->count();
-        
-        //$display_ids=\App\Models\Display::whereIn('workstation_id', $workstations_ids)->pluck('id');
-        
-        
-        $due_tasks = $this->dueTaskCount($facility_id);
-        $due_tasks_recents = $due_tasks;
-            
+        $stations = $scope->workstations($facility_id);
+        PerfectLumClient::workstations($stations);
+        $workstations = (clone $stations)->count();
+        $offline = app(ClientAvailability::class)->offlineIds($stations);
+        $due = $this->dashboardDueSummary($facility_id);
+
         $greetingName = explode(' ', trim($user->name ?? 'Administrator'))[0] ?: 'Administrator';
 
         return view('dashboard.dashboard', [
@@ -496,11 +536,12 @@ class DashboardController extends Controller
             'd_fail' => $d_fail,
             'd_past_issue' => $d_past_issue,
             'workstations' => $workstations,
-            'stale_workstations' => $stale_workstations,
-            'due_tasks' => $due_tasks,
+            'offlineClients' => count($offline),
+            'qaCounts' => $displaySummary['qaCounts'],
+            'due_tasks' => $due['total'],
+            'overdueTasks' => $due['overdue'],
+            'attentionRows' => DashboardAttention::rows($dashboardDisplayRows, collect($displaySummary['qa']), $due['deadlines']),
             'title' => 'Dashboard',
-            'd_fail_recent' => $d_fail_recent,
-            'due_tasks_recents' => $due_tasks_recents,
         ]);
     }
 
@@ -1085,8 +1126,9 @@ class DashboardController extends Controller
         $withoutTotal = $request->boolean('without_total');
         $cacheKey = null;
 
-        if ($withoutTotal && $page === 1 && $limit <= 10 && !$display_id && $search === '' && $dueDate === '' && $taskTypeFilter === '') {
-            $cacheKey = 'dashboard.api_due_tasks.v3.' . md5(implode('|', [
+        $overdueOnly = $request->boolean('overdue_only');
+        if (!$overdueOnly && $withoutTotal && $page === 1 && $limit <= 10 && !$display_id && $search === '' && $dueDate === '' && $taskTypeFilter === '') {
+            $cacheKey = 'dashboard.api_due_tasks.v4.' . md5(implode('|', [
                 $user_id,
                 $role ?: 'guest',
                 $facility_id ?: 'all',
@@ -1203,10 +1245,14 @@ class DashboardController extends Controller
             })
             ->values();
 
+        if ($overdueOnly) {
+            TaskSyncPresentation::markPerfectLum($rows);
+            $rows = $rows->reject(fn ($row) => TaskSyncPresentation::awaitingResult($row, $row->computed_due_at, $nowTimestamp));
+        }
         $total = $withoutTotal ? null : $rows->count();
         $rows = $rows->slice($offset, $limit)->values();
 
-        TaskSyncPresentation::markPerfectLum($rows);
+        if (!$overdueOnly) TaskSyncPresentation::markPerfectLum($rows);
         $formattedData = $rows->map(function ($record) use ($nowTimestamp) {
             $mfg = $record->manufacturer ?? '';
             $mod = $record->model ?? '';
@@ -1357,18 +1403,7 @@ class DashboardController extends Controller
 
     public function api_latest_performed(Request $request)
     {
-        $user_id = $request->session()->get('id');
-        $user = \App\Models\User::find($user_id);
-        
-        if (!$user) {
-            return response()->json([]);
-        }
-
-        $role = $request->session()->get('role');
-        $requestedFacilityId = $request->get('facility_id');
-        $facility_id = $role === 'super'
-            ? ($requestedFacilityId !== null && $requestedFacilityId !== '' ? $requestedFacilityId : null)
-            : $user->facility_id;
+        [, $facility_id] = $this->inventoryContext($request);
         $limit = max(1, min((int) $request->get('limit', 10), 50));
 
         // Single JOIN query — no Eloquent eager loading chains
@@ -1384,13 +1419,15 @@ class DashboardController extends Controller
                 'histories.time', 'histories.header',
                 'displays.id as display_id',
                 'displays.manufacturer',
-                'displays.model',
+                'displays.model', 'displays.serial', 'workstations.id as ws_id', 'workgroups.id as wg_id',
                 'workstations.name as ws_name',
                 'workgroups.name as wg_name',
                 'facilities.name as fac_name',
                 'facilities.timezone as fac_timezone',
             ])
             ->when($facility_id, fn($q) => $q->where('workgroups.facility_id', $facility_id))
+            ->whereIn('workstations.id', $this->lumWorkstationIds())
+            ->where('displays.is_deleted', 0)->whereNull('facilities.deleted_at')
             ->whereNull('histories.deleted_at')
             ->whereNull('displays.deleted_at')
             ->whereNull('workstations.deleted_at')
@@ -1417,6 +1454,7 @@ class DashboardController extends Controller
                 'result'        => match ((int) $history->result) { 2 => 'ok', 3 => 'fail', 4 => 'skipped', 5 => 'cancelled', default => 'unknown' },
                 'name'          => $history->name ?? 'Calibration',
                 'displayName'   => $displayName,
+                'serial' => $history->serial, 'wsId' => $history->ws_id, 'wgId' => $history->wg_id,
                 'wsName'        => $history->ws_name ?? '-',
                 'wgName'        => $history->wg_name ?? '-',
                 'facName'       => $history->fac_name ?? '-',
@@ -1525,7 +1563,7 @@ class DashboardController extends Controller
             ($status === null || $status === '') &&
             trim((string) $search) === ''
         ) {
-            $cacheKey = 'dashboard.api_displays.v4.' . md5(implode('|', [
+            $cacheKey = 'dashboard.api_displays.v5.' . md5(implode('|', [
                 $user_id,
                 $role ?: 'guest',
                 $facility_id ?: 'all',
@@ -1544,6 +1582,7 @@ class DashboardController extends Controller
         // Health lists filter exclusions before pagination. The Displays
         // inventory keeps them and only checks preferences for the rows returned.
         $baseQuery = $this->displayInventory($facility_id)
+            ->when($requiresGlobalFailureMode, fn ($q) => $q->whereIn('workstations.id', $this->lumWorkstationIds()))
             ->when(!$includeExcluded, fn($q) => $q->whereNotIn('displays.id', Display::testingExclusions()))
             ->when($workstation_id, fn($q) => $q->where('displays.workstation_id', $workstation_id))
             ->when($workgroup_id,   fn($q) => $q->where('workstations.workgroup_id', $workgroup_id))
@@ -1851,6 +1890,7 @@ class DashboardController extends Controller
             $createdFormatted = $r->created_at ? \Carbon\Carbon::parse($r->created_at)->setTimezone($displayTimezone)->format('d M Y H:i') : '-';
             $failedSummary = $failedHistorySummaryMap[(int) $r->id] ?? [];
             $issueText = $extractLatestErrorText($errors);
+            if ($issueText !== '') $issueText = DashboardAttention::error($issueText);
             $failedCheckText = trim((string) ($failedSummary['latest_failed_check_text'] ?? ''));
             $failedHistoryText = trim((string) ($failedSummary['latest_failed_history_name'] ?? ($r->latest_failed_history_name ?: '')));
             $unresolvedTestsCount = (int) ($failedSummary['unresolved_tests_count'] ?? ($r->unresolved_tests_count ?? 0));
@@ -2043,6 +2083,15 @@ class DashboardController extends Controller
                    ->orWhere('workgroups.name', 'like', "%$search%")
                    ->orWhere('facilities.name', 'like', "%$search%");
             }));
+
+        // Apply the product boundary and the dashboard's expected-sync window before pagination.
+        $lum = \App\Models\Workstation::query()->select('workstations.id');
+        \App\Support\PerfectLumClient::workstations($lum);
+        $query->whereIn('workstations.id', $lum);
+        if ($type === 'offline') {
+            $ids = app(\App\Services\Operations\ClientAvailability::class)->offlineIds(clone $query);
+            $query->whereIntegerInRaw('workstations.id', $ids);
+        }
 
         $requiresPastIssueSlice = $type === 'past_issue';
         $total = $requiresPastIssueSlice ? 0 : $query->count();
@@ -2695,13 +2744,18 @@ class DashboardController extends Controller
 
         TaskSyncPresentation::markPerfectLum($rows);
         $origins=$sources->forRows($rows);
-        $data = $rows->map(function($r) use($origins,$sources) {
+        $reports = \App\Services\Operations\PerfectLumRunReport::forTasks($rows, $origins);
+        $data = $rows->map(function($r) use($origins,$sources,$reports) {
             $displayTimezone = ViewerClock::timezone($r->fac_timezone ?: 'UTC');
             [$ts, $dueFormatted] = $this->schedulerDuePresentation($r, $displayTimezone);
             $createdFormatted = $r->created_at
                 ? \Carbon\Carbon::parse($r->created_at, config('app.timezone', 'UTC'))->setTimezone($displayTimezone)->format('d M Y H:i')
                 : 'Not recorded';
             $information = app(TaskSyncPresentation::class)->states($r);
+            if (!empty($r->perfectlum) && $information['lastRun']) {
+                $information['report'] = $r->record_type === 'task' ? ($reports[$r->id] ?? null) : null;
+                $information['outcome'] = $information['report']['result'] ?? \App\Services\Operations\PerfectLumRunReport::qaOutcome($r, $information);
+            }
             $lastExecutionFormatted = $information['lastRun'] ? $this->formatSchedulerLastExecutionAt($r) : 'Never';
             $isPast = $information['current']['key'] === 'due';
             $isSoon = $ts && !$isPast && $ts <= now()->addDays(7)->timestamp;
@@ -2889,10 +2943,15 @@ class DashboardController extends Controller
             ? $rows->pluck('fac_id')->unique()->filter(fn ($id) => $mode->policy((int) $id))->flip()
             : collect();
 
-        $data = $rows->map(function ($r) use ($canManage, $sources, $policyFacilities) {
+        $reports = \App\Services\Operations\PerfectLumRunReport::forTasks($rows, $canManage ? $sources : null);
+        $data = $rows->map(function ($r) use ($canManage, $sources, $policyFacilities, $reports) {
             $displayTimezone = ViewerClock::timezone($r->fac_timezone ?: 'UTC');
             [$ts, $dueAt] = $this->schedulerDuePresentation($r, $displayTimezone);
             $information = app(TaskSyncPresentation::class)->states($r);
+            if (!empty($r->perfectlum) && $information['lastRun']) {
+                $information['report'] = $r->record_type === 'task' ? ($reports[$r->id] ?? null) : null;
+                $information['outcome'] = $information['report']['result'] ?? \App\Services\Operations\PerfectLumRunReport::qaOutcome($r, $information);
+            }
             $isInactive = !(bool) ($r->activation_known ?? true) || (int) ($r->disabled ?? 0) === 1 || (int) ($r->deleted ?? 0) === 1;
             $isDue = $information['current']['key'] === 'due';
             $isSoon = $ts && !$isDue && $ts <= now()->addDays(7)->timestamp;

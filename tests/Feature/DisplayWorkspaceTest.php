@@ -124,7 +124,7 @@ final class DisplayWorkspaceTest extends TestCase
         $this->assertSame('Reading room', $page['identity']['workgroup']);
         $this->assertSame('Room 123', $this->page('asset')['asset']['Inventory number']);
         $this->assertSame('DICOM', $this->page('cal')['settings']['Luminance response']);
-        $this->assertSame('No result', $page['qa']['label']);
+        $this->assertSame('Not tested', $page['qa']['label']);
         $this->assertSame('No schedule', $page['schedule']['label']);
         $this->assertSame(0, $page['historyCount']);
         $this->assertCount(4, $page['months']);
@@ -159,6 +159,8 @@ final class DisplayWorkspaceTest extends TestCase
         $tasks = $this->page('tasks')['tasks']->keyBy('id');
         $this->assertSame('Completed', $tasks[1]['status']['label']);
         $this->assertSame(10, $tasks[1]['historyId']);
+        $this->assertSame('Passed', $tasks[1]['outcome']['label']);
+        $this->assertSame('Completed', $tasks[1]['result']['label']);
         $this->assertNull($tasks[1]['nextRun']);
         $this->assertSame(gmdate('d M Y, H:i:s', $at), $tasks[1]['lastRun']);
         $this->assertSame('Not run', $tasks[2]['result']['label']);
@@ -178,6 +180,54 @@ final class DisplayWorkspaceTest extends TestCase
         $this->assertTrue($this->page('log')['events']->contains('historyId', 10));
     }
 
+    public function test_report_requires_a_verified_link_for_the_latest_execution_on_the_same_device(): void
+    {
+        $at = now()->subHour()->timestamp;
+        DB::table('tasks')->insert(['id'=>11, 'display_id'=>4, 'type'=>'con', 'schtype'=>2,
+            'lastrun'=>$at, 'nextrun'=>$at+86400, 'created_at'=>now()->subDays(5)]);
+        DB::table('histories')->insert([
+            ['id'=>23,'display_id'=>4,'time'=>$at-86400,'name'=>'Previous','type'=>3,'result'=>2],
+            ['id'=>24,'display_id'=>4,'time'=>$at,'name'=>'Independent','type'=>3,'result'=>3],
+            ['id'=>25,'display_id'=>5,'time'=>$at,'name'=>'Other display','type'=>3,'result'=>2],
+        ]);
+        foreach ([23,25] as $reportId) DB::table('native_history_task_links')->insert([
+            'display_id'=>4, 'history_id'=>$reportId, 'task_id'=>11, 'created_at'=>now(),
+        ]);
+        $info = fn($kind) => (new \App\Http\Controllers\TaskInformationController)->show(
+            request(), $kind, 11, app(\App\Services\Operations\TaskSyncPresentation::class)
+        )->getData(true);
+        $this->assertNull($info('task')['history']);
+        $this->assertNull($this->page('tasks')['tasks']->first()['historyId']);
+        DB::table('native_history_task_links')->insert(['display_id'=>4, 'history_id'=>24,'task_id'=>11,'created_at'=>now()]);
+        $payload = $info('task');
+        $this->assertSame('Completed', $payload['states']['execution']['label']);
+        $this->assertSame('Failed', $payload['outcome']['label']);
+        $this->assertSame(24, $this->page('tasks')['tasks']->first()['historyId']);
+        $this->assertStringEndsWith('/histories/24/preview?download=1', $payload['history']['pdf']);
+
+        // An identically numbered regulation QA task cannot inherit the native report.
+        DB::table('qa_tasks')->insert(['id'=>11,'display_id'=>4,'name'=>'Regulation QA','freq'=>'Monthly',
+            'lastrundate'=>gmdate('Y-m-d', $at),'taskStatus'=>0,'nextdate'=>$at+86400,'updated_at'=>now()]);
+        $regulation = $info('qa_task');
+        $this->assertSame('Passed', $regulation['outcome']['label']);
+        $this->assertNull($regulation['history']);
+        DB::table('histories')->where('id',24)->update(['disabled'=>1]);
+        $this->assertNull($info('task')['history']);
+    }
+
+    public function test_usage_handles_duplicates_out_of_range_readings_and_absent_days(): void
+    {
+        Schema::create('display_hours', function (Blueprint $t) {
+            $t->id(); $t->integer('display_id'); $t->date('start'); $t->integer('duration');
+        });
+        foreach ([[0,5400],[0,7200],[1,2419200],[2,-1],[3,86400],[4,0],[31,3600]] as [$days,$value]) {
+            DB::table('display_hours')->insert(['display_id'=>4,'start'=>now('UTC')->subDays($days)->toDateString(),'duration'=>$value]);
+        }
+        $usage = array_values($this->page('asset')['usage']);
+        $this->assertCount(30, $usage);
+        $this->assertSame([0.0,24.0,2.0], array_values(array_filter($usage, 'is_numeric')));
+    }
+
     public function test_standalone_report_does_not_certify_an_assigned_program(): void
     {
         DB::table('operations_native_programs')->insert(['id' => 10, 'facility_id' => 1, 'name' => 'QA plan', 'created_by' => 1]);
@@ -194,7 +244,7 @@ final class DisplayWorkspaceTest extends TestCase
         $page = $this->page();
         $this->assertSame('QA plan', $page['policy']['name']);
         $this->assertSame('Facility · North', $page['policy']['source']);
-        $this->assertSame('No result', $page['qa']['label']);
+        $this->assertSame('Not tested', $page['qa']['label']);
         $this->assertSame(1, $page['standalone']['historyId']);
         $this->assertSame('Passed', $page['standalone']['result']['label']);
     }
@@ -212,5 +262,77 @@ final class DisplayWorkspaceTest extends TestCase
         DB::table('workstations')->update(['app' => 'PerfectChroma']);
         $this->expectException(ModelNotFoundException::class);
         $this->page();
+    }
+
+    public function test_workstation_page_distinguishes_contact_sync_and_excluded_displays_without_exposing_keys(): void
+    {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        DB::table('facilities')->update(['timezone' => 'Europe/Stockholm']);
+        DB::table('workstations')->update(['last_connected' => '2025-11-24 14:22:00', 'app' => 'PerfectLum 4 for Olorin']);
+        DB::table('workstation_preferences')->insert([
+            ['workstation_id' => 3, 'name' => 'DataBaseSynchronizationInterval_LastTime', 'value' => strtotime('2025-11-24 14:16:00 UTC')],
+            ['workstation_id' => 3, 'name' => 'Cal_license', 'value' => 'never-render-this-key'],
+            ['workstation_id' => 3, 'name' => 'appversion', 'value' => '2200'],
+        ]);
+        DB::table('display_preferences')->insert([
+            ['display_id' => 4, 'name' => 'VideoAdapterName', 'value' => 'Graphics ABC'],
+            ['display_id' => 4, 'name' => 'exclude', 'value' => 'true'],
+        ]);
+        DB::table('displays')->insert(['id' => 5, 'workstation_id' => 3, 'manufacturer' => 'AOC', 'model' => 'Retired display', 'serial' => 'XYZ', 'is_deleted' => true]);
+        $controller = app(\App\Http\Controllers\WorkstationWorkspaceController::class);
+        $workspace = app(\App\Services\Operations\WorkstationWorkspace::class);
+        $response = $controller->show(request(), 3, $workspace);
+        $html = $response->getContent();
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        foreach (['24 Nov 2025 15:22', '24 Nov 2025, 15:16', 'Offline', 'Graphics ABC', 'Excluded', 'AOC ABC', '/displays/4', 'workstation-3-overview'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertStringNotContainsString('never-render-this-key', $html);
+        $this->assertStringNotContainsString('Retired display', $html);
+        $this->assertFalse($workspace->forWorkstation(ScopeAccess::fromRequest(request()), 3)['canManage']);
+
+        DB::table('histories')->insert(['id' => 1, 'display_id' => 4, 'type' => 3, 'name' => 'Room verification', 'result' => 2, 'time' => now()->timestamp]);
+        request()->query->set('tab', 'log');
+        $log = $controller->show(request(), 3, $workspace)->getContent();
+        $this->assertStringContainsString('workstation-3-log', $log);
+        $this->assertStringContainsString('Room verification', $log);
+        $this->assertStringContainsString('modal_type=history', $log);
+    }
+
+    public function test_workstation_page_requires_persisted_scope_even_for_a_stale_super_session(): void
+    {
+        DB::table('facilities')->insert(['id' => 5, 'name' => 'Other', 'timezone' => 'UTC']);
+        DB::table('workgroups')->update(['facility_id' => 5]);
+        $this->expectException(ModelNotFoundException::class);
+        app(\App\Services\Operations\WorkstationWorkspace::class)->forWorkstation(ScopeAccess::fromRequest(request()), 3);
+    }
+
+    public function test_offline_workstation_filter_uses_last_contact_before_paging_and_excludes_other_products(): void
+    {
+        Schema::table('workstations', fn (Blueprint $t) => $t->string('sleep_time')->nullable());
+        Schema::table('displays', function (Blueprint $t) {
+            $t->integer('status')->default(1);
+            $t->string('errors')->nullable();
+            $t->timestamp('updated_at')->nullable();
+        });
+        DB::table('workstations')->insert([
+            ['id' => 5, 'workgroup_id' => 2, 'name' => 'Offline', 'app' => 'PerfectLum', 'last_connected' => now('UTC')->subHour()],
+            ['id' => 6, 'workgroup_id' => 2, 'name' => 'Unknown', 'app' => 'PerfectLum', 'last_connected' => null],
+            ['id' => 7, 'workgroup_id' => 2, 'name' => 'Studio', 'app' => 'PerfectChroma', 'last_connected' => now('UTC')->subHour()],
+        ]);
+        request()->merge(['type' => 'offline', 'sort' => 'name', 'order' => 'desc', 'limit' => 1]);
+        $data = app(\App\Http\Controllers\DashboardController::class)->api_workstations(request())->getData(true);
+        $this->assertSame(1, $data['total']);
+        $this->assertSame(5, (int) $data['data'][0]['id']);
+        $this->assertSame('offline', $data['data'][0]['connection']['state']);
+    }
+
+    public function test_workstation_page_rejects_chroma_despite_a_stale_perfectlum_preference(): void
+    {
+        DB::table('workstations')->update(['app' => 'PerfectChroma']);
+        DB::table('workstation_preferences')->insert(['workstation_id' => 3, 'name' => 'appname', 'value' => 'PerfectLum']);
+        $this->expectException(ModelNotFoundException::class);
+        app(\App\Services\Operations\WorkstationWorkspace::class)->forWorkstation(ScopeAccess::fromRequest(request()), 3);
     }
 }

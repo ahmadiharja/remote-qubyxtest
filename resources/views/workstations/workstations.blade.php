@@ -3,7 +3,8 @@
 @php
     $role = session('role');
     $canManageWorkstations = in_array($role, ['super', 'admin'], true);
-$initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_issue'], true) ? request('type') : '';
+    $statusFilter = request('type', request('status'));
+    $initialWorkstationStatus = in_array($statusFilter, ['ok', 'failed', 'past_issue', 'offline'], true) ? $statusFilter : '';
     $workstationText = [
         'allFacilities' => __('All facilities'),
         'allWorkgroups' => __('All workgroups'),
@@ -625,7 +626,8 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
 
     <div class="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
         <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0"></i>
-        <p>{{ __('Workstations are added automatically when the client application connects. Existing workstation settings can be reviewed or updated here.') }}</p>
+        <p>{{ __('Workstations are added automatically when the client application connects.') }}</p>
+        <span class="ml-auto whitespace-nowrap">{{ \App\Support\ViewerClock::timezone() }}</span>
     </div>
 
     @if($canManageWorkstations)<div id="workstation-sync-notice" hidden></div>@endif
@@ -669,6 +671,12 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
                             <span>{{ __('Not OK') }}</span>
                         </span>
                     </button>
+                    <button id="workstation-status-offline" type="button" data-status="offline" class="workstation-status-pill">
+                        <span class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                            <i data-lucide="wifi-off" class="h-4 w-4"></i>
+                            <span>{{ __('Offline') }}</span>
+                        </span>
+                    </button>
                     <button id="workstation-status-past-issue" type="button" data-status="past_issue" class="workstation-status-pill">
                         <span class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
                             <i data-lucide="history" class="h-4 w-4"></i>
@@ -698,6 +706,12 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
 
         </div>
 
+        @if($initialWorkstationStatus === 'offline')
+            <div id="ws-offline-filter" class="flex items-center gap-3 px-4 py-3 text-sm font-semibold">
+                <span>{{ __('Offline clients') }}</span>
+                <a class="text-sky-700 underline" href="{{ request()->fullUrlWithoutQuery(['type','status','page']) }}">{{ __('Show all') }}</a>
+            </div>
+        @endif
         <div class="workstation-table-wrap">
             <table class="workstation-table">
                 <colgroup>
@@ -862,12 +876,13 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
     const text = readJsonScript('workstation-text-data', {});
     const flags = readJsonScript('workstation-flags-data', {});
     const canManageWorkstations = Boolean(flags.canManageWorkstations);
+    const workstationUrl = id => @js(url('workstations')) + '/' + Number(id);
     let initialized = false;
     const state = {
         config: { canChooseFacility: false, facilities: [], workgroupsByFacility: {}, selectedFacilityId: '', selectedWorkgroupId: '' },
         selectedFacilityId: '',
         selectedWorkgroupId: '',
-        defaultStatus: String(flags.initialWorkstationStatus ?? ''),
+        defaultStatus: '',
         selectedStatus: String(flags.initialWorkstationStatus ?? ''),
         locationLevel: 'facility',
         locationSearch: '',
@@ -960,6 +975,7 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
             document.getElementById('workstation-status-ok'),
             document.getElementById('workstation-status-failed'),
             document.getElementById('workstation-status-past-issue'),
+            document.getElementById('workstation-status-offline'),
         ].filter(Boolean);
         els.statusGroup = document.querySelector('.workstation-status-group');
         els.statusIndicator = document.getElementById('workstation-status-indicator');
@@ -1168,7 +1184,7 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
 
             const id = Number(row.dataset.workstationId || 0);
             if (id > 0) {
-                window.dispatchEvent(new CustomEvent('open-hierarchy', { detail: { type: 'workstation', id } }));
+                window.location.assign(workstationUrl(id));
             }
         });
 
@@ -1257,6 +1273,7 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
     }
 
     function renderStatusFilter() {
+        document.getElementById('ws-offline-filter')?.classList.toggle('hidden', state.selectedStatus !== 'offline');
         els.statusButtons.forEach((button) => {
             const status = button.dataset.status || '';
             const active = status === (state.selectedStatus || '');
@@ -1421,6 +1438,8 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
             return displaysCount > 0 && failedDisplaysCount === 0 && okDisplaysCount === displaysCount;
         }
 
+        if (state.selectedStatus === 'offline') return item.connection?.state === 'offline';
+
         if (state.selectedStatus === 'past_issue') {
             return failedDisplaysCount === 0 && Number(item.pastIssueCount || 0) > 0;
         }
@@ -1467,8 +1486,8 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
     }
 
     function rowStatusDotClass(item) {
-        if (Number(item.failedDisplaysCount || 0) > 0) return 'bg-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.14)]';
-        if (Number(item.okDisplaysCount || 0) > 0) return 'bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.14)]';
+        if (item.connection?.state === 'offline') return 'bg-amber-500';
+        if (item.connection?.state === 'online') return 'bg-emerald-500';
         return 'bg-slate-300 shadow-[0_0_0_4px_rgba(148,163,184,0.14)]';
     }
 
@@ -1502,14 +1521,16 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
             const facTooltip = facName.trim() && facName !== '-'
                 ? `<span class="workstation-tooltip-bubble" role="tooltip">${Perfectlum.escapeHtml(facName)}</span>`
                 : '';
-            const lastConnected = formatBrowserDateTime(item.lastConnectedAt, item.lastConnected || '-');
+            // The API already formats contact time in the account's timezone.
+            const status = item.connection?.state || 'unknown';
+            const statusColour = status === 'online' ? 'text-emerald-700' : status === 'offline' ? 'text-amber-700' : 'text-slate-500';
             return `
                 <tr class="workstation-row-clickable" data-action="open-workstation-row" data-workstation-id="${Number(item.id || 0)}">
                     <td>
                         <div class="flex items-center gap-2.5">
                             <span class="inline-flex h-2.5 w-2.5 shrink-0 rounded-full ${rowStatusDotClass(item)}"></span>
                             <div class="min-w-0">
-                                <button type="button" data-action="open-hierarchy" data-hierarchy-type="workstation" data-hierarchy-id="${Number(item.id || 0)}" class="cursor-pointer font-semibold text-sky-600 transition hover:text-sky-700 hover:underline">${Perfectlum.escapeHtml(name)}</button>
+                                <a href="${workstationUrl(item.id)}" class="cursor-pointer font-semibold text-sky-600 transition hover:text-sky-700 hover:underline">${Perfectlum.escapeHtml(name)}</a>
                                 ${issueLinks ? `<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">${issueLinks}</div>` : ``}
                             </div>
                         </div>
@@ -1518,10 +1539,10 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
                     <td>${!item.facId || facName === '-' ? '-' : `<span class="workstation-scope-cell"><span class="workstation-scope-badge">F</span><span class="workstation-tooltip-cell min-w-0" tabindex="0" aria-label="${Perfectlum.escapeHtml(facName)}"><button type="button" data-action="open-hierarchy" data-hierarchy-type="facility" data-hierarchy-id="${Number(item.facId || 0)}" class="workstation-scope-link cursor-pointer text-slate-600 transition hover:text-sky-600 hover:underline">${Perfectlum.escapeHtml(facName)}</button>${facTooltip}</span></span>`}</td>
                     <td>${Perfectlum.escapeHtml(String(item.sleepTime || '-'))}</td>
                     <td><span class="font-semibold text-slate-700">${Perfectlum.escapeHtml(String(item.displaysCount ?? 0))}</span></td>
-                    <td><div class="leading-tight"><div>${Perfectlum.escapeHtml(String(lastConnected.date || '-'))}</div>${lastConnected.time ? `<div class="mt-1">${Perfectlum.escapeHtml(String(lastConnected.time))}</div>` : ''}</div></td>
+                    <td><div class="leading-tight">${Perfectlum.escapeHtml(item.lastConnected || '—')}<div class="mt-1 text-xs font-semibold ${statusColour}" title="${Perfectlum.escapeHtml(item.connection?.explanation || '')}">${Perfectlum.escapeHtml(item.connection?.label || 'Unknown')}</div></div></td>
                     <td data-row-actions class="text-center">${canManageWorkstations
                         ? `<button type="button" data-action="menu" data-workstation-id="${Number(item.id || 0)}" data-workstation-name="${encodedName}" aria-label="${Perfectlum.escapeHtml(text.actions || 'Actions')}" class="workstation-row-action mx-auto transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>`
-                        : `<button type="button" data-action="open-hierarchy" data-hierarchy-type="workstation" data-hierarchy-id="${Number(item.id || 0)}" class="mx-auto inline-flex h-9 items-center justify-center rounded-full border border-slate-200 px-3 text-xs font-semibold text-sky-700 transition hover:border-sky-200 hover:bg-sky-50">${Perfectlum.escapeHtml(text.view || 'View')}</button>`}</td>
+                        : `<a href="${workstationUrl(item.id)}" class="mx-auto inline-flex h-9 items-center justify-center rounded-full border border-slate-200 px-3 text-xs font-semibold text-sky-700 transition hover:border-sky-200 hover:bg-sky-50">${Perfectlum.escapeHtml(text.view || 'View')}</a>`}</td>
                 </tr>
             `;
         }).join('');
@@ -2001,33 +2022,6 @@ $initialWorkstationStatus = in_array(request('type'), ['ok', 'failed', 'past_iss
         els.attentionMore.classList.add('hidden');
         els.attentionList.innerHTML = '';
         if (els.attentionListWrap) els.attentionListWrap.scrollTop = 0;
-    }
-
-    function formatBrowserDateTime(value, fallback = '-') {
-        if (!value) return { date: fallback, time: '' };
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return { date: fallback, time: '' };
-
-        const parts = new Intl.DateTimeFormat(undefined, {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-        }).formatToParts(date);
-
-        const datePart = [parts.find((part) => part.type === 'day')?.value, parts.find((part) => part.type === 'month')?.value, parts.find((part) => part.type === 'year')?.value]
-            .filter(Boolean)
-            .join(' ');
-        const timePart = [parts.find((part) => part.type === 'hour')?.value, parts.find((part) => part.type === 'minute')?.value]
-            .filter(Boolean)
-            .join(':');
-
-        return {
-            date: datePart || fallback,
-            time: timePart || '',
-        };
     }
 
     async function openEditModal(id) {

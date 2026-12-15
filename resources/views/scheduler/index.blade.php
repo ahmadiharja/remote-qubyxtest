@@ -2949,7 +2949,7 @@
                         <td>${renderSchedulerDisplayCell(row)}</td>
                         <td><span class="scheduler-source-badge" data-source="${Perfectlum.escapeHtml(row.source?.key || 'manual')}" title="${Perfectlum.escapeHtml(row.source?.note || '')}">${Perfectlum.escapeHtml(row.source?.label || 'Origin not recorded')}</span>${row.source?.name ? `<span class="scheduler-source-copy">${Perfectlum.escapeHtml(row.source.name)} · r${Number(row.source.version) || 0}${row.source.historical ? ' · retained' : ''}</span>` : (row.source?.key === 'manual' ? '<span class="scheduler-source-copy">Manual</span>' : '')}</td>
                         <td>${window.TaskInformation.renderExecution(row)}</td>
-                        <td>${renderSchedulerDateTimeCell(row.dueAt || '-', `text-xs ${dueCls}`)}<span class="sync-help">${Perfectlum.escapeHtml(row.information?.timezone || '')}</span></td>
+                        <td>${row.information?.current?.key === 'due' ? '<span class="sync-help">Due since</span>' : ''}${renderSchedulerDateTimeCell(row.dueAt || '-', `text-xs ${dueCls}`)}<span class="sync-help">${Perfectlum.escapeHtml(row.information?.timezone || '')}</span></td>
                         <td>${renderSchedulerTaskActions(row)}</td>
                     </tr>
                 `;

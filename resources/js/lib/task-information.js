@@ -13,11 +13,16 @@ function lumTaskBody(data, deliveryHelp) {
     const {current, schedule, execution, activation, delivery} = states;
     const disabled = activation?.key === 'disabled';
     const next = disabled ? 'Disabled' : states.atStartup ? 'At client start-up' : states.nextRun;
-    const nextLabel = current?.key === 'awaiting' ? 'Due at' : states.activationKnown ? 'Next run' : 'Client-reported next run';
+    const nextLabel = current?.key === 'due' ? 'Due since' : current?.key === 'awaiting' ? 'Due at' : states.activationKnown ? 'Next run' : 'Client-reported next run';
     const noNext = schedule?.key === 'none' && states.lastRun ? 'No next run' : 'Not reported';
     const clientNote = states.clientDisplayEcho
         ? 'PerfectLum copied a different measurement while this schedule was disabled.'
         : 'The client timestamp is from a measurement before this task was created.';
+    const reportInfo = data.kind === 'qa_task'
+        ? 'The PC reports the QA result directly. It provides no report link.'
+        : states.lastRun
+            ? 'No verified report for this execution. Check the display history for other measurements.'
+            : 'No execution recorded for this schedule.';
     const notes = [states.activationNote, states.executionNote].filter(Boolean);
     const displayLink = `<a data-task-display href="${escape(data.displayUrl)}">${escape([data.display, data.serial].filter(Boolean).join(' · ') || 'Display')}</a>`;
     const subtitle = dialog.querySelector('[data-task-subtitle]');
@@ -26,16 +31,20 @@ function lumTaskBody(data, deliveryHelp) {
         <dl class="lum-run" aria-label="Task status and execution">
             <div><dt>Current status</dt><dd>${badge(current || schedule)}</dd></div>
             ${fact('Last execution', states.lastRunExact || states.lastRun, 'Never reported')}
-            <div><dt>Last result</dt><dd>${badge(execution)}</dd></div>
+            <div><dt>Execution status</dt><dd>${badge(execution)}</dd></div>
             ${fact(nextLabel, next, noNext)}
         </dl>
         ${notes.map(note => `<p class="lum-note" role="note">${escape(note)}</p>`).join('')}
         ${states.clientLastExecution ? `<p class="lum-note" role="note"><strong>Client Last Execution · ${escape(states.clientLastExecution)}</strong> ${clientNote}</p>` : ''}
         <section class="lum-report">
-            <div><h3>${history ? 'Linked report' : 'Report'}</h3><p>${history ? escape([history.name, history.at].filter(Boolean).join(' · ')) : 'No linked result for this task.'}</p></div>
+            <div>
+                <h3>${data.kind === 'qa_task' ? 'QA result' : 'Measurement result'} ${data.outcome ? badge(data.outcome) : ''}</h3>
+                <p>${history ? escape([history.name, history.at].filter(Boolean).join(' · ')) : reportInfo}</p>
+            </div>
             <div class="lum-task-links">
                 <a data-task-history href="${escape(data.historyUrl)}">Display history</a>
-                ${history ? `<a data-task-report href="${escape(history.url)}">Open report <img alt="" src="/images/modal-consistency/task-arrow.svg"></a>` : ''}
+                ${history ? `${history.pdf ? `<a data-task-pdf href="${escape(history.pdf)}" download>Download PDF</a>` : ''}
+                    <a data-task-report href="${escape(history.url)}">View report <img alt="" src="/images/modal-consistency/task-arrow.svg"></a>` : ''}
             </div>
         </section>
         <div class="lum-task-panels">
@@ -54,13 +63,16 @@ function lumTaskBody(data, deliveryHelp) {
             </section>
             <section>
                 <h3>Client communication ${badge(delivery)}</h3>
+                <p class="lum-caption">${escape(deliveryHelp)}</p>
+                <details class="lum-delivery">
+                <summary>Delivery details</summary>
                 <dl class="lum-task-facts">
                     ${fact('Last contact', data.lastContact)}
                     ${fact('Last sent', data.lastSent, 'No delivery record')}
                     ${fact('Matching response', data.lastReported, 'Not recorded')}
                     ${fact('Delivery attempts', data.attempts == null ? null : String(data.attempts))}
                 </dl>
-                <p class="lum-caption">${escape(deliveryHelp)}</p>
+                </details>
             </section>
         </div>
         <dl class="lum-task-location" aria-label="Display location">
@@ -109,7 +121,7 @@ function mount() {
     dialog.addEventListener('cancel', event => {event.preventDefault(); close();});
     // A desktop SPA navigation replaces the page but leaves body-level dialogs mounted.
     dialog.addEventListener('click', event => {
-        if (event.target.closest('a[href]') && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
+        if (event.target.closest('a[href]:not([download])') && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
         if (event.target.closest('[data-task-close]')) close();
         if (event.target.closest('[data-task-refresh]') && active) load();
         if (event.target.closest('[data-task-retry]') && active) load();
@@ -152,7 +164,8 @@ async function load(options = {}) {
         if (request.signal.aborted) return;
         const revision = JSON.stringify(data);
         if (silent && revision === rendered) return true;
-        const focused = ['data-task-display','data-task-report','data-task-history','data-task-schedule']
+        const expanded = silent && body.querySelector('.lum-delivery')?.open;
+        const focused = ['data-task-display','data-task-report','data-task-pdf','data-task-history','data-task-schedule']
             .find(attr => document.activeElement?.hasAttribute(attr));
         dialog.dataset.livePending = (['pending','sent'].includes(data.states?.delivery?.key) || data.states?.current?.key === 'awaiting') ? '1' : '0';
         if (!silent) window.RemoteRefresh?.wake();
@@ -168,6 +181,7 @@ async function load(options = {}) {
             : delivery.key === 'pending' ? 'This change will be sent when the workstation next connects.'
             : 'No delivery confirmation is available for this client-managed task.';
         body.innerHTML = renderTaskBody(data, deliveryHelp);
+        if (expanded) body.querySelector('.lum-delivery')?.setAttribute('open', '');
         rendered = revision;
         if (focused) dialog.querySelector(`[${focused}]`)?.focus({preventScroll:true});
     } catch (error) {
@@ -196,13 +210,17 @@ window.TaskInformation = {
         load();
     },
     renderExecution(row) {
-        const {lastRun, execution} = row.information || {};
+        const {lastRun, execution, outcome, report} = row.information || {};
         // Regulation QA may have a date only. Do not replace it with a synthetic midnight.
         const time = row.type === 'qa_task' ? lastRun : (row.lastExecutionAt || lastRun);
         const label = execution?.label || 'Not reported';
         return `<div class="lum-task-execution">
             ${lastRun ? `<span>${escape(time)}</span>` : ''}
             <span data-tone="${escape(execution?.tone || 'neutral')}">${escape(label)}</span>
+            ${outcome ? `<div class="lum-measurement" aria-label="Measurement result">
+                ${badge(outcome)}
+                ${report ? `<a href="${escape(report.url)}">View report</a><a href="${escape(report.pdf)}" download>PDF</a>` : ''}
+            </div>` : ''}
         </div>`;
     },
     renderStates(info) {

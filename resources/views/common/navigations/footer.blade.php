@@ -179,6 +179,21 @@
         window.addEventListener('open-hierarchy', (event) => {
             // Display identities open the operator page. Explicit settings links still open the editor.
             const target = event.detail;
+            if (target?.type === 'workstation' && (!target.tab || target.tab === 'overview')
+                && !target.inspect && !target.settingsTab && Number.isSafeInteger(Number(target.id)) && Number(target.id) > 0
+                && document.body.classList.contains('theme-lum') && !location.pathname.startsWith('/m/')) {
+                event.stopImmediatePropagation();
+                const url = new URL(@js(url('/workstations')) + '/' + Number(target.id));
+                const current = new URL(location.href);
+                // Avoid reopening an auto-launched bookmark each time the user goes back.
+                if (current.searchParams.get('modal_type') === 'workstation'
+                    && Number(current.searchParams.get('modal_id')) === Number(target.id)) {
+                    window.location.replace(url);
+                } else {
+                    window.location.assign(url);
+                }
+                return;
+            }
             if (target?.type === 'display' && (!target.tab || ['overview','history'].includes(target.tab))
                 && !target.inspect && Number.isSafeInteger(Number(target.id)) && Number(target.id) > 0
                 && document.body.classList.contains('theme-lum')) {

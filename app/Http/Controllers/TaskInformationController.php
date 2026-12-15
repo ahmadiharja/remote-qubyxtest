@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Operations\TaskSyncPresentation;
+use App\Services\Operations\PerfectLumRunReport;
 use App\Support\ViewerClock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,9 @@ final class TaskInformationController extends Controller
         abort_unless($row, 404);
         $receipt = $qa ? null : DB::table('native_task_deliveries')->where('task_id', $id)->where('display_id', $row->display_id)->first();
         $row->record_type = $kind;
-        if (!$qa) TaskSyncPresentation::markPerfectLum(collect([$row]));
+        TaskSyncPresentation::markPerfectLum(collect([$row]));
+        // Older single-product schemas predate the workstation product column.
+        $row->perfectlum ??= true;
         $row->delivery_sent_at = $receipt?->last_sent_at;
         $row->delivery_observed_at = $receipt?->observed_at;
         if ($qa) { $row->lastrun = $row->lastrundate; $row->nextrun = $row->nextdate; $row->status = $row->taskStatus; }
@@ -54,30 +57,43 @@ final class TaskInformationController extends Controller
                 ->setTimezone($tz)->format('d M Y, H:i:s');
             $states['clientDisplayEcho'] = true;
         }
-        $history = $qa ? null : DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
-            ->where('l.task_id', $id)->where('h.display_id', $row->display_id)->where('h.disabled', 0)->whereNull('h.deleted_at')
-            ->orderByRaw('CAST(h.time AS UNSIGNED) DESC')->first(['h.id', 'h.name', 'h.time', 'h.header']);
-        $historyTimestamp = $history
-            ? ViewerClock::historyTimestamp($history, TaskSyncPresentation::timezone($row->fac_timezone))
-            : null;
+        $owners = $qa ? [] : app(\App\Services\Operations\TaskScheduleSource::class)->forRows(collect([$row]));
+        $history = $row->perfectlum
+            ? ($states['lastRun'] ? (PerfectLumRunReport::forTasks(collect([$row]), $owners)[$id] ?? null) : null)
+            : $this->legacyHistory($qa, $id, $row, $tz);
+        $start = trim(($row->startdate ?? '').' '.($row->starttime ?? ''));
+        $configured = TaskSyncPresentation::timestamp(str_replace('.', '-', $start), TaskSyncPresentation::timezone($row->fac_timezone));
         return response()->json([
             'id' => $id, 'kind' => $kind,
             'source' => $qa ? app(\App\Services\Operations\TaskScheduleSource::class)->manual('qa_task')
-                : app(\App\Services\Operations\TaskScheduleSource::class)->forRows(collect([$row]))[$id],
+                : $owners[$id],
             'displayUrl' => route('lum.display.show', ['id' => $row->display_id]),
             'schedulerUrl' => route('displays.scheduler', $qa ? ['display_id'=>$row->display_id,'task_family'=>'qatasks'] : ['task_id'=>$id,'status_scope'=>'all']),
             'name' => $qa ? $row->name : (DB::table('task_types')->where('key', $row->type)->value('title') ?: $row->type),
             'display' => trim($row->manufacturer.' '.$row->model), 'serial' => $row->serial,
             'location' => [$row->facility, $row->workgroup, $row->workstation], 'states' => $states,
             'scheduleName' => $qa ? $row->freq : DB::table('schedule_types')->where('client_id', $row->schtype)->value('title'),
-            'startsAt' => $qa ? null : trim(($row->startdate ?? '').' '.($row->starttime ?? '')),
+            'startsAt' => $qa ? null : ($row->perfectlum ? (TaskSyncPresentation::time($configured, $tz, true) ?? $start) : $start),
             'createdAt' => TaskSyncPresentation::time($row->created_at, $tz),
             'lastContact' => TaskSyncPresentation::time($row->last_connected, $tz),
             'lastSent' => TaskSyncPresentation::time($receipt?->last_sent_at, $tz),
             'lastReported' => TaskSyncPresentation::time($receipt?->observed_at, $tz),
             'attempts' => $receipt ? (int) $receipt->attempts : null,
-            'history' => $history ? ['name' => $history->name, 'at' => TaskSyncPresentation::time($historyTimestamp, $tz, true), 'url' => url('history-reports?history_id='.$history->id)] : null,
+            'history' => $history,
+            ...($row->perfectlum ? ['outcome' => $history['result'] ?? PerfectLumRunReport::qaOutcome($row, $states)] : []),
             'historyUrl' => url('history-reports?display_id='.$row->display_id),
         ]);
+    }
+
+    /** Preserve the existing response for clients outside the PerfectLum workspace. */
+    private function legacyHistory(bool $qa, int $id, object $row, string $tz): ?array
+    {
+        $history = $qa ? null : DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
+            ->where('l.task_id', $id)->where('h.display_id', $row->display_id)->where('h.disabled', 0)->whereNull('h.deleted_at')
+            ->orderByRaw('CAST(h.time AS UNSIGNED) DESC')->first(['h.id', 'h.name', 'h.time', 'h.header']);
+        $historyTimestamp = $history
+            ? ViewerClock::historyTimestamp($history, TaskSyncPresentation::timezone($row->fac_timezone))
+            : null;
+        return $history ? ['name' => $history->name, 'at' => TaskSyncPresentation::time($historyTimestamp, $tz, true), 'url' => url('history-reports?history_id='.$history->id)] : null;
     }
 }
