@@ -133,6 +133,12 @@
 /* Keep the stationary hub lined up with the centred screen, regardless of scroll position. */
 .lum-workstation-workspace .ws-connected { min-width:0; container-type:inline-size }
 .lum-workstation-workspace .ws-connected .ld-panel-head { flex-wrap:wrap; gap:6px 12px }
+.lum-workstation-workspace .ws-connected-actions {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:6px 16px;
+}
 .lum-workstation-workspace .ws-preview {
     margin-right:auto;
     font-size:12px;

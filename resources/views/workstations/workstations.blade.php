@@ -35,6 +35,7 @@
         'lastConnected' => __('Last Connected'),
         'actions' => __('Actions'),
         'view' => __('View'),
+        'previewDisplays' => __('Preview 9 displays'),
         'searchWorkstations' => __('Search workstations...'),
         'searchFacilities' => __('Search facilities...'),
         'searchWorkgroups' => __('Search workgroups...'),
@@ -856,6 +857,7 @@
 <script id="workstation-text-data" type="application/json">{!! json_encode($workstationText, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 <script id="workstation-flags-data" type="application/json">{!! json_encode([
     'canManageWorkstations' => $canManageWorkstations,
+    'canPreviewDisplays' => app()->environment('staging') && $canManageWorkstations,
     'initialWorkstationStatus' => $initialWorkstationStatus,
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 <script>
@@ -1539,7 +1541,12 @@
                     <td>${!item.wgId || wgName === '-' ? '-' : `<span class="workstation-scope-cell"><span class="workstation-scope-badge">WG</span><span class="workstation-tooltip-cell min-w-0" tabindex="0" aria-label="${Perfectlum.escapeHtml(wgName)}"><button type="button" data-action="open-hierarchy" data-hierarchy-type="workgroup" data-hierarchy-id="${Number(item.wgId || 0)}" class="workstation-scope-link cursor-pointer text-slate-600 transition hover:text-sky-600 hover:underline">${Perfectlum.escapeHtml(wgName)}</button>${wgTooltip}</span></span>`}</td>
                     <td>${!item.facId || facName === '-' ? '-' : `<span class="workstation-scope-cell"><span class="workstation-scope-badge">F</span><span class="workstation-tooltip-cell min-w-0" tabindex="0" aria-label="${Perfectlum.escapeHtml(facName)}"><button type="button" data-action="open-hierarchy" data-hierarchy-type="facility" data-hierarchy-id="${Number(item.facId || 0)}" class="workstation-scope-link cursor-pointer text-slate-600 transition hover:text-sky-600 hover:underline">${Perfectlum.escapeHtml(facName)}</button>${facTooltip}</span></span>`}</td>
                     <td>${Perfectlum.escapeHtml(String(item.sleepTime || '-'))}</td>
-                    <td><span class="font-semibold text-slate-700">${Perfectlum.escapeHtml(String(item.displaysCount ?? 0))}</span></td>
+                    <td>
+                        <span class="font-semibold text-slate-700">${Perfectlum.escapeHtml(String(item.displaysCount ?? 0))}</span>
+                        ${flags.canPreviewDisplays && Number(item.displaysCount) > 0
+                            ? `<div class="mt-1"><a class="text-xs font-medium text-sky-700 underline underline-offset-2 hover:text-sky-900" href="${workstationUrl(item.id)}?preview=displays">${Perfectlum.escapeHtml(text.previewDisplays)}</a></div>`
+                            : ''}
+                    </td>
                     <td><div class="leading-tight">${Perfectlum.escapeHtml(item.lastConnected || '—')}<div class="mt-1 text-xs font-semibold ${statusColour}" title="${Perfectlum.escapeHtml(item.connection?.explanation || '')}">${Perfectlum.escapeHtml(item.connection?.label || 'Unknown')}</div></div></td>
                     <td data-row-actions class="text-center">${canManageWorkstations
                         ? `<button type="button" data-action="menu" data-workstation-id="${Number(item.id || 0)}" data-workstation-name="${encodedName}" aria-label="${Perfectlum.escapeHtml(text.actions || 'Actions')}" class="workstation-row-action mx-auto transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>`

@@ -490,10 +490,17 @@ final class DisplayWorkspaceTest extends TestCase
         $this->withoutVite();
         config(['live_refresh.enabled' => false]);
         $render = fn () => app(WorkstationWorkspaceController::class)->show(request(), 3, app(WorkstationWorkspace::class))->getContent();
-        request()->query->set('preview', 'displays');
         $this->app['env'] = 'staging';
+        $this->assertStringNotContainsString('Preview 9 displays', $render());
+        request()->query->set('preview', 'displays');
         $this->assertStringNotContainsString('simulated displays', $render());
         DB::table('roles')->where('id', 1)->update(['name' => 'admin']);
+        request()->query->remove('preview');
+        $overview = $render();
+        $this->assertStringContainsString('Preview 9 displays', $overview);
+        $this->assertStringContainsString(route('lum.workstation.show', ['id' => 3, 'preview' => 'displays']), $overview);
+        $this->assertStringNotContainsString('simulated displays', $overview);
+        request()->query->set('preview', 'displays');
         $html = $render();
         $this->assertStringContainsString('9 simulated displays', $html);
         $this->assertStringContainsString('Exit preview', $html);
@@ -503,7 +510,9 @@ final class DisplayWorkspaceTest extends TestCase
         $this->assertStringNotContainsString('<a class="ws-display"', $html);
         $this->assertSame(1, DB::table('displays')->count());
         $this->app['env'] = 'production';
-        $this->assertStringNotContainsString('simulated displays', $render());
+        $production = $render();
+        $this->assertStringNotContainsString('simulated displays', $production);
+        $this->assertStringNotContainsString('Preview 9 displays', $production);
     }
 
     public function test_workstation_page_requires_persisted_scope_even_for_a_stale_super_session(): void
