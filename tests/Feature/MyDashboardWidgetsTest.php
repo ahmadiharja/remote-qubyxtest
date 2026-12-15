@@ -555,6 +555,55 @@ class MyDashboardWidgetsTest extends TestCase
         } finally { \Carbon\CarbonImmutable::setTestNow(); }
     }
 
+    public function test_schedule_widget_keeps_confirmed_perfectlum_measurements_pending_until_the_result_window_ends(): void
+    {
+        $this->scheduledTaskFixtures();
+        Schema::table('workstations', fn (Blueprint $t) => $t->string('app')->nullable());
+        Schema::table('tasks', fn (Blueprint $t) => $t->boolean('sync')->default(false));
+        Schema::create('native_task_deliveries', function (Blueprint $t) {
+            $t->unsignedInteger('task_id')->primary();
+            $t->timestamp('observed_at')->nullable();
+        });
+        $now = \Carbon\CarbonImmutable::parse('2026-10-14 03:00:00', 'UTC');
+        \Carbon\CarbonImmutable::setTestNow($now);
+        try {
+            DB::table('workstations')->where('id', 111)->update(['app' => 'PerfectLum 4 for Vendor']);
+            foreach ([1 => 'cal', 2 => 'awl', 3 => 'con', 4 => 'dtp'] as $id => $type) {
+                DB::table('tasks')->insert([
+                    'id' => $id, 'display_id' => 1, 'type' => $type,
+                    'nextrun' => $now->subMinutes(20)->addSecond()->timestamp, 'sync' => $id !== 3,
+                ]);
+                DB::table('native_task_deliveries')->insert([
+                    'task_id' => $id, 'observed_at' => $id === 2 ? null : $now->subHour(),
+                ]);
+            }
+            $this->controller()->widgets($this->request(1, 'POST', [
+                'operation' => 'create', 'widget' => 'scheduled_tasks', 'workstation_id' => 111,
+            ]));
+            $read = fn () => collect($this->controller()->index($this->request(1))->getData()['widgets'])
+                ->firstWhere('key', 'scheduled_tasks')['data']['scheduledTasks'];
+            $summary = $read();
+            $this->assertSame(4, $summary['total']);
+            $this->assertSame(3, $summary['counts']['overdue']);
+            $this->assertSame(1, $summary['counts']['awaiting']);
+            $this->assertSame('awaiting', collect($summary['rows'])->firstWhere('id', 1)['state']);
+            $viewData = ['data' => ['scheduledTasks' => $summary], 'canWrite' => false];
+            $this->view('operations.partials.scheduled-task-widget', $viewData)
+                ->assertSee('Awaiting result')->assertSee('data-task-count="awaiting"', false);
+            $this->view('operations.partials.widget-detail', $viewData + [
+                'widget' => ['key' => 'scheduled_tasks'], 'scopeLabel' => 'Workstation', 'timezone' => 'UTC',
+            ])->assertSee('Awaiting result');
+
+            DB::table('workstations')->where('id', 111)->update(['app' => 'PerfectChroma']);
+            $this->assertSame(4, $read()['counts']['overdue']);
+            DB::table('workstations')->where('id', 111)->update(['app' => 'PerfectLum']);
+            \Carbon\CarbonImmutable::setTestNow($now->addSecond());
+            $this->assertSame(4, $read()['counts']['overdue']);
+        } finally {
+            \Carbon\CarbonImmutable::setTestNow();
+        }
+    }
+
     public function test_schedule_widget_counts_all_tasks_but_limits_preview_and_converts_missing_due_in_facility_time(): void
     {
         $this->scheduledTaskFixtures();

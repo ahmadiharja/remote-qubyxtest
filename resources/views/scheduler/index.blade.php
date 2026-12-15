@@ -1476,16 +1476,21 @@
 
 <div x-data="schedulerCalendarEventModal()"
     x-init="mount($root)"
-    @scheduler-event.window="openFromEvent($event.detail)"
-    class="hidden">
+    @scheduler-event.window="if ($event.detail?.statusKey) openFromEvent($event.detail)"
+    @keydown.escape.window="if (open) close()"
+    x-cloak>
     <div x-show="open" x-cloak class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" style="z-index: 49990;"></div>
     <div x-show="open" x-cloak class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 50000;">
         <div @click.away="close()"
-            class="w-full max-w-xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.18)]">
+            class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[2rem] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.18)]">
             <div class="border-b border-slate-200 px-6 py-5">
-                <p class="text-[11px] font-black uppercase tracking-[0.24em] text-slate-400">{{ __('Task Detail') }}</p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] font-black uppercase tracking-[0.24em] text-slate-400">{{ __('Task Detail') }}</p>
+                    <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-bold"
+                        :class="resultToneClass(event?.statusTone)" x-text="event?.statusLabel"></span>
+                </div>
                 <h3 class="mt-2 text-2xl font-bold tracking-tight text-slate-900" x-text="event?.title || '-'"></h3>
-                <p class="mt-1 text-sm text-slate-500" x-text="event?.subtitle || '-'"></p>
+                <p x-show="event?.statusNote" class="mt-2 text-sm text-slate-600" x-text="event?.statusNote"></p>
             </div>
             <div class="grid grid-cols-1 gap-4 px-6 py-5 md:grid-cols-2">
                 <div class="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-4">
@@ -1513,7 +1518,7 @@
                 <div class="rounded-[1.5rem] border border-slate-200 bg-slate-50 px-5 py-4">
                     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                         <div>
-                            <p class="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">{{ __('Latest Synced Result') }}</p>
+                            <p class="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">{{ __('Latest report for this schedule') }}</p>
                             <template x-if="event?.historySummary">
                                 <div class="mt-2 space-y-2">
                                     <div class="flex flex-wrap items-center gap-2">
@@ -1526,7 +1531,7 @@
                                 </div>
                             </template>
                             <template x-if="!event?.historySummary">
-                                <p class="mt-2 text-sm text-slate-500">{{ __('No synced result has been recorded for this display yet.') }}</p>
+                                <p class="mt-2 text-sm text-slate-500">{{ __('No report is linked to this schedule yet.') }}</p>
                             </template>
                         </div>
                         <div class="flex flex-wrap gap-2">
@@ -1647,6 +1652,7 @@
                     success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
                     danger: 'border-rose-200 bg-rose-50 text-rose-700',
                     warning: 'border-amber-200 bg-amber-50 text-amber-700',
+                    info: 'border-sky-200 bg-sky-50 text-sky-700',
                     neutral: 'border-slate-200 bg-white text-slate-700',
                 }[tone || 'neutral'] || 'border-slate-200 bg-white text-slate-700';
             },

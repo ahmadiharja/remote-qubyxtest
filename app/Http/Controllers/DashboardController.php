@@ -129,7 +129,7 @@ class DashboardController extends Controller
 
         return \Carbon\Carbon::createFromTimestampUTC($lastRun)
             ->setTimezone(ViewerClock::timezone($record->fac_timezone ?: 'UTC'))
-            ->format('d M Y H:i');
+            ->format(TaskSyncPresentation::isMeasurement($record) ? 'd M Y H:i:s' : 'd M Y H:i');
     }
 
     protected function resolveTaskTypeLabel(?string $taskTypeKey, ?string $taskName, ?string $recordType = null): string
@@ -1126,6 +1126,8 @@ class DashboardController extends Controller
             ->get([
                 DB::raw("'task' as record_type"), 'tasks.id', 'tasks.display_id',
                 'tasks.type as task_type_key', 'tasks.schtype', 'tasks.lastrun', 'tasks.nextrun',
+                'tasks.sync',
+                DB::raw('(SELECT observed_at FROM native_task_deliveries WHERE task_id = tasks.id AND display_id = tasks.display_id) as delivery_observed_at'),
                 'task_types.title as task_name', 'schedule_types.title as schedule_name',
                 'tasks.startdate', 'tasks.starttime',
                 'displays.manufacturer', 'displays.model', 'displays.serial', 'displays.workstation_id',
@@ -1204,6 +1206,7 @@ class DashboardController extends Controller
         $total = $withoutTotal ? null : $rows->count();
         $rows = $rows->slice($offset, $limit)->values();
 
+        TaskSyncPresentation::markPerfectLum($rows);
         $formattedData = $rows->map(function ($record) use ($nowTimestamp) {
             $mfg = $record->manufacturer ?? '';
             $mod = $record->model ?? '';
@@ -1231,6 +1234,12 @@ class DashboardController extends Controller
 
             $dueColor = $isPast ? 'danger' : ($isToday ? 'warning' : 'success');
             $status = $isPast ? 'Overdue' : ($isToday ? 'Today' : 'Upcoming');
+            if (TaskSyncPresentation::awaitingResult($record, $dueAtTimestamp, $nowTimestamp)) {
+                $status = 'Awaiting result';
+                $dueColor = 'info';
+                $isPast = false;
+                $diffForHumans = '';
+            }
 
             return [
                 'id'         => $record->id,
@@ -2684,6 +2693,7 @@ class DashboardController extends Controller
             $rows = $rowsQuery->offset($offset)->limit($limit)->get();
         }
 
+        TaskSyncPresentation::markPerfectLum($rows);
         $origins=$sources->forRows($rows);
         $data = $rows->map(function($r) use($origins,$sources) {
             $displayTimezone = ViewerClock::timezone($r->fac_timezone ?: 'UTC');
@@ -2695,6 +2705,7 @@ class DashboardController extends Controller
             $lastExecutionFormatted = $information['lastRun'] ? $this->formatSchedulerLastExecutionAt($r) : 'Never';
             $isPast = $information['current']['key'] === 'due';
             $isSoon = $ts && !$isPast && $ts <= now()->addDays(7)->timestamp;
+            $awaiting = $information['current']['key'] === 'awaiting';
             $derivedStatus = $this->resolveSchedulerStatus($r, $ts, $isPast, $information);
             $enabled = (bool) ($r->activation_known ?? true) && ((int) ($r->disabled ?? 0) !== 1) && ((int) ($r->deleted ?? 0) !== 1);
             return [
@@ -2715,7 +2726,7 @@ class DashboardController extends Controller
                 'information' => $information,
                 'createdAt'   => $createdFormatted,
                 'dueAt'       => $dueFormatted,
-                'dueColor'    => !$enabled ? 'neutral' : ($isPast ? 'danger' : ($isSoon ? 'warning' : 'neutral')),
+                'dueColor'    => $awaiting ? 'info' : (!$enabled ? 'neutral' : ($isPast ? 'danger' : ($isSoon ? 'warning' : 'neutral'))),
                 'isOverdue'   => $enabled && $isPast,
                 'status'      => $derivedStatus['label'],
                 'statusColor' => $derivedStatus['tone'],
@@ -2797,6 +2808,7 @@ class DashboardController extends Controller
               ->select([
                   DB::raw("'task' as record_type"),
                   'tasks.id',
+                  'tasks.type as task_type_key',
                   'tasks.display_id',
                   'workstations.id as ws_id',
                   'workgroups.id as wg_id',
@@ -2870,6 +2882,7 @@ class DashboardController extends Controller
         }
 
         $canManage = $scope->canWrite();
+        TaskSyncPresentation::markPerfectLum($rows);
         $sources = $canManage ? app(\App\Services\Operations\TaskScheduleSource::class)->forRows($rows) : [];
         $mode = app(\App\Services\Operations\FacilityQualityMode::class);
         $policyFacilities = $canManage && $mode->enabled()
@@ -2898,7 +2911,7 @@ class DashboardController extends Controller
                   'scheduleName' => $r->schedule_name ?: 'Manual',
                   'dueAt' => $dueAt,
                   'dueAtTs' => $ts ?: null,
-                  'dueColor' => $isInactive ? 'neutral' : ($isDue ? 'danger' : ($isSoon ? 'warning' : 'neutral')),
+                  'dueColor' => $information['current']['key'] === 'awaiting' ? 'info' : ($isInactive ? 'neutral' : ($isDue ? 'danger' : ($isSoon ? 'warning' : 'neutral'))),
                   'createdAt' => $r->created_at ? \Carbon\Carbon::parse($r->created_at, config('app.timezone'))->setTimezone($displayTimezone)->format('d M Y H:i') : 'Not recorded',
                   'createdBy' => $r->created_by_fullname ?: ($r->created_by_name ?: ($r->created_by_email ?: 'System')),
                   'information' => $information,

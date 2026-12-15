@@ -133,6 +133,7 @@
             'fail' => __('Fail'),
             'pass' => __('Pass'),
             'overdue' => __('Overdue'),
+            'awaitingResult' => __('Awaiting result'),
             'today' => __('Today'),
             'upcoming' => __('Upcoming'),
             'inService' => __('in service'),
@@ -166,6 +167,12 @@
 @include('tasks.delete_task_confirm_modal')
 
 <style>
+    .dashboard-table-badge[data-state="info"] { background:#eaf3ff; color:#245d99; }
+    #dashboard-task-detail-modal[data-urgency="info"] {
+        --task-tone:#245d99; --task-tint:#f1f7ff; --task-line:#cfdef1;
+        --task-card-start:#e1edfe; --task-card-end:#f1f7ff; --task-shape:#abcdf0;
+        --task-badge:#d6e8ff; --task-button-end:#3977b7;
+    }
     .dashboard-calibrate-card {
         border-radius: 12px;
         border: 1px solid #dce5ef;
@@ -2386,7 +2393,7 @@ function renderDashboardWorkstationCard(item) {
             taskName: row?.taskName || '-',
             scheduleName: row?.scheduleName || '-',
             dueAt: row?.dueAt || '-',
-            dueColor: row?.dueColor || '',
+            dueColor: row?.dueColor || row?.statusColor || '',
             displayId: Number(row?.displayId || 0),
             displayName: row?.displayName || '-',
             wsId: Number(row?.wsId || 0),
@@ -2593,6 +2600,7 @@ function renderDashboardWorkstationCard(item) {
     }
 
     function dashboardDueBadgeNative(color) {
+        if (color === 'info') return `<span class="dashboard-table-badge" data-state="info">${dashboardEscapeHtml(dashboardGridText.awaitingResult)}</span>`;
         if (color === 'danger') return `<span class="dashboard-table-badge" data-state="issue">${dashboardEscapeHtml(dashboardGridText.overdue)}</span>`;
         if (color === 'warning') return `<span class="dashboard-table-badge" data-state="due">${dashboardEscapeHtml(dashboardGridText.today)}</span>`;
         return `<span class="dashboard-table-badge" data-state="pass">${dashboardEscapeHtml(dashboardGridText.upcoming)}</span>`;
@@ -3133,14 +3141,15 @@ function renderDashboardWorkstationCard(item) {
         open(item, opener = document.activeElement) {
             if (!this.root || !this.panel) return;
             this.opener = opener;
-            this.root.dataset.urgency = item.dueColor === 'danger' ? 'danger' : (item.dueColor === 'warning' ? 'warning' : 'success');
+            const dueColor = item.dueColor || item.statusColor;
+            this.root.dataset.urgency = ['danger', 'warning', 'info'].includes(dueColor) ? dueColor : 'success';
             delete this.root.dataset.drawerOpen;
             document.getElementById('dashboard-task-title').textContent = item.taskName || 'Task detail';
             document.getElementById('dashboard-task-subtitle').textContent = item.taskName === 'Display Uniformity Check'
                 ? @json(__('Uniformity verification task')) : @json(__('Scheduled display task'));
             document.getElementById('dashboard-task-schedule').textContent = item.scheduleName || '-';
             document.getElementById('dashboard-task-due').textContent = item.dueAt || '-';
-            document.getElementById('dashboard-task-status').innerHTML = this.statusBadge(item.dueColor || '');
+            document.getElementById('dashboard-task-status').innerHTML = this.statusBadge(dueColor);
             document.getElementById('dashboard-task-display').textContent = item.displayName || '-';
             document.getElementById('dashboard-task-facility').textContent = item.facName || '-';
             document.getElementById('dashboard-task-workgroup').textContent = item.wgName || '-';
@@ -3503,7 +3512,7 @@ function renderDashboardWorkstationCard(item) {
                         </td>
                         <td class="text-center"><span class="dashboard-schedule-label">${dashboardEscapeHtml(item.scheduleName || '-')}</span></td>
                         <td class="text-center"><span class="dashboard-table-date" title="${dashboardEscapeHtml(item.dueAt || '-')}">${dashboardEscapeHtml(dashboardDisplayTimestamp(item.dueAt))}</span></td>
-                        <td class="text-center">${dashboardDueBadgeNative(item.dueColor)}</td>
+                        <td class="text-center">${dashboardDueBadgeNative(item.dueColor || item.statusColor)}</td>
                         <td class="text-center">
                             ${renderDashboardDueTaskActions(item)}
                         </td>

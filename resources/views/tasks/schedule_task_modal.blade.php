@@ -2013,22 +2013,56 @@
                     syncMobileRadioCards(form);
                 }
 
+                const submitButton = form.querySelector('.schedule-task-submit');
+                const disableVersion = form.elements.namedItem('disable_version');
+                const activation = form.elements.namedItem('activation_choice');
+                const scheduleValues = () => {
+                    const fields = new FormData(form);
+                    fields.delete('disabletask');
+                    fields.delete('activation_choice');
+                    return new URLSearchParams(fields).toString();
+                };
+                const originalSchedule = disableVersion && scheduleValues();
+                const disablingOnly = () => disableVersion
+                    && (activation ? activation.value === 'disabled' : !enableToggle.checked)
+                    && originalSchedule === scheduleValues();
+                if (disableVersion) {
+                    const hint = form.querySelector('.schedule-enable-copy small');
+                    const initialHint = hint.textContent;
+                    const updateAction = () => {
+                        const disable = disablingOnly();
+                        // An unchanged historical start must not block a disable-only action.
+                        submitButton.formNoValidate = disable;
+                        submitButton.textContent = disable ? @js(__('Disable Task')) : @js(__('Save Changes'));
+                        hint.textContent = disable ? @js(__('The schedule and past results will be kept.')) : initialHint;
+                    };
+                    form.addEventListener('change', updateAction);
+                    form.addEventListener('input', updateAction);
+                }
+
                 let submitting = false;
                 form.addEventListener('submit', async function (event) {
                     event.preventDefault();
                     if (submitting) return;
 
+                    const disable = disablingOnly();
                     const kind = currentScheduleTypeMeta(scheduleSelect?.value, form);
-                    if (kind === 'weekly' && form.querySelector('.schedule-weekly-options') && !form.querySelector('input[name="weekdays[]"]:checked')) {
+                    if (!disable && kind === 'weekly' && form.querySelector('.schedule-weekly-options') && !form.querySelector('input[name="weekdays[]"]:checked')) {
                         flash('failed', @js(__('Select at least one weekday.')));
                         return;
                     }
-                    if (kind === 'monthly' && form.querySelector('.schedule-monthly-options') && !form.querySelector('input[name="monthly[]"]:checked')) {
+                    if (!disable && kind === 'monthly' && form.querySelector('.schedule-monthly-options') && !form.querySelector('input[name="monthly[]"]:checked')) {
                         flash('failed', @js(__('Select at least one active month.')));
                         return;
                     }
 
-                    const submitButton = form.querySelector('.schedule-task-submit');
+                    const data = new FormData(form);
+                    if (disable) {
+                        for (const key of Array.from(data.keys())) {
+                            if (!['_token', 'id', 'disable_version'].includes(key)) data.delete(key);
+                        }
+                        data.set('task_action', 'disable');
+                    }
                     const originalLabel = submitButton?.textContent || '';
                     submitting = true;
                     if (submitButton) {
@@ -2040,7 +2074,7 @@
                         const response = await fetch(@json(url('update-task')), {
                             method: 'POST',
                             headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                            body: new FormData(form)
+                            body: data
                         });
                         const payload = await response.json();
                         if (!response.ok || !payload.success) {

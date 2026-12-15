@@ -3,11 +3,46 @@
 namespace App\Services\Operations;
 
 use App\Models\ScheduleType;
+use App\Models\Workstation;
+use App\Support\PerfectLumClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 /** Read-only UI states: delivery, schedule and last outcome are independent. */
 final class TaskSyncPresentation
 {
+    // Allow for measurement and the next client sync. CALTASKS has no start event.
+    private const RESULT_WINDOW_SECONDS = 20 * 60;
+
+    public static function markPerfectLum(Collection $rows): void
+    {
+        $ids = $rows->pluck('ws_id')->filter()->unique();
+        if ($ids->isEmpty() || !Schema::hasColumn('workstations', 'app')) return;
+
+        $stations = Workstation::query()->whereKey($ids->all());
+        PerfectLumClient::workstations($stations);
+        $lum = $stations->pluck('id')->flip();
+        foreach ($rows as $row) {
+            $row->perfectlum = $lum->has($row->ws_id ?? null);
+        }
+    }
+
+    public static function isMeasurement(object $row): bool
+    {
+        return !empty($row->perfectlum) && ($row->record_type ?? 'task') === 'task'
+            && in_array($row->task_type_key ?? $row->type ?? '', ['cal', 'awl', 'con', 'vwl'], true);
+    }
+
+    public static function awaitingResult(object $row, int $due, int $now): bool
+    {
+        return self::isMeasurement($row) && $due > 0 && $due <= $now && $now < $due + self::RESULT_WINDOW_SECONDS
+            && !empty($row->delivery_observed_at) && (int) ($row->sync ?? 0) === 1
+            && ($row->activation_known ?? true) && empty($row->disabled) && empty($row->deleted) && empty($row->deleted_at)
+            && (int) ($row->schedule_type_id ?? $row->schtype ?? -1) !== ScheduleType::STARTUP
+            && !self::completedOnce($row);
+    }
+
     public static function timezone(?string $value): string
     {
         try { new \DateTimeZone($value ?: 'UTC'); return $value ?: 'UTC'; }
@@ -103,10 +138,17 @@ final class TaskSyncPresentation
             : ($startup ? $state('startup', 'At client start-up', 'info')
             : (!$next ? $state('none', $last ? 'No next run' : 'Not reported', 'neutral')
             : ($next <= now()->timestamp ? $state('due', 'Overdue', 'danger') : $state('scheduled', 'Scheduled', 'neutral')))));
+        $awaiting = $schedule['key'] === 'due' && self::awaitingResult($row, $next, now()->timestamp);
+        if ($awaiting) $schedule = $state('awaiting', 'Awaiting result', 'info');
         $lastLabel = self::time($last, $tz, true);
         if ($inheritedResult) $lastLabel = null;
         if ($last && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($row->lastrun ?? ''))) {
             $lastLabel = CarbonImmutable::createFromTimestampUTC($last)->setTimezone($tz)->format('d M Y').' · time not reported';
+        }
+        $note = $inheritedResult ? 'The client supplied a previous display result; this schedule has not reported its own execution.' : null;
+        if ($awaiting) {
+            $until = self::time($next + self::RESULT_WINDOW_SECONDS, $tz, true);
+            $note = "The client received this task. Measurement progress is unavailable. If no result arrives by $until ($tz), the task will show as overdue.";
         }
         return [
             // The table shows one current state. Delivery and previous results remain in details.
@@ -115,7 +157,7 @@ final class TaskSyncPresentation
             'lastRun' => $lastLabel, 'nextRun' => (!$activationKnown || !$disabled) ? self::time($next, $tz, true) : null,
             'activation' => $activation, 'atStartup' => $startup,
             'activationKnown' => $activationKnown,
-            'executionNote' => $inheritedResult ? 'The client supplied a previous display result; this schedule has not reported its own execution.' : null,
+            'executionNote' => $note,
             'activationNote' => $activationKnown ? null : 'The client did not report whether Enable Task is on or off. A reported next run does not confirm that the task is enabled.',
             'timezone' => $tz,
         ];

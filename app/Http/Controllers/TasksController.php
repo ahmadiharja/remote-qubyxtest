@@ -372,6 +372,9 @@ class TasksController extends Controller
             'quickCalibration' => $request->boolean('quick_calibration'),
             'lockTaskType' => $lockTaskType,
             'rescheduleLite' => $request->boolean('reschedule_lite'),
+            'disableVersion' => $task->exists && !$task->deleted && !$task->deleted_at
+                && (!$task->disabled || !$task->activation_known) && $currentCompatibility['productVerified']
+                ? $this->disableVersion($task) : null,
             'minStartDate' => Carbon::now($formTimezone)->format('Y-m-d'),
             'formTimezone' => $formTimezone,
             'reportedNextRun' => $reportedNextRun,
@@ -394,10 +397,20 @@ class TasksController extends Controller
         }
 
         $id=$request->input('id');
-        $this->validate($request, [
-            'tasktype' => ['required', Rule::exists('task_types', 'key')->where('status', 1)],
-            'scheduletype' => ['required', 'integer', Rule::exists('schedule_types', 'client_id')],
-        ]);
+        $disableOnly = $request->input('task_action') === 'disable';
+        if ($disableOnly) {
+            // This action accepts no schedule edits, even if submitted outside the editor.
+            if (!filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+                || !is_string($request->input('disable_version'))
+                || $request->except(['_token', 'id', 'task_action', 'disable_version'])) {
+                return $this->taskValidationFailure($request, 'Disable the existing task separately from schedule edits.');
+            }
+        } else {
+            $this->validate($request, [
+                'tasktype' => ['required', Rule::exists('task_types', 'key')->where('status', 1)],
+                'scheduletype' => ['required', 'integer', Rule::exists('schedule_types', 'client_id')],
+            ]);
+        }
 
         if($id=='0')
         {
@@ -469,14 +482,16 @@ class TasksController extends Controller
             if (!$this->taskTargetIsAccessible($user, $task)) {
                 return response()->json(['success' => 0, 'message' => 'You do not have access to update this task.'], 403);
             }
-            $result = DB::transaction(function () use ($request, $user, $task) {
+            $result = DB::transaction(function () use ($request, $user, $task, $disableOnly) {
                 DB::table('workstations')->where('id', $task->display?->workstation_id)->lockForUpdate()->first();
-                $fresh = Task::query()->whereKey($task->id)->firstOrFail();
+                $fresh = Task::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
                 if (!$this->taskTargetIsAccessible($user, $fresh)) {
                     return response()->json(['success' => 0, 'message' => 'You do not have access to update this task.'], 403);
                 }
                 if ($blocked = app(\App\Services\Operations\TaskScheduleSource::class)->blockedResponse($fresh)) return $blocked;
-                if ($blocked = app(\App\Services\Operations\TaskScheduleSource::class)->newScheduleConflict([(int)$fresh->display_id],(string)$request->input('tasktype'),(int)$fresh->id)) return $blocked;
+                $type = $disableOnly ? (string) $fresh->type : (string) $request->input('tasktype');
+                if ($blocked = app(\App\Services\Operations\TaskScheduleSource::class)->newScheduleConflict([(int)$fresh->display_id],$type,(int)$fresh->id)) return $blocked;
+                if ($disableOnly) return $this->disableTaskOnly($request, $fresh);
                 if ($message = $this->validateStartDateNotPast($request, [], $fresh)) {
                     return $this->taskValidationFailure($request, $message);
                 }
@@ -553,11 +568,50 @@ class TasksController extends Controller
         return null;
     }
 
-    private function setTask($task, $request)
+    private function disableVersion(Task $task): string
+    {
+        // A new execution or client receipt is not a competing schedule edit.
+        $fields = ['id', 'display_id', 'type', 'testpattern', 'schtype', 'startdate', 'starttime', 'dayofmonth',
+            'daysofweek', 'everynday', 'everynweek', 'monthes', 'nthflag', 'weekofmonth', 'disabled', 'activation_known'];
+        $definition = array_intersect_key($task->getRawOriginal(), array_flip($fields));
+        $definition['workstation_id'] = $task->display?->workstation_id;
+        return hash('sha256', json_encode($definition, JSON_THROW_ON_ERROR));
+    }
+
+    private function disableTaskOnly(Request $request, Task $task)
+    {
+        $this->assertManualSchedulingAllowed($task);
+        $scope = \App\Services\Operations\ScopeAccess::fromRequest($request);
+        $scope->authorizeWrite();
+        $displayId = (int) $task->display_id;
+        if ($task->deleted || $task->deleted_at || !$scope->displays()->whereKey($displayId)->exists()
+            || !app(\App\Services\Operations\NativeTaskCapabilities::class)->manualCatalogsForDisplays([$displayId])['productVerified']) {
+            return $this->taskValidationFailure($request, 'This PerfectLum task is no longer available.', [], 403);
+        }
+        if (($task->activation_known && $task->disabled)
+            || !hash_equals($this->disableVersion($task), $request->input('disable_version'))) {
+            return $this->taskValidationFailure($request, 'This schedule changed. Reopen the task before disabling it.', [], 409);
+        }
+
+        $task->disabled = 1;
+        $task->activation_known = 1;
+        $task->nextrun = 0;
+        $task->sync = 0;
+        $task->updated_at = now();
+        $task->save();
+        return null;
+    }
+
+    private function assertManualSchedulingAllowed(Task $task): void
     {
         $modeFacility=(int)$task->display?->workstation?->workgroup?->facility_id;
         abort_if(app(\App\Services\Operations\FacilityQualityMode::class)->enabled()
             && app(\App\Services\Operations\FacilityQualityMode::class)->policy($modeFacility),409,'Manual scheduling is disabled in Policy mode.');
+    }
+
+    private function setTask($task, $request)
+    {
+        $this->assertManualSchedulingAllowed($task);
 
         if ($task->exists && !(bool) ($task->activation_known ?? true)) {
             $request->validate(['activation_choice' => ['required', 'in:enabled,disabled']]);

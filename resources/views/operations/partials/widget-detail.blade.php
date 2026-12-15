@@ -1,6 +1,6 @@
 @php
  $resultLabels=['pass'=>'Passed','failed'=>'Failed','run_error'=>'Run error','no_result'=>'No result','not_applicable'=>'Not applicable','skipped'=>'Skipped','canceled'=>'Cancelled','excluded'=>'Excluded','unknown'=>'Not reported'];
- $scheduleLabels=['on_time'=>'Upcoming','due_today'=>'Due today','overdue'=>'Overdue','no_schedule'=>'No schedule','completed'=>'Completed','not_applicable'=>'Not applicable'];
+ $scheduleLabels=['on_time'=>'Upcoming','due_today'=>'Due today','awaiting'=>'Awaiting result','overdue'=>'Overdue','no_schedule'=>'No schedule','completed'=>'Completed','not_applicable'=>'Not applicable'];
 @endphp
 <div class="md-detail-intro"><p>{{ $scopeLabel }}</p><small>{{ $timezone }}</small></div>
 @if(in_array($widget['key'],['workstation_status','display_status'],true))
@@ -31,7 +31,7 @@
 @elseif($widget['key']==='scheduled_tasks')
  <p>{{ __('Pending tasks, earliest due first. Up to 8 shown.') }}</p>
  <table class="md-detail-table"><thead><tr><th>{{ __('Task / Display') }}</th><th>{{ __('Due date') }}</th><th>{{ __('Status') }}</th></tr></thead><tbody>
- @forelse($data['scheduledTasks']['rows'] as $task)<tr><td>@if($canWrite)<a href="{{ $task['url'] }}">{{ __($task['name']) }}</a>@else{{ __($task['name']) }}@endif<small>{{ $task['display'] }} · {{ $task['serial'] }}</small></td><td>{{ $task['due_label'] }}</td><td>{{ __($scheduleLabels[$task['state']] ?? 'Upcoming') }}</td></tr>@empty<tr><td colspan="3">{{ __('No pending scheduled tasks.') }}</td></tr>@endforelse
+ @forelse($data['scheduledTasks']['rows'] as $task)<tr><td>@if($canWrite)<a href="{{ $task['url'] }}">{{ __($task['name']) }}</a>@else{{ __($task['name']) }}@endif<small>{{ $task['display'] }} · {{ $task['serial'] }}</small></td><td>{{ $task['due_label'] }}</td><td @class(['text-sky-700' => $task['state'] === 'awaiting'])>{{ __($scheduleLabels[$task['state']] ?? 'Upcoming') }}</td></tr>@empty<tr><td colspan="3">{{ __('No pending scheduled tasks.') }}</td></tr>@endforelse
  </tbody></table>
 @else
  <table class="md-detail-table"><thead><tr><th>{{ __('Display') }}</th><th>{{ __('QA Test Results') }}</th><th>{{ __('QA Schedule by Display') }}</th><th>{{ __('Last Sync') }}</th></tr></thead><tbody>

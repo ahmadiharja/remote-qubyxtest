@@ -11,11 +11,20 @@ function normalizeEvent(event) {
     return {
         id: event.id,
         title: event.title,
+        statusKey: data.statusKey,
+        statusLabel: data.statusLabel,
+        statusNote: data.statusNote,
+        statusTone: data.statusTone,
+        scheduleLabel: data.scheduleLabel,
+        lastRunLabel: data.lastRunLabel,
+        historySummary: data.historySummary,
+        historyReportsUrl: data.historyReportsUrl,
+        displayCalibrationUrl: data.displayCalibrationUrl,
         subtitle: locationBits.join(' / ') || 'Remote calibration task',
         dateLabel: event.start
             ? event.start.toLocaleString()
             : '-',
-        badgeLabel: data.isqa ? 'QA Task' : 'Calibration Task',
+        badgeLabel: data.statusKey ? data.tasktype : (data.isqa ? 'QA Task' : 'Calibration Task'),
         badgeClass: className === 'event-red'
             ? 'border-rose-200 bg-rose-50 text-rose-700'
             : className === 'event-green'
