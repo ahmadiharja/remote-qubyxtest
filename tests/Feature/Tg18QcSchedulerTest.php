@@ -463,6 +463,28 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertFalse($rows[0]['disabled']);
         $this->assertSame($wire['serverTaskId'],$rows[0]['serverTaskId']);
     }
+    #[\PHPUnit\Framework\Attributes\TestWith([3, 'con', 'Calibration Conformance (DICOM + CIE D65)'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([11, 'vwl', 'Display Luminance Conformance'])]
+    public function test_perfectlum_conformance_report_never_consumes_a_calibration_with_a_similar_title(int $type, string $keyExpected, string $name): void
+    {
+        Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
+        foreach (['vwl' => 'Display Luminance Conformance', 'con' => 'Calibration Conformance', 'cal' => 'Calibration'] as $key => $title) {
+            DB::table('task_types')->insert(['key' => $key, 'title' => $title, 'client_id' => ['vwl' => 100, 'cal' => 0, 'con' => 1][$key], 'ord' => 1, 'status' => 1]);
+            DB::table('tasks')->insert(['display_id' => 1111, 'type' => $key, 'schtype' => 1,
+                'lastrun' => 0, 'nextrun' => now()->timestamp, 'disabled' => 0, 'deleted' => 0]);
+        }
+        $history = json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'), true)['HISTORY'][0];
+        $history['type'] = $type;
+        $history['name'] = $name;
+        $history['regulation'] = $history['classification'] = '';
+        $history['time'] = now()->addSeconds(30)->timestamp;
+        $this->sync('HISTORY', [$history]);
+        $this->sync('HISTORY', [$history]);
+        $this->assertSame(0, (int) DB::table('tasks')->where('type', 'cal')->value('lastrun'));
+        $this->assertSame((int) DB::table('tasks')->where('type', $keyExpected)->value('id'),
+            (int) DB::table('native_history_task_links')->sole()->task_id);
+    }
+
     public function test_history_retry_is_bound_to_one_task_and_updates_only_its_result(): void {
         $this->catalog(); $this->saveTask(); $this->saveTask();
         $history=json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'),true)['HISTORY'][0];
@@ -711,6 +733,30 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertNotNull($payload['lastSent']);
         $this->assertNull($payload['history']);
         $this->assertArrayNotHasKey('payload',$payload);
+    }
+
+    public function test_task_information_decodes_linked_report_in_facility_time_before_formatting_for_viewer(): void {
+        $this->catalog(); $this->saveTask();
+        $taskId = (int) DB::table('tasks')->value('id');
+        $history = json_decode(file_get_contents(__DIR__.'/../Fixtures/tg18-qc-simulated-history.json'), true)['HISTORY'][0];
+        $history['time'] = Carbon::parse('2026-10-14 14:00:10', 'UTC')->timestamp;
+        $history['header']['elements']['Software Version'] = 'PerfectLum 4.1.20.r2610123';
+        $history['header']['elements']['Date Report Created'] = '2026.10.14 14:00';
+        $this->sync('HISTORY', [$history]);
+
+        $request = $this->request([]);
+        $this->app->instance('request', $request);
+        $controller = new \App\Http\Controllers\TaskInformationController;
+        $presentation = app(\App\Services\Operations\TaskSyncPresentation::class);
+        $reportAt = fn () => $controller->show($request, 'task', $taskId, $presentation)->getData(true)['history']['at'];
+        $this->assertSame('14 Oct 2026, 14:00', $reportAt());
+
+        // Simulate the same report stored before wall-clock normalization.
+        DB::table('histories')->update(['time' => $history['time']]);
+        $this->assertSame('14 Oct 2026, 14:00', $reportAt());
+        $request->session()->put('id', 3); // Super user with UTC viewer clock.
+        $this->assertSame('14 Oct 2026, 07:00', $reportAt());
+        $this->assertSame($history['time'], (int) DB::table('histories')->value('time'));
     }
 
     public function test_task_information_enforces_persisted_facility_role_even_with_stale_super_session(): void {
