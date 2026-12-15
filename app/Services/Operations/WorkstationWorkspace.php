@@ -4,8 +4,10 @@ namespace App\Services\Operations;
 
 use App\Models\Display;
 use App\Models\Workstation;
+use App\Support\CalibrationSettings;
 use App\Support\DisplayConnectionStatus;
 use App\Support\PerfectLumClient;
+use App\Support\PerfectLumStagingControls;
 use App\Support\ViewerClock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +23,9 @@ final class WorkstationWorkspace
         private readonly NativePolicyResolver $policies,
     ) {}
 
-    public function forWorkstation(ScopeAccess $scope, int $id, bool $log = false): array
+    public function forWorkstation(ScopeAccess $scope, int $id, string $tab = 'overview'): array
     {
+        if (!in_array($tab, ['tasks', 'history', 'client', 'log'], true)) $tab = 'overview';
         $query = $scope->workstations();
         PerfectLumClient::workstations($query);
         $station = $query->with(['workgroup.facility', 'preferences' => fn ($q) => $q->whereIn('name', [
@@ -30,7 +33,8 @@ final class WorkstationWorkspace
             'DataBaseSynchronizationInterval_LastTime', 'Cal_license', 'QA_license', 'Credits',
         ])])->findOrFail($id);
         $facility = $station->workgroup->facility;
-        $timezone = ViewerClock::timezone($facility->timezone ?: 'UTC');
+        $sourceZone = TaskSyncPresentation::timezone($facility->timezone);
+        $timezone = ViewerClock::timezone($sourceZone);
         $canManage = $scope->canWrite();
         $connection = $this->connections->forWorkstation($station, timezone: $timezone);
         $prefs = $station->preferences->pluck('value', 'name');
@@ -39,16 +43,38 @@ final class WorkstationWorkspace
             ? TaskSyncPresentation::time($sync, $timezone) : null;
 
         $displays = $scope->displays(workstationId: $id)
-            ->with(['preferences' => fn ($q) => $q->whereIn('name', self::GPU_KEYS)])
+            ->with(['preferences' => fn ($q) => $q->whereIn('name', [...self::GPU_KEYS, 'exclude'])])
             ->orderBy('model')->orderBy('serial')->orderBy('id')->get();
         $displays->each(fn ($display) => $display->setRelation('workstation', $station));
-        $excluded = Display::testingExclusions()->whereIn('display_id', $displays->modelKeys())->pluck('display_id')->flip();
-        $rows = $log ? collect() : $this->qa->forDisplays($displays);
-        $events = $log ? $this->events($station, $displays, $timezone, $connection['lastContact'], $clientSync ? (int) $sync : null) : collect();
+        $excluded = $displays->filter(fn (Display $display) => $display->preferences->contains(
+            fn ($pref) => $pref->name === 'exclude' && CalibrationSettings::boolean($pref->value)
+        ))->pluck('id')->flip();
+        $displayNames = $displays->mapWithKeys(fn (Display $display) => [
+            $display->id => trim($display->manufacturer.' '.$display->model) ?: 'Display #'.$display->id,
+        ]);
+        // Workstation actions must respect the very same per-display gates as the display page.
+        $eligible = $displays->filter(fn (Display $display) => $display->active && !$excluded->has($display->id));
+        $mode = app(FacilityQualityMode::class);
+        $policyMode = $mode->enabled() && $mode->policy((int) $facility->id);
+        $app = trim((string) $station->app) ?: trim((string) $prefs->get('appname'));
+        $canSchedule = $canManage && $eligible->isNotEmpty() && !$policyMode && strcasecmp($app, 'PerfectLum') === 0;
+        $canCalibrate = $canSchedule && strcasecmp((string) $station->app, 'PerfectLum') === 0
+            && PerfectLumStagingControls::permits($station);
+
+        $rows = $tab === 'client' ? $this->qa->forDisplays($displays) : collect();
+        $tasks = in_array($tab, ['tasks', 'overview'], true)
+            ? app(WorkspaceTasks::class)->forDisplays($displays->modelKeys(), $id, (int) $facility->id, $sourceZone, $timezone, $tab === 'tasks')
+            : collect();
+        $upcoming = $tasks->whereIn('displayId', $eligible->modelKeys())->whereNotNull('dueTimestamp')->sortBy('dueTimestamp')->first();
+        [$history, $historyCount] = in_array($tab, ['overview', 'history'], true)
+            ? app(WorkspaceHistory::class)->forDisplays($displays->modelKeys(), $sourceZone, $timezone, $tab, pageSize: $tab === 'overview' ? 4 : 25)
+            : [collect(), 0];
+        $latestTests = $tab === 'overview' ? $this->latestTests($displays->modelKeys(), $sourceZone) : collect();
+        $events = $tab === 'log' ? $this->events($station, $displays, $timezone, $connection['lastContact'], $clientSync ? (int) $sync : null) : collect();
 
         $adapters = $prefs->only(self::GPU_KEYS)->values();
         foreach ($displays as $display) {
-            $adapters = $adapters->concat($display->preferences->pluck('value'));
+            $adapters = $adapters->concat($display->preferences->whereIn('name', self::GPU_KEYS)->pluck('value'));
         }
         $adapters = $adapters->map(fn ($value) => trim((string) $value))
             ->reject(fn ($value) => in_array($value, ['', '-', '0'], true))->unique()->implode(', ');
@@ -65,7 +91,7 @@ final class WorkstationWorkspace
             'Credits' => ctype_digit((string) $prefs->get('Credits')) ? $prefs->get('Credits') : null,
         ];
         $policies = [];
-        if (!$log) {
+        if ($tab === 'client') {
             foreach (['qa' => 'QA policy', 'calibration' => 'Calibration policy'] as $kind => $label) {
                 $policy = $this->policies->effectiveForWorkstation($station, $kind);
                 $policies[$label] = $policy ? $policy['policy_name'].' · '.match ($policy['scope_type']) {
@@ -78,7 +104,28 @@ final class WorkstationWorkspace
         }
         $version = $prefs->get('appversion');
         return compact('station', 'facility', 'timezone', 'canManage', 'connection', 'clientSync', 'version',
-            'facts', 'policies', 'rows', 'excluded', 'log', 'events');
+            'facts', 'policies', 'displays', 'rows', 'latestTests', 'excluded', 'tab', 'events', 'displayNames', 'tasks', 'upcoming',
+            'eligible', 'policyMode', 'canSchedule', 'canCalibrate', 'history', 'historyCount');
+    }
+
+    /** Latest completed measurement, independent of QA program credit or another screen's activity. */
+    private function latestTests(array $displayIds, string $sourceZone): Collection
+    {
+        if (!$displayIds) return collect();
+
+        $recent = DB::table('histories')->whereIn('display_id', $displayIds)->whereNull('deleted_at')
+            ->where('disabled', 0)->where('time', '>', 0)->whereIn('result', [2, 3]);
+        $bounds = (clone $recent)->groupBy('display_id')
+            ->selectRaw('display_id as screen_id, MAX(time) as latest_time');
+
+        // As in HistoryChronology, include the clock-offset window before ordering by the viewer timestamp.
+        return $recent->joinSub($bounds, 'bounds', 'bounds.screen_id', '=', 'histories.display_id')
+            ->whereRaw('histories.time + 172800 >= bounds.latest_time')
+            ->get(['histories.id', 'display_id', 'time', 'header', 'name', 'result'])
+            ->map(fn ($report) => [
+                'displayId' => $report->display_id, 'id' => $report->id, 'name' => $report->name,
+                'timestamp' => ViewerClock::historyTimestamp($report, $sourceZone), 'passed' => (int) $report->result === 2,
+            ])->sortBy([['timestamp', 'desc'], ['id', 'desc']])->unique('displayId')->keyBy('displayId');
     }
 
     private function events(Workstation $station, Collection $displays, string $timezone, ?int $lastContact, ?int $lastSync): Collection

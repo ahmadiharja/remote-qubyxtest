@@ -3,7 +3,9 @@ import '../../css/display-workspace.css';
 // Delegate once. The desktop shell can replace the workspace or refresh its data in place.
 const workspace = () => document.querySelector('.lum-display-workspace[data-display-id]');
 const showTasks = (page) => {
-    if (page?.isConnected) location.assign(page.dataset.tasksUrl);
+    if (page?.isConnected) {
+        window.Perfectlum.navigateDesktop(page.dataset.tasksUrl, { push: location.href !== page.dataset.tasksUrl });
+    }
 };
 
 document.addEventListener('click', event => {
@@ -39,5 +41,7 @@ window.addEventListener('display-record-saved', event => {
     if (page && Number(page.dataset.displayId) === Number(event.detail?.id)) page.dataset.changed = 'true';
 });
 window.addEventListener('hierarchy-closed', () => {
-    if (workspace()?.dataset.changed === 'true') location.reload();
+    if (workspace()?.dataset.changed === 'true') {
+        window.Perfectlum.navigateDesktop(location.href, { push: false, preserveScroll: true });
+    }
 });

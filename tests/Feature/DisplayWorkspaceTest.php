@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\DisplayWorkspaceController;
+use App\Http\Controllers\WorkstationWorkspaceController;
+use App\Models\Display;
 use App\Models\User;
 use App\Services\Operations\DisplayWorkspace;
 use App\Services\Operations\ScopeAccess;
+use App\Services\Operations\WorkstationWorkspace;
+use App\Support\ModalNavigation;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +90,22 @@ final class DisplayWorkspaceTest extends TestCase
         return app(DisplayWorkspace::class)->forDisplay(ScopeAccess::fromRequest(request()), 4, $tab);
     }
 
+    private function assertWorkspaceTabs(string $html, string $active, string $fourth): void
+    {
+        $document = new \DOMDocument();
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $links = '//nav[contains(concat(" ",normalize-space(@class)," "), " pl-folder-tabs ")]/a[@href]';
+        $labels = [];
+        foreach ($xpath->query($links) as $link) {
+            $labels[] = trim($link->textContent);
+        }
+        $this->assertSame(['Overview', 'Tasks & schedule', 'History', $fourth, 'Event log'], $labels);
+        $current = $xpath->query($links.'[@aria-current="page"]');
+        $this->assertCount(1, $current);
+        $this->assertSame($active, trim($current->item(0)->textContent));
+    }
+
     public function test_the_six_display_sections_render_real_data_without_caching_private_pages(): void
     {
         $this->withoutVite();
@@ -98,14 +118,71 @@ final class DisplayWorkspaceTest extends TestCase
         ]);
         DB::table('tasks')->insert(['id' => 2, 'display_id' => 4, 'type' => 'con', 'schtype' => 2, 'nextrun' => now()->addDay()->timestamp]);
         foreach ([
-            'overview' => 'Room verification', 'tasks' => 'Calibration Conformance', 'history' => 'Room verification',
-            'cal' => 'DICOM', 'asset' => 'Asset-234', 'log' => 'Workstation contact',
-        ] as $tab => $content) {
+            'overview' => ['Overview', 'Room verification'],
+            'tasks' => ['Tasks & schedule', 'Calibration Conformance'],
+            'history' => ['History', 'Room verification'],
+            'cal' => ['Display & asset', 'DICOM'],
+            'asset' => ['Display & asset', 'Asset-234'],
+            'log' => ['Event log', 'Workstation contact'],
+        ] as $tab => [$label, $content]) {
             request()->query->set('tab', $tab);
             $response = app(DisplayWorkspaceController::class)->show(request(), 4, app(DisplayWorkspace::class));
+            $html = $response->getContent();
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-            $this->assertStringContainsString('data-live-fragment="display-4-'.$tab.'"', $response->getContent());
-            $this->assertStringContainsString($content, $response->getContent());
+            $this->assertStringContainsString('data-live-fragment="display-4-'.$tab.'"', $html);
+            $this->assertStringContainsString($content, $html);
+            $this->assertWorkspaceTabs($html, $label, 'Display & asset');
+            if ($tab === 'overview') {
+                $this->assertStringContainsString(e(ModalNavigation::url('display', 4, 'settings')), $html);
+                $this->assertStringContainsString('data-pl-all-tasks', $html);
+                $this->assertStringContainsString('data-pl-add-task', $html);
+                $this->assertStringContainsString('data-ld-create="qa"', $html);
+            }
+        }
+    }
+
+    public function test_display_overview_separates_reported_device_health_from_connection_and_qa_results(): void
+    {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        Schema::table('displays', fn (Blueprint $t) => $t->integer('status')->nullable());
+        DB::table('histories')->insert([
+            'id' => 1, 'display_id' => 4, 'name' => 'Conformance', 'type' => 3, 'result' => 2, 'time' => now()->subHour()->timestamp,
+        ]);
+
+        foreach ([
+            [null, true, 'Not reported'],
+            [Display::STATUS_OK, true, 'Healthy'],
+            [Display::STATUS_FAILED, true, 'Live Device Alert'],
+            [Display::STATUS_FAILED, false, 'Last Reported Alert'],
+        ] as [$status, $connected, $expected]) {
+            DB::table('displays')->where('id', 4)->update(['status' => $status, 'connected' => $connected]);
+            $response = app(DisplayWorkspaceController::class)->show(request(), 4, app(DisplayWorkspace::class));
+            $page = $response->getOriginalContent()->getData();
+            $this->assertSame($expected, $page['health']['label']);
+            $this->assertSame($connected ? 'Online' : 'Offline', $page['connection']['label']);
+            $this->assertSame('Passed', $page['qa']['label']);
+            $html = $response->getContent();
+            $this->assertStringContainsString('Current Device Health', $html);
+            $this->assertStringContainsString($expected, $html);
+            $this->assertStringNotContainsString('data-pl-add-task', $html);
+            $this->assertStringNotContainsString('data-ld-create="qa"', $html);
+        }
+    }
+
+    public function test_monitor_illustration_uses_short_brand_marks_and_handles_missing_or_long_names(): void
+    {
+        foreach ([
+            ['AOC SPECTRUM', '24V2W1G5', 'AOC'],
+            [null, 'BOE P0218TV14NH2', 'BOE'],
+            ['EIZO', 'RX', 'EIZO'],
+            [null, 'ABC', ''],
+            ['Unknown', 'ABC', ''],
+            ['A very long display manufacturer name', 'ABC', ''],
+        ] as [$brand, $model, $expected]) {
+            $svg = new \DOMDocument();
+            $svg->loadXML(view('common.partials.lum-monitor', compact('brand', 'model'))->render(), LIBXML_NONET);
+            $this->assertSame($expected, $svg->getElementsByTagName('text')->item(0)?->textContent ?? '');
         }
     }
 
@@ -177,6 +254,8 @@ final class DisplayWorkspaceTest extends TestCase
         $history = $this->page('history')['history'];
         $this->assertSame('184.9 cd/m²', $history->first()['lmax']);
         $this->assertSame('3.4%', $history->first()['gsdf']);
+        $this->assertSame($history->first()['lmax'], $page['history']->first()['lmax']);
+        $this->assertSame($history->first()['gsdf'], $page['history']->first()['gsdf']);
         $this->assertTrue($this->page('log')['events']->contains('historyId', 10));
     }
 
@@ -313,8 +392,8 @@ final class DisplayWorkspaceTest extends TestCase
             ['display_id' => 4, 'name' => 'exclude', 'value' => 'true'],
         ]);
         DB::table('displays')->insert(['id' => 5, 'workstation_id' => 3, 'manufacturer' => 'AOC', 'model' => 'Retired display', 'serial' => 'XYZ', 'is_deleted' => true]);
-        $controller = app(\App\Http\Controllers\WorkstationWorkspaceController::class);
-        $workspace = app(\App\Services\Operations\WorkstationWorkspace::class);
+        $controller = app(WorkstationWorkspaceController::class);
+        $workspace = app(WorkstationWorkspace::class);
         $response = $controller->show(request(), 3, $workspace);
         $html = $response->getContent();
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
@@ -323,6 +402,8 @@ final class DisplayWorkspaceTest extends TestCase
         }
         $this->assertStringNotContainsString('never-render-this-key', $html);
         $this->assertStringNotContainsString('Retired display', $html);
+        $this->assertStringNotContainsString('data-ws-configure', $html);
+        $this->assertStringNotContainsString(e(ModalNavigation::url('workstation', 3, 'edit')), $html);
         $this->assertFalse($workspace->forWorkstation(ScopeAccess::fromRequest(request()), 3)['canManage']);
 
         DB::table('histories')->insert(['id' => 1, 'display_id' => 4, 'type' => 3, 'name' => 'Room verification', 'result' => 2, 'time' => now()->timestamp]);
@@ -333,12 +414,54 @@ final class DisplayWorkspaceTest extends TestCase
         $this->assertStringContainsString('modal_type=history', $log);
     }
 
+    public function test_workstation_tabs_show_only_attached_displays_and_configure_the_correct_workstation(): void
+    {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        DB::table('roles')->where('id', 1)->update(['name' => 'admin']);
+        DB::table('workstations')->insert(['id' => 6, 'workgroup_id' => 2, 'name' => 'Neighbour PC', 'app' => 'PerfectLum']);
+        DB::table('displays')->insert(['id' => 7, 'workstation_id' => 6, 'manufacturer' => 'BOE', 'model' => 'Neighbour monitor', 'serial' => 'XYZ']);
+        DB::table('workstation_preferences')->insert([
+            ['workstation_id' => 3, 'name' => 'VideoAdapterName', 'value' => 'Graphics ABC'],
+            ['workstation_id' => 3, 'name' => 'Cal_license', 'value' => 'never-render-this-key'],
+        ]);
+        foreach ([4 => 'Local report', 7 => 'Unrelated report'] as $id => $name) {
+            DB::table('histories')->insert(['id' => $id, 'display_id' => $id, 'type' => 3, 'name' => $name, 'result' => 2, 'time' => now()->subHour()->timestamp]);
+            DB::table('tasks')->insert(['id' => $id, 'display_id' => $id, 'type' => 'con', 'schtype' => 2, 'nextrun' => now()->addDay()->timestamp]);
+        }
+
+        foreach ([
+            'overview' => ['Overview', 'Local report'],
+            'tasks' => ['Tasks & schedule', 'Calibration Conformance'],
+            'history' => ['History', 'Local report'],
+            'client' => ['Client details', 'Graphics ABC'],
+            'log' => ['Event log', 'Local report'],
+        ] as $tab => [$label, $content]) {
+            request()->query->set('tab', $tab);
+            $response = app(WorkstationWorkspaceController::class)->show(request(), 3, app(WorkstationWorkspace::class));
+            $html = $response->getContent();
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $this->assertStringContainsString('data-live-fragment="workstation-3-'.$tab.'"', $html);
+            $this->assertWorkspaceTabs($html, $label, 'Client details');
+            $this->assertStringContainsString('data-ws-configure', $html);
+            $this->assertStringContainsString(e(ModalNavigation::url('workstation', 3, 'edit')), $html);
+            $this->assertStringContainsString($content, $html);
+            $this->assertStringNotContainsString('never-render-this-key', $html);
+            $this->assertStringNotContainsString('Neighbour monitor', $html);
+            $this->assertStringNotContainsString('Unrelated report', $html);
+            if ($tab === 'tasks') {
+                $this->assertStringContainsString('data-task-information="4"', $html);
+                $this->assertStringNotContainsString('data-task-information="7"', $html);
+            }
+        }
+    }
+
     public function test_workstation_page_requires_persisted_scope_even_for_a_stale_super_session(): void
     {
         DB::table('facilities')->insert(['id' => 5, 'name' => 'Other', 'timezone' => 'UTC']);
         DB::table('workgroups')->update(['facility_id' => 5]);
         $this->expectException(ModelNotFoundException::class);
-        app(\App\Services\Operations\WorkstationWorkspace::class)->forWorkstation(ScopeAccess::fromRequest(request()), 3);
+        app(WorkstationWorkspace::class)->forWorkstation(ScopeAccess::fromRequest(request()), 3);
     }
 
     public function test_offline_workstation_filter_uses_last_contact_before_paging_and_excludes_other_products(): void
@@ -366,6 +489,6 @@ final class DisplayWorkspaceTest extends TestCase
         DB::table('workstations')->update(['app' => 'PerfectChroma']);
         DB::table('workstation_preferences')->insert(['workstation_id' => 3, 'name' => 'appname', 'value' => 'PerfectLum']);
         $this->expectException(ModelNotFoundException::class);
-        app(\App\Services\Operations\WorkstationWorkspace::class)->forWorkstation(ScopeAccess::fromRequest(request()), 3);
+        app(WorkstationWorkspace::class)->forWorkstation(ScopeAccess::fromRequest(request()), 3);
     }
 }

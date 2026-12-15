@@ -108,7 +108,7 @@
             hasModal() {
                 return !!document.querySelector('[data-hierarchy-modal-root]');
             },
-            async load() {
+            async load({ quiet = false } = {}) {
                 if (this.hasModal()) {
                     return true;
                 }
@@ -136,6 +136,15 @@
                             scripts.forEach((script) => {
                                 const executable = document.createElement('script');
                                 Array.from(script.attributes).forEach((attr) => executable.setAttribute(attr.name, attr.value));
+                                if (document.body.classList.contains('theme-lum') && script.src && /workstation-(editor|settings-patch)\.js$/.test(new URL(script.src).pathname)) {
+                                    executable.async = false;
+                                    if (script.src.includes('workstation-editor.js')) {
+                                        this.editorReady = new Promise(resolve => {
+                                            executable.onload = () => resolve(true);
+                                            executable.onerror = () => resolve(false);
+                                        });
+                                    }
+                                }
                                 executable.textContent = script.textContent;
                                 document.body.appendChild(executable);
                             });
@@ -157,6 +166,7 @@
                         });
                 }
 
+                if (quiet) return this.promise;
                 if (!this.loadingShell || this.loadingShell.cancelled) {
                     this.loadingShell = window.PerfectlumLoading?.pane?.({ type: 'detail', label: @json(__('Loading details…')) });
                 }
@@ -188,9 +198,9 @@
                 // Avoid reopening an auto-launched bookmark each time the user goes back.
                 if (current.searchParams.get('modal_type') === 'workstation'
                     && Number(current.searchParams.get('modal_id')) === Number(target.id)) {
-                    window.location.replace(url);
+                    window.Perfectlum.navigateDesktop(url.href, { push: false, replace: true });
                 } else {
-                    window.location.assign(url);
+                    window.Perfectlum.navigateDesktop(url.href);
                 }
                 return;
             }
@@ -200,7 +210,7 @@
                 event.stopImmediatePropagation();
                 const url = new URL(@js(url('/displays')) + '/' + Number(target.id));
                 if (target.tab === 'history') url.searchParams.set('tab', 'history');
-                window.location.assign(url);
+                window.Perfectlum.navigateDesktop(url.href);
                 return;
             }
             const loader = window.PerfectlumHierarchyModalLoader;
