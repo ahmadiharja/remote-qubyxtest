@@ -11,7 +11,7 @@ final class EventRecorder
     private const INTEGER_KEYS = [
         'facility_id', 'workgroup_id', 'workstation_id', 'display_id', 'task_id',
         'policy_id', 'policy_version', 'assignment_id', 'incident_id', 'action_id',
-        'affected_count', 'attempt_count', 'revision',
+        'affected_count', 'attempt_count', 'revision', 'previous_display_run',
     ];
 
     private const BOOLEAN_KEYS = ['supported', 'confirmed', 'online'];

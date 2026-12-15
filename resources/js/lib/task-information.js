@@ -79,9 +79,11 @@ async function load(options = {}) {
             ${fact('Schedule type', data.scheduleName)}${fact('Enabled state', data.states.activation?.label)}
             ${fact('Configured start', data.states.atStartup ? 'Not applicable' : data.startsAt)}
             ${fact(data.states.current?.key === 'awaiting' ? 'Due at' : (data.states.activationKnown ? 'Next run' : 'Client-reported next run'), data.states.atStartup ? 'At client start-up' : data.states.nextRun, 'No next run reported')}
-            ${fact('Last execution', data.states.lastRunExact || data.states.lastRun, 'Never reported')}
+            ${fact(data.states.clientLastExecution ? 'Task execution' : 'Last execution', data.states.lastRunExact || data.states.lastRun, 'Never reported')}
+            ${data.states.clientLastExecution ? fact('Client Last Execution', data.states.clientLastExecution) : ''}
             <div><dt>Last result</dt><dd>${badge(execution)}</dd></div>
         </dl><p class="sync-help">Next run uses the latest task state received by the server. The client does not report a reason for reminder changes.</p></section>
+        ${data.states.clientLastExecution ? '<p class="sync-help" role="note">PerfectLum reported a time before this task was created. It belongs to an earlier display measurement.</p>' : ''}
         ${data.states.executionNote ? `<p class="sync-help" role="note">${escape(data.states.executionNote)}</p>` : ''}
         <section class="sync-detail-section"><h3>Client communication</h3>
         <p class="sync-help">${badge(delivery)} ${escape(deliveryHelp)}</p><dl class="sync-facts">

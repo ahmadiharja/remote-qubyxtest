@@ -39,6 +39,12 @@ final class TaskInformationController extends Controller
         if (TaskSyncPresentation::isMeasurement($row) && $states['lastRun']) {
             $states['lastRunExact'] = \Carbon\CarbonImmutable::createFromTimestampUTC((int) $row->lastrun)
                 ->setTimezone($tz)->format('d M Y, H:i:s');
+        } elseif (TaskSyncPresentation::isMeasurement($row) && $receipt?->observed_at && $row->user_id) {
+            $previous = \App\Services\Operations\PerfectLumPreviousRun::forTask($row);
+            if ($previous) {
+                $states['clientLastExecution'] = \Carbon\CarbonImmutable::createFromTimestampUTC($previous)
+                    ->setTimezone($tz)->format('d M Y, H:i:s');
+            }
         }
         $history = $qa ? null : DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
             ->where('l.task_id', $id)->where('h.display_id', $row->display_id)->where('h.disabled', 0)->whereNull('h.deleted_at')
