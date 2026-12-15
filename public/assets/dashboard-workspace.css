@@ -39,7 +39,7 @@ body.theme-lum .dashboard-overview { display:flex; flex-direction:column; gap:0!
 .lum-fleet-metrics [data-tone=danger] small::before { background:#d42a2d; }
 .lum-fleet-metrics [data-tone=success] small::before { background:#00a700; }
 .lum-fleet-metrics [data-tone=warning] small::before { background:#e48200; }
-.lum-fleet-metrics small::after { content:""; flex:none; width:14px; height:14px; background:center / contain no-repeat url('/images/dashboard/card-arrow.svg'); }
+.lum-fleet-metrics small::after { content:""; flex:none; width:14px; height:14px; background:center / contain no-repeat url('../images/dashboard/card-arrow.svg'); }
 .lum-fleet-metrics>:hover small { color:#095bb3; text-decoration:underline; text-underline-offset:3px; }
 .lum-fleet-grid { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:12px; }
 .lum-fleet-action { display:grid; align-content:start; gap:12px; min-width:0; }
