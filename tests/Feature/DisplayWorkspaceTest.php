@@ -132,6 +132,12 @@ final class DisplayWorkspaceTest extends TestCase
             $this->assertStringContainsString('data-live-fragment="display-4-'.$tab.'"', $html);
             $this->assertStringContainsString($content, $html);
             $this->assertWorkspaceTabs($html, $label, 'Display & asset');
+            $this->assertStringContainsString('class="ld-back-list" href="'.route('displays.management').'"', $html);
+            if ($tab === 'asset') {
+                foreach (['ld-asset-summary', 'Display details', 'Asset record', 'Daily usage', 'Inventory number', 'Warranty end'] as $field) {
+                    $this->assertStringContainsString($field, $html);
+                }
+            }
             if ($tab === 'overview') {
                 $this->assertStringContainsString(e(ModalNavigation::url('display', 4, 'settings')), $html);
                 $this->assertStringContainsString('data-pl-all-tasks', $html);
@@ -459,6 +465,45 @@ final class DisplayWorkspaceTest extends TestCase
                 $this->assertStringNotContainsString('data-task-information="7"', $html);
             }
         }
+    }
+
+    public function test_workstation_shows_carousel_only_for_three_or_more_attached_monitors(): void
+    {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        $render = fn () => app(WorkstationWorkspaceController::class)->show(request(), 3, app(WorkstationWorkspace::class))->getContent();
+        foreach (range(1, 5) as $n) {
+            if ($n > 1) {
+                DB::table('displays')->insert(['workstation_id' => 3, 'manufacturer' => 'BOE', 'model' => 'Panel', 'serial' => 'SN-'.$n]);
+            }
+            $html = $render();
+            $this->assertStringContainsString('class="ld-back-list" href="'.route('workstations.management').'"', $html);
+            $this->assertSame($n, substr_count($html, '<a class="ws-display"'));
+            $this->assertSame($n > 2, str_contains($html, 'class="ws-slide-next"'));
+            $this->assertSame($n > 2, str_contains($html, 'class="ws-slide-prev"'));
+            $this->assertStringNotContainsString('simulated displays', $html);
+        }
+    }
+
+    public function test_staging_preview_requires_write_access_and_never_adds_clickable_devices_or_records(): void
+    {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        $render = fn () => app(WorkstationWorkspaceController::class)->show(request(), 3, app(WorkstationWorkspace::class))->getContent();
+        request()->query->set('preview', 'displays');
+        $this->app['env'] = 'staging';
+        $this->assertStringNotContainsString('simulated displays', $render());
+        DB::table('roles')->where('id', 1)->update(['name' => 'admin']);
+        $html = $render();
+        $this->assertStringContainsString('9 simulated displays', $html);
+        $this->assertStringContainsString('Exit preview', $html);
+        $this->assertStringNotContainsString('data-ws-target=', $html);
+        $this->assertStringNotContainsString('data-ws-configure', $html);
+        $this->assertSame(9, substr_count($html, 'data-screen="demo-'));
+        $this->assertStringNotContainsString('<a class="ws-display"', $html);
+        $this->assertSame(1, DB::table('displays')->count());
+        $this->app['env'] = 'production';
+        $this->assertStringNotContainsString('simulated displays', $render());
     }
 
     public function test_workstation_page_requires_persisted_scope_even_for_a_stale_super_session(): void

@@ -16,7 +16,10 @@
         <div class="ld-identity">
             <div class="ld-id">
                 <nav class="ld-path" aria-label="{{ __('Workstation location') }}">
-                    <a href="{{ route('workstations.management') }}">{{ __('Workstations') }}</a>
+                    <a class="ld-back-list" href="{{ route('workstations.management') }}"
+                       aria-label="{{ __('Back to Workstations') }}" title="{{ __('Back to Workstations') }}">
+                        <i data-lucide="chevron-left" aria-hidden="true"></i>{{ __('Workstations') }}
+                    </a>
                     <i data-lucide="chevron-right"></i>
                     <a href="{{ \App\Support\ModalNavigation::url('facility', $facility->id) }}">{{ $facility->name }}</a>
                     <i data-lucide="chevron-right"></i>
@@ -35,14 +38,14 @@
             </div>
             <div class="ld-actions">
                 <div class="ld-group">
-                    @if($canManage)
+                    @if($canManage && !$previewScreens)
                         <a class="ld-btn" data-ws-configure href="{{ \App\Support\ModalNavigation::url('workstation', $station->id, 'edit') }}">
                             <i data-lucide="sliders-horizontal"></i>{{ __('Configure') }}
                         </a>
                     @endif
                     <a class="ld-btn" href="{{ $reportsUrl }}">{{ __('Reports') }} <i data-lucide="files"></i></a>
                 </div>
-                @if($canSchedule)
+                @if($canSchedule && !$previewScreens)
                     <div class="ld-group">
                         @if($canCalibrate)
                             <button type="button" class="ld-btn" data-ws-action="calibrate"
@@ -82,7 +85,7 @@
     @if($tab === 'overview')
         @include('common.partials.lum-all-tasks', ['taskDisplayNames'=>$displayNames, 'identity'=>['name'=>$name]])
     @endif
-    @if($canSchedule)
+    @if($canSchedule && !$previewScreens)
         <dialog class="ws-picker" aria-labelledby="ws-picker-title">
             <div class="ld-panel-head">
                 <h2 id="ws-picker-title">{{ __('Choose a display') }}</h2>

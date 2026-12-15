@@ -1,0 +1,6 @@
+@media (min-width: 1024px) {
+    /* Keep both halves above the loading overlay (35) and below the header (40). */
+    body.theme-lum #desktop-sidebar-toggle:has(~ #desktop-page-stage .pl-loading-overlay) {
+        z-index: 36;
+    }
+}

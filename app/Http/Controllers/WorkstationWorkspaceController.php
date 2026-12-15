@@ -20,6 +20,10 @@ final class WorkstationWorkspaceController extends Controller
             'role' => $scope->isSuper() ? 'super' : ($page['canManage'] ? 'admin' : 'user'),
             'title' => $page['station']->name, 'activeMenu' => 'Workstations',
             'hideOperationsHeading' => true,
+            // Visual preview only. Never add simulated devices to the scoped inventory or task targets.
+            'previewScreens' => app()->environment('staging') && $page['canManage']
+                && $page['tab'] === 'overview' && $page['displays']->isNotEmpty()
+                && $request->query('preview') === 'displays',
         ])->header('Cache-Control', 'private, no-store');
     }
 }
