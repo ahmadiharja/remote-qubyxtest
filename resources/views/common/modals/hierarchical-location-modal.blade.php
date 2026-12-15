@@ -1992,7 +1992,7 @@
             },
 
             openDisplayManualTask(group) {
-                if (!this.displayDetail?.permissions?.edit || !this.current.id) return;
+                if (!this.displayDetail?.permissions?.edit || this.displayDetail.exclude || !this.current.id) return;
                 if (typeof window.openTaskEditorWithPayload !== 'function') {
                     window.location.href = group === 'calibration'
                         ? @json(route('displays.calibration')) : (this.displayDetail?.links?.scheduler || '#');

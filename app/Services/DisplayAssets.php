@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Display;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\ScopeSelection;
+use App\Support\PerfectLumClient;
 use App\Support\ViewerClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -35,7 +36,7 @@ final class DisplayAssets
 
     public function query(ScopeAccess $scope)
     {
-        return $scope->displays()->whereHas('workstation', fn ($q) => $q->where('app', 'PerfectLum'));
+        return $scope->displays()->whereHas('workstation', PerfectLumClient::workstations(...));
     }
 
     public function requireDisplay(ScopeAccess $scope, int $id): Display

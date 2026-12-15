@@ -199,7 +199,7 @@
                 const meta = item.lastExecutionAt && item.lastExecutionAt !== '-'
                     ? `Last : ${formatDate(item.lastExecutionAt)}`
                     : '';
-                const statusLabel = item.information?.execution?.label || item.status || item.statusLabel || 'Not reported';
+                const statusLabel = item.information?.current?.label || item.status || item.statusLabel || 'Not reported';
                 const enabledLabel = item.enabledLabel || 'Enabled';
                 const cardClass = ['mobile-task-card', isDue ? 'is-due' : '', options.className || ''].filter(Boolean).join(' ');
 

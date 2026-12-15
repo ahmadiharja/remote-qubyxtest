@@ -114,15 +114,24 @@
                     </label>
 <label class="dd-field" for="display-setting-installation">
                         <span class="dd-label">{{ __('Installation date') }}</span>
-                        <input id="display-setting-installation" type="date" class="dd-control" x-model="displayForm.installationDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !displayForm.installationDate }">
+                            <input id="display-setting-installation" type="date" class="dd-control" x-model="displayForm.installationDate">
+                            <span aria-hidden="true" x-cloak x-show="!displayForm.installationDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label></div>
 <section class="dd-asset-section"><h4>{{ __('Dates') }}</h4><div class="dd-asset-row"><label class="dd-field" for="display-setting-purchase">
                         <span class="dd-label">{{ __('Purchase date') }}</span>
-                        <input id="display-setting-purchase" type="date" class="dd-control" x-model="financialForm.purchaseDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !financialForm.purchaseDate }">
+                            <input id="display-setting-purchase" type="date" class="dd-control" x-model="financialForm.purchaseDate">
+                            <span aria-hidden="true" x-cloak x-show="!financialForm.purchaseDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label>
 <label class="dd-field" for="display-setting-replacement">
                         <span class="dd-label">{{ __('Expected replacement date') }}</span>
-                        <input id="display-setting-replacement" type="date" class="dd-control" x-model="financialForm.expectedReplacementDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !financialForm.expectedReplacementDate }">
+                            <input id="display-setting-replacement" type="date" class="dd-control" x-model="financialForm.expectedReplacementDate">
+                            <span aria-hidden="true" x-cloak x-show="!financialForm.expectedReplacementDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label></div></section>
 <section class="dd-asset-section dd-values-section"><h4>{{ __('Asset values') }}</h4><div class="dd-asset-values"><p id="display-settings-currency-help" class="display-settings-help" style="grid-column:1/-1;font-size:10.8px;margin:0 0 4px" x-text="displayDetail?.assetCurrency?.currency ? ('Currency: ' + displayDetail.assetCurrency.currency + (displayDetail.assetCurrency.recorded_currency ? ' · Recorded on this asset' : ' · Facility default')) : 'Set the default asset currency in Facility settings before entering monetary values.'"></p><label class="dd-field" for="display-setting-initial-value">
                         <span class="dd-label">{{ __('Initial value') }}</span>

@@ -2177,7 +2177,6 @@
             pendingRefresh: false,
             totalPending: true,
             fetchController: null,
-            totalSyncTimer: null,
             search: '',
             searchTimer: null,
             rows: [],
@@ -2626,29 +2625,8 @@
 
         function reloadSchedulerGrid() {
             schedulerTableState.autoRefreshTicks = 0;
-            loadSchedulerTasks({ withoutTotal: true, silent: false })
-                .then(() => queueSchedulerTotalSync(180));
+            loadSchedulerTasks();
             queueSchedulerAutoRefresh();
-        }
-
-        function queueSchedulerTotalSync(delay = 120) {
-            if (schedulerTableState.disposed) return;
-            if (schedulerTableState.totalSyncTimer) {
-                clearTimeout(schedulerTableState.totalSyncTimer);
-                schedulerTableState.totalSyncTimer = null;
-            }
-
-            schedulerTableState.totalSyncTimer = window.setTimeout(async () => {
-                schedulerTableState.totalSyncTimer = null;
-                if (!document.body?.contains(document.getElementById('scheduler-tasks-body'))) {
-                    return;
-                }
-                if (schedulerTableState.fetching) {
-                    queueSchedulerTotalSync(220);
-                    return;
-                }
-                await loadSchedulerTasks({ withoutTotal: false, silent: true }).catch(() => {});
-            }, delay);
         }
 
         function schedulerTasksUrl(options = {}) {
@@ -2790,8 +2768,7 @@
                     renderSchedulerTaskTypeOptions();
                     closeSchedulerTaskTypeDropdown();
                     updateSchedulerExportUrls();
-                    loadSchedulerTasks({ withoutTotal: true, silent: false })
-                        .then(() => queueSchedulerTotalSync(180));
+                    loadSchedulerTasks();
                     queueSchedulerAutoRefresh();
                 });
             });
@@ -3045,10 +3022,6 @@
                 clearTimeout(schedulerTableState.autoRefreshTimer);
                 schedulerTableState.autoRefreshTimer = null;
             }
-            if (schedulerTableState.totalSyncTimer) {
-                clearTimeout(schedulerTableState.totalSyncTimer);
-                schedulerTableState.totalSyncTimer = null;
-            }
             if (schedulerTableState.searchTimer) {
                 clearTimeout(schedulerTableState.searchTimer);
                 schedulerTableState.searchTimer = null;
@@ -3301,8 +3274,7 @@
                     schedulerTableState.page = 1;
                     schedulerTableState.autoRefreshTicks = 0;
                     updateSchedulerExportUrls();
-                    loadSchedulerTasks({ withoutTotal: true, silent: false })
-                        .then(() => queueSchedulerTotalSync(180));
+                    loadSchedulerTasks();
                     queueSchedulerAutoRefresh();
                 }, 350);
             };
@@ -3332,8 +3304,7 @@
                     schedulerTableState.autoRefreshTicks = 0;
                     updateSchedulerScopeButtons();
                     updateSchedulerExportUrls();
-                    loadSchedulerTasks({ withoutTotal: true, silent: false })
-                        .then(() => queueSchedulerTotalSync(180));
+                    loadSchedulerTasks();
                     queueSchedulerAutoRefresh();
                 };
                 button.addEventListener('click', button.__schedulerScopeHandler);
@@ -3358,8 +3329,7 @@
                     updateSchedulerSortIndicators();
                     schedulerTableState.autoRefreshTicks = 0;
                     updateSchedulerExportUrls();
-                    loadSchedulerTasks({ withoutTotal: true, silent: false })
-                        .then(() => queueSchedulerTotalSync(180));
+                    loadSchedulerTasks();
                     queueSchedulerAutoRefresh();
                 };
                 button.addEventListener('click', button.__schedulerSortHandler);
@@ -3394,8 +3364,7 @@
 
             updateSchedulerSortIndicators();
             updateSchedulerExportUrls();
-            loadSchedulerTasks({ withoutTotal: true, silent: false })
-                .then(() => queueSchedulerTotalSync(180));
+            loadSchedulerTasks();
             queueSchedulerAutoRefresh();
             if (window.__schedulerVisibilityHandler) {
                 document.removeEventListener('visibilitychange', window.__schedulerVisibilityHandler);

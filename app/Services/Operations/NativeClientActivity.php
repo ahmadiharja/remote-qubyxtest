@@ -12,7 +12,7 @@ final class NativeClientActivity
         return $query
             ->where($table.'.kind', 'not like', 'agent_%')
             ->where(fn ($q) => $q->whereNull($table.'.evidence_type')
-                ->orWhereIn($table.'.evidence_type', ['legacy_qa_task', 'workstation', 'remote_action']))
+                ->orWhereIn($table.'.evidence_type', ['legacy_qa_task', 'native_history', 'native_task', 'workstation', 'remote_action']))
             ->where(fn ($q) => $q->where($table.'.subject_type', '<>', 'remote_action')
                 ->orWhereExists(fn ($action) => $action->selectRaw('1')->from('operations_remote_actions as native_action')
                     ->whereColumn('native_action.id', $table.'.subject_id')

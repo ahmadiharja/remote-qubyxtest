@@ -18,6 +18,12 @@ class Workgroup extends Model
             }
         });
     }
+    public static function displayPhone(?string $value): string
+    {
+        $number = trim((string) $value);
+        return $number === '' || $number === '+1' ? '-' : $number;
+    }
+
     // Data relationship
     public function facility(){
         return $this->belongsTo('App\Models\Facility');

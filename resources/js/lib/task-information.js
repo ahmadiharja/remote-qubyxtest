@@ -70,9 +70,9 @@ async function load(options = {}) {
             : delivery.key === 'sent' ? 'The server sent this task. A matching response from the client has not arrived yet.'
             : delivery.key === 'pending' ? 'This change will be sent when the workstation next connects.'
             : 'No delivery confirmation is available for this client-managed task.';
-        body.innerHTML = `<section class="sync-state-overview" aria-label="Current task states">
-            <div><span>Schedule</span>${badge(schedule)}</div><div><span>Sync</span>${badge(delivery)}</div><div><span>Last result</span>${badge(execution)}</div>
-        </section><p class="sync-help">${escape(deliveryHelp)}</p>
+        body.innerHTML = `<section class="sync-state-overview" aria-label="Current task status">
+            <div><span>Current status</span>${badge(data.states.current || schedule)}</div>
+        </section>
         ${data.states.activationNote ? `<p class="sync-help" role="note">${escape(data.states.activationNote)}</p>` : ''}
         <section class="sync-detail-section"><h3>Schedule management</h3><dl class="sync-facts">${fact('Source', data.source?.label || 'Manual')}${data.source?.name ? fact('Policy revision', `${data.source.name} · r${data.source.version}`) : ''}</dl><p class="sync-help">${escape(data.source?.note || '')}</p><a class="sync-text-link" href="${escape(data.source?.policyUrl || data.schedulerUrl)}">${data.source?.key === 'policy' ? 'View policy →' : 'View in Scheduler →'}</a></section>
         <section class="sync-detail-section"><h3>Schedule & execution</h3><dl class="sync-facts">
@@ -80,8 +80,11 @@ async function load(options = {}) {
             ${fact('Configured start', data.states.atStartup ? 'Not applicable' : data.startsAt)}
             ${fact(data.states.activationKnown ? 'Next run' : 'Client-reported next run', data.states.atStartup ? 'At client start-up' : data.states.nextRun, 'No next run reported')}
             ${fact('Last execution', data.states.lastRun, 'Never reported')}
+            <div><dt>Last result</dt><dd>${badge(execution)}</dd></div>
         </dl><p class="sync-help">Next run uses the latest task state received by the server. The client does not report a reason for reminder changes.</p></section>
-        <section class="sync-detail-section"><h3>Client communication</h3><dl class="sync-facts">
+        ${data.states.executionNote ? `<p class="sync-help" role="note">${escape(data.states.executionNote)}</p>` : ''}
+        <section class="sync-detail-section"><h3>Client communication</h3>
+        <p class="sync-help">${badge(delivery)} ${escape(deliveryHelp)}</p><dl class="sync-facts">
             ${fact('Last workstation contact', data.lastContact)}${fact('Task last sent', data.lastSent, 'No delivery record')}
             ${fact('Last matching task response', data.lastReported, 'Not recorded')}${fact('Recorded delivery attempts', data.attempts === null ? null : String(data.attempts))}
         </dl></section>
@@ -113,9 +116,8 @@ window.TaskInformation = {
     },
     renderStates(info) {
         if (!info) return '';
-        const activation = ['disabled', 'activation_unknown'].includes(info.schedule?.key)
-            ? `<span title="${escape(info.activationNote || 'Task activation')}">${badge(info.activation || info.schedule)}</span>` : '';
-        return `<div class="sync-row-states">${activation}<span title="Task synchronization">${badge(info.delivery)}</span><span title="Last execution result">${badge(info.execution)}</span></div>`;
+        const current = info.current || info.schedule;
+        return `<div class="sync-row-states"><span title="${escape(info.activationNote || 'Current schedule')}">${badge(current)}</span></div>`;
     }
 };
 

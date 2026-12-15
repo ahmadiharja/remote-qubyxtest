@@ -117,7 +117,8 @@ final class IncidentService
         }
         if ($status['schedule'] === 'overdue') {
             $findings[] = $this->finding($facilityId, 'qa_overdue', 'warning', 'display', (int) $display->id,
-                'Recorded QA task due date is overdue', 'legacy_qa_task', null, (string) $status['next_due_at']);
+                'Recorded QA task due date is overdue', $status['next_check'] ? 'native_task' : 'legacy_qa_task',
+                $status['next_check']['task_id'] ?? null, (string) $status['next_due_at']);
         }
         return $findings;
     }

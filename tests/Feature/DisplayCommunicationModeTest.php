@@ -78,6 +78,7 @@ class DisplayCommunicationModeTest extends TestCase
             $table->date('purchase_date')->nullable();
             $table->date('expected_replacement_date')->nullable();
             $table->unsignedInteger('status')->default(1);
+            $table->boolean('is_deleted')->default(false);
             $table->boolean('connected')->default(true);
             $table->text('errors')->nullable();
             $table->timestamps();
@@ -227,6 +228,43 @@ class DisplayCommunicationModeTest extends TestCase
         $this->postJson('/api/display-modal/2/save', ['InventoryNumber' => 'test'])->assertOk();
         $this->assertDatabaseMissing('display_preferences', ['name' => 'InternalSensor']);
         $this->assertDatabaseHas('display_preferences', ['display_id' => 2, 'name' => 'InventoryNumber', 'value' => 'test']);
+    }
+
+    public function test_inventory_overview_and_exports_distinguish_total_and_monitored_displays(): void
+    {
+        Schema::table('facilities', fn (Blueprint $t) => $t->string('location')->nullable());
+        Schema::table('workgroups', fn (Blueprint $t) => $t->string('phone')->nullable());
+        Schema::table('workstations', fn (Blueprint $t) => $t->string('sleep_time')->nullable());
+        DB::table('displays')->insert(['id' => 3, 'workstation_id' => 1, 'client_id' => 13, 'is_deleted' => true]);
+        DB::table('display_preferences')->insert([
+            ['display_id' => 2, 'name' => 'exclude', 'value' => '1'],
+            ['display_id' => 2, 'name' => 'exclude', 'value' => '1'],
+        ]);
+        $controller = new class extends \App\Http\Controllers\DashboardController {
+            public function summary(int $facility): array { return $this->dashboardDisplaySummary($facility); }
+        };
+        $summary = $controller->summary(1);
+        $this->assertSame(2, $summary['total']);
+        $this->assertSame([1], array_column($summary['monitored'], 'id'));
+        $this->view('dashboard.partials.overview', [
+            'displayTotal' => $summary['total'], 'displayExcluded' => 1, 'displayFacilityId' => 1,
+            'd_ok' => 1, 'd_fail' => 0, 'd_past_issue' => 0, 'workstations' => 1, 'due_tasks' => 0,
+            'pastIssueSectionDescription' => '',
+        ])->assertSee('2 total · 1 monitored · 1 excluded')->assertSee('displays-management?facility_id=1');
+        $this->getJson('/api/displays?include_excluded=1')->assertOk()->assertJsonPath('total', 2);
+        $this->getJson('/api/displays?type=ok')->assertOk()->assertJsonPath('total', 1);
+        foreach (['workstations', 'workgroups', 'facilities'] as $list) {
+            $this->getJson('/api/'.$list)->assertOk()->assertJsonPath('data.0.displaysCount', 2);
+        }
+        $request = \Illuminate\Http\Request::create('/table-workspace/displays/export?sort=id&order=asc');
+        $request->setLaravelSession($this->app['session']->driver());
+        $request->session()->put('id', 1);
+        $snapshot = app(\App\Services\TableWorkspaceSnapshot::class);
+        $report = $snapshot->report($request, 'displays');
+        $this->assertSame(2, $report['total']);
+        $this->assertSame('Excluded', $report['rows'][1][3]);
+        $request->query->set('type', 'ok');
+        $this->assertSame(1, $snapshot->report($request, 'displays')['total']);
     }
 
     public function test_excluded_display_stays_editable_in_inventory_and_can_be_included_again(): void

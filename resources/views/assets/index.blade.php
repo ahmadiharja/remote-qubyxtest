@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="{{ asset('assets/display-assets.css') }}?v={{ filemtime(public_path('assets/display-assets.css')) }}">
 <section class="asset-page" aria-label="{{ $title }}">
     <div class="asset-heading"><div><span class="asset-eyebrow">{{ $title }}</span><p>{{ match($section) {
-        'inventory'=>'Display inventory from your connected PerfectLum workstations.',
+        'inventory'=>'All PerfectLum displays in scope, including those excluded from testing and calibration.',
         'lifecycle'=>'Track dates and documented backlight readings for each display.',
         'planning'=>'Plan replacements using dates, device reports and your own assessment.',
         'reports'=>'Export the current view. Values are kept in their recorded currency.'
@@ -50,7 +50,7 @@
 <dialog class="asset-help" id="asset-help" aria-labelledby="asset-help-title"><header><h2 id="asset-help-title">About asset data</h2><button class="asset-button" type="button" data-help-close aria-label="Close information">×</button></header><div>
     <p><strong>Client data.</strong> Identity, inventory number, installation date and reported usage use the information available from your PC client. Purchase dates and asset values retain the existing display record.</p>
     <p><strong>Reported usage.</strong> Daily values received from PerfectLum are added once per reported date. Missing days are not estimated. This is not a lifetime backlight counter.</p>
-    <p><strong>Warranty.</strong> No dedicated backlight counter or warranty field was observed in the tested 4.0 (2267) and 4.1.27 payloads. Enter documented readings and terms manually. Remaining hours are an estimate at the recorded reading, not a warranty eligibility decision.</p>
+    <p><strong>Warranty.</strong> Enter the backlight counter reading and warranty terms manually from your records. The remaining percentage is an estimate at the time of the reading. Check the manufacturer’s terms for warranty eligibility.</p>
     <p><strong>Planning.</strong> Dates and device flags identify items to review. They do not automatically retire displays, create tasks or send notifications. Blank values remain unknown.</p>
     <p>Warranty, backlight references and replacement budgets are managed in Assets. Existing display fields use the same record as Display settings. New monetary values use the facility’s default asset currency.</p>
 </div></dialog>

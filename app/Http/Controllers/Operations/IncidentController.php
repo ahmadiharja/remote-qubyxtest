@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Operations;
 
 use App\Http\Controllers\Controller;
 use App\Services\Operations\EventRecorder;
+use App\Services\Operations\IncidentEvidence;
 use App\Services\Operations\IncidentService;
 use App\Services\Operations\NativeClientActivity;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\ScopeSelection;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class IncidentController extends Controller
 {
@@ -32,6 +33,25 @@ class IncidentController extends Controller
         $perPage = $request->attributes->get('table_workspace_export') === true ? 1000 : 30;
         $incidents = $this->incidentQuery($scope, $request, $filters)->orderByDesc('last_seen_at')->paginate($perPage)->withQueryString();
         $events = $this->eventQuery($scope, $request, $filters)->orderByDesc('occurred_at')->paginate($perPage, ['*'], 'event_page')->withQueryString();
+        $tab = $request->query('tab', 'incidents');
+        $evidence = null;
+        $actors = collect();
+        if ($tab === 'incidents' && !$request->attributes->get('table_workspace_export')) {
+            $evidence = app(IncidentEvidence::class)->forScope($scope, $filters['facility_id']);
+            $rows = $evidence['rows'];
+            $page = min(LengthAwarePaginator::resolveCurrentPage('evidence_page'), max(1, (int) ceil($rows->count() / 10)));
+            $evidence['rows'] = new LengthAwarePaginator($rows->forPage($page, 10), $rows->count(), 10, $page, [
+                'path' => $request->url(), 'query' => $request->query(), 'pageName' => 'evidence_page',
+            ]);
+        }
+        if ($tab === 'events') {
+            $actors = DB::table('users')->whereIn('id', $events->pluck('actor_user_id')->filter()->unique())
+                ->whereNull('deleted_at')
+                ->when(!$scope->isSuper(), fn ($q) => $q->where('facility_id', $scope->user()->facility_id))
+                ->get(['id', 'fullname', 'name'])->mapWithKeys(fn ($actor) => [
+                    $actor->id => trim((string) $actor->fullname) ?: trim((string) $actor->name),
+                ])->filter();
+        }
         $lastRefresh = DB::table('operations_reconciliations')
             ->whereIn('facility_id', $scope->facilities()->select('id'))
             ->when($filters['facility_id'], fn ($q) => $q->where('facility_id', $filters['facility_id']))
@@ -43,7 +63,7 @@ class IncidentController extends Controller
             'workgroups' => $scope->workgroups($filters['facility_id'])->orderBy('name')->get(),
             'workstations' => $scope->workstations($filters['facility_id'])->orderBy('name')->get(),
             'incidents' => $incidents, 'events' => $events, 'lastRefresh' => $lastRefresh,
-            'tab' => $request->query('tab', 'incidents'),
+            'tab' => $tab, 'evidence' => $evidence, 'actors' => $actors,
         ]);
     }
 
@@ -131,7 +151,10 @@ class IncidentController extends Controller
             ->when($filters['facility_id'], fn ($q) => $q->where('facility_id', $filters['facility_id']))
             ->when($request->filled('from'), fn ($q) => $q->where('occurred_at', '>=', \Carbon\Carbon::parse($request->query('from'), \App\Support\ViewerClock::timezone())->startOfDay()->utc()->format('Y-m-d H:i:s')))
             ->when($request->filled('to'), fn ($q) => $q->where('occurred_at', '<', \Carbon\Carbon::parse($request->query('to'), \App\Support\ViewerClock::timezone())->startOfDay()->addDay()->utc()->format('Y-m-d H:i:s')))
-            ->when($request->filled('q'), fn ($q) => $q->where(fn ($nested) => $nested->where('summary', 'like', '%'.$request->query('q').'%')->orWhere('event_type', 'like', '%'.$request->query('q').'%')));
+            ->when($request->filled('q'), fn ($q) => $q->where(fn ($nested) => $nested
+                ->where('summary', 'like', '%'.$request->query('q').'%')
+                ->orWhere('event_type', 'like', '%'.$request->query('q').'%')
+                ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(event_type, '.', ' '), '_', ' '), '-', ' ')) LIKE ?", ['%'.mb_strtolower($request->query('q')).'%'])));
     }
 
     private function csvCell(mixed $value): string

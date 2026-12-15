@@ -26,7 +26,8 @@
     <button class="op-btn op-btn-primary self-end" type="submit">Apply filters</button>
 </form>
 @if($tab==='incidents')
-    <section class="op-panel overflow-hidden"><div class="border-b border-slate-200 px-4 py-3"><h2 class="op-card-title">Findings <span class="op-muted font-normal">({{ $incidents->total() }})</span></h2></div><p class="op-muted px-4 pt-2 sm:hidden">Swipe the table sideways for evidence and actions →</p><div class="overflow-x-auto"><table data-tw-table="incidents" data-tw-total="{{ $incidents->total() }}" data-tw-title="Findings" class="op-table min-w-[1050px]"><thead><tr><th>Finding</th><th>Subject / evidence</th><th>Severity</th><th>State</th><th>First / latest observed</th><th>Review</th></tr></thead><tbody>
+    @if($evidence) @include('operations.partials.incident-evidence') @endif
+    <section class="op-panel overflow-hidden"><div class="border-b border-slate-200 px-4 py-3"><h2 class="op-card-title">Recorded findings <span class="op-muted font-normal">({{ $incidents->total() }})</span></h2></div><p class="op-muted px-4 pt-2 sm:hidden">Swipe the table sideways for evidence and actions →</p><div class="overflow-x-auto"><table data-tw-table="incidents" data-tw-total="{{ $incidents->total() }}" data-tw-title="Findings" class="op-table min-w-[1050px]"><thead><tr><th>Finding</th><th>Subject / evidence</th><th>Severity</th><th>State</th><th>First / latest observed</th><th>Review</th></tr></thead><tbody>
     @include('operations.partials.incident-rows')
     </tbody></table></div><x-table-pagination :paginator="$incidents" label="Findings pagination" /></section>
 @else

@@ -26,7 +26,7 @@ final class QaStatusService
         $this->policies->warm($displays);
         $this->nativePolicies->warm($displays->map(fn ($display) => $display->workstation)->filter()->unique('id')->values());
         $ids = $displays->pluck('id')->all();
-        $this->warmSchedulerQa = app(NativeQaEvidence::class)->forDisplays($ids);
+        $this->warmSchedulerQa = app(NativeQaEvidence::class)->forDisplays($displays);
         $this->warmPrograms = app(NativeProgramEvidence::class)->forDisplays($displays);
         $stationIds = $displays->pluck('workstation_id')->filter()->unique()->all();
         $this->warmTasks = [];
@@ -74,27 +74,34 @@ final class QaStatusService
             })
             ->get(['id', 'name', 'taskStatus', 'lastrundate', 'nextdate']);
 
-        $schedulerQa = ($this->warmSchedulerQa ?? app(NativeQaEvidence::class)->forDisplays([(int) $display->id]))[$display->id] ?? [];
+        $schedulerQa = ($this->warmSchedulerQa ?? app(NativeQaEvidence::class)->forDisplays(collect([$display])))[$display->id] ?? [];
         $program = ($this->warmPrograms ?? app(NativeProgramEvidence::class)->forDisplays(collect([$display])))[$display->id] ?? null;
-        // A program-owned TG18 task requires its own linked revision evidence;
-        // an unrelated historical TG18 result cannot satisfy that assignment.
-        if (in_array('tqq', $program['scored_types'] ?? [], true)) $schedulerQa = [];
+        // Program-owned checks require evidence linked to that revision.
+        foreach ($program['scored_types'] ?? [] as $type) unset($schedulerQa[$type]);
+        $schedulerEvidence = array_column($schedulerQa, 'evidence');
         $schedule = 'no_schedule';
         $nextDue = null;
+        $nextCheck = null;
         if ($use === 'nonclinical') {
             $schedule = 'not_applicable';
         } else {
             foreach ($tasks as $task) {
-                $due = filter_var($task->nextdate, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $due = filter_var($task->nextdate, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 4294967294]]);
                 if ($due === false || $due === null) {
                     continue;
                 }
                 $nextDue = $nextDue === null ? (int) $due : min($nextDue, (int) $due);
             }
-            foreach ($schedulerQa['due'] ?? [] as $due) $nextDue = $nextDue === null ? $due : min($nextDue, $due);
             foreach ($program['due'] ?? [] as $due) $nextDue = $nextDue === null ? $due : min($nextDue, $due);
+            foreach ($schedulerQa as $type => $check) {
+                if (isset($check['due']) && ($nextDue === null || $check['due'] < $nextDue)) {
+                    $nextDue = $check['due'];
+                    $nextCheck = ['name' => NativeDisplayProgram::TASKS[$type], 'frequency' => $check['frequency'], 'task_id' => $check['task_id']];
+                }
+            }
             if ($nextDue !== null) {
-                $schedule = $nextDue < $todayStart ? 'overdue' : ($nextDue < $tomorrowStart ? 'due_today' : 'on_time');
+                $overdue = $nextCheck ? $nextDue <= now()->timestamp : $nextDue < $todayStart;
+                $schedule = $overdue ? 'overdue' : ($nextDue < $tomorrowStart ? 'due_today' : 'on_time');
             }
         }
 
@@ -121,12 +128,11 @@ final class QaStatusService
         $legacyResult = $this->aggregateResult($legacyResults, $legacyIncomplete || $legacyEvidence === [], $use);
         $legacyLatest = $this->representativeEvidence($legacyEvidence, $legacyResult);
 
-        $evidence = $legacyEvidence;
-        if (isset($schedulerQa['evidence'])) $evidence[] = $schedulerQa['evidence'];
+        $evidence = array_merge($legacyEvidence, $schedulerEvidence);
         foreach ($program['evidence'] ?? [] as $item) $evidence[] = $item;
         $evidence = collect($evidence)->unique(fn ($item) => $item['source'].':'.$item['id'])->values()->all();
         usort($evidence, fn ($a, $b) => $b['observed_at'] <=> $a['observed_at'] ?: $b['id'] <=> $a['id']);
-        $incomplete = $legacyIncomplete || (isset($schedulerQa['expected']) && !isset($schedulerQa['evidence']))
+        $incomplete = $legacyIncomplete || count($schedulerEvidence) < count($schedulerQa)
             || ($program && count($program['evidence']) < $program['expected']);
         $result = $this->aggregateResult(array_column($evidence, 'result'), $incomplete || $evidence === [], $use);
         $latest = $this->representativeEvidence($evidence, $result);
@@ -163,11 +169,13 @@ final class QaStatusService
             'connection' => $connection,
             'last_connected_at' => $connectedAt?->toIso8601String(),
             'next_due_at' => $nextDue ? CarbonImmutable::createFromTimestampUTC($nextDue)->setTimezone($timezone)->toIso8601String() : null,
+            'next_check' => $nextCheck,
             'evidence' => $latest,
+            'scheduler_checks' => $schedulerQa,
             'evidence_count' => count($evidence),
-            'expected_count' => $tasks->count() + ($schedulerQa['expected'] ?? 0) + ($program['expected'] ?? 0),
+            'expected_count' => $tasks->count() + count($schedulerQa) + ($program['expected'] ?? 0),
             'legacy_task_count' => $tasks->count(),
-            'result_source' => isset($schedulerQa['evidence']) || !empty($program['evidence']) ? ($legacyEvidence ? 'mixed_native' : 'native_history') : 'legacy',
+            'result_source' => $schedulerEvidence || !empty($program['evidence']) ? ($legacyEvidence ? 'mixed_native' : 'native_history') : 'legacy',
             'legacy_result' => $legacyResult,
             'legacy_evidence' => $legacyLatest,
             'policy_application' => $policyApplication,
@@ -176,7 +184,7 @@ final class QaStatusService
             'effective_policy' => $nativePolicy ?? $policy,
             'effective_program' => $program['effective'] ?? null,
             'program_tasks' => $program['tasks'] ?? [],
-            'program_completed' => ($program['completed'] ?? false) && $tasks->isEmpty() && empty($schedulerQa['expected']),
+            'program_completed' => ($program['completed'] ?? false) && $tasks->isEmpty() && !$schedulerQa,
         ];
     }
 

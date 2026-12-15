@@ -15,9 +15,9 @@ final class NativeProgramEvidence
     {
         if (!config('native_policy.programs_enabled') || $displays->isEmpty()) return [];
         $displays->each(fn (Display $d) => $d->loadMissing('workstation.workgroup.facility'));
-        $displays = $displays->filter(function (Display $d) {
+        $displays = NativeQaEvidence::perfectLumDisplays($displays)->filter(function (Display $d) {
             $w = $d->workstation; $g = $w?->workgroup; $f = $g?->facility;
-            return $w && $g && $f && strcasecmp((string) $w->app, 'PerfectLum') === 0
+            return $w && $g && $f
                 && (int) $d->active === 1 && !$d->deleted_at && !$d->is_deleted && !$w->deleted_at && !$g->deleted_at && !$f->deleted_at;
         })->keyBy('id');
         if ($displays->isEmpty()) return [];

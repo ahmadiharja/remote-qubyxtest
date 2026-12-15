@@ -5,6 +5,12 @@
             <img class="dashboard-summary-surface" src="{{ asset('images/dashboard/display-status-surface.webp') }}" alt="">
             <img class="dashboard-summary-display-art" src="{{ asset('images/dashboard/display-status.webp') }}" width="153" height="153" alt="">
             <h2>{{ __('Display status') }}</h2>
+            <a class="dashboard-inventory-link" href="{{ route('displays.management', ['facility_id' => $displayFacilityId]) }}">
+                {{ __(':total total · :monitored monitored · :excluded excluded', [
+                    'total' => number_format($displayTotal), 'monitored' => number_format($d_ok + $d_fail),
+                    'excluded' => number_format($displayExcluded),
+                ]) }}
+            </a>
             <div class="dashboard-display-counts">
                 <button type="button" onclick="window.openDashboardStatModal('displays_ok')" aria-label="{{ __('Displays OK') }}: {{ $d_ok }}">
                     <strong>{{ number_format($d_ok) }}</strong>
@@ -30,7 +36,7 @@
     </section>
     <section class="dashboard-summary-row dashboard-summary-primary">
         <section class="dashboard-feed-card dashboard-feed-attention">
-            <header><h2>{{ __('Display that need attention') }} <span class="dashboard-feed-count" data-tone="danger" data-live-fragment="dashboard-feed-count-1">{{ $d_fail }}</span></h2><button type="button" class="dashboard-feed-all" onclick="window.openDashboardStatModal('displays_failed')">{{ __('View all') }}<img src="{{ asset('images/dashboard/view-all.svg') }}" alt=""></button></header>
+            <header><h2>{{ __('Displays that need attention') }} <span class="dashboard-feed-count" data-tone="danger" data-live-fragment="dashboard-feed-count-1">{{ $d_fail }}</span></h2><button type="button" class="dashboard-feed-all" onclick="window.openDashboardStatModal('displays_failed')">{{ __('View all') }}<img src="{{ asset('images/dashboard/view-all.svg') }}" alt=""></button></header>
             <div id="failed-displays-grid" data-live-feed="failed-displays-grid" class="dashboard-feed-content" data-dashboard-feed="attention" data-tw-no-search aria-live="polite"></div>
         </section>
         <section class="dashboard-feed-card dashboard-feed-recent">

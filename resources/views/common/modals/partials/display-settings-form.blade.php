@@ -129,7 +129,10 @@
                     </label>
                     <label class="display-settings-field" for="display-setting-installation">
                         <span class="display-settings-label">{{ __('Installation date') }}</span>
-                        <input id="display-setting-installation" type="date" class="display-settings-control" x-model="displayForm.installationDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !displayForm.installationDate }">
+                            <input id="display-setting-installation" type="date" class="display-settings-control" x-model="displayForm.installationDate">
+                            <span aria-hidden="true" x-cloak x-show="!displayForm.installationDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label>
                 </div>
             </div>
@@ -147,11 +150,17 @@
                 <div class="display-settings-grid display-settings-financial-grid">
                     <label class="display-settings-field" for="display-setting-purchase">
                         <span class="display-settings-label">{{ __('Purchase date') }}</span>
-                        <input id="display-setting-purchase" type="date" class="display-settings-control" x-model="financialForm.purchaseDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !financialForm.purchaseDate }">
+                            <input id="display-setting-purchase" type="date" class="display-settings-control" x-model="financialForm.purchaseDate">
+                            <span aria-hidden="true" x-cloak x-show="!financialForm.purchaseDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label>
                     <label class="display-settings-field" for="display-setting-replacement">
                         <span class="display-settings-label">{{ __('Expected replacement date') }}</span>
-                        <input id="display-setting-replacement" type="date" class="display-settings-control" x-model="financialForm.expectedReplacementDate">
+                        <span class="asset-date-control" :class="{ 'is-empty': !financialForm.expectedReplacementDate }">
+                            <input id="display-setting-replacement" type="date" class="display-settings-control" x-model="financialForm.expectedReplacementDate">
+                            <span aria-hidden="true" x-cloak x-show="!financialForm.expectedReplacementDate">{{ __('Choose date') }}</span>
+                        </span>
                     </label>
                 </div>
             </div>

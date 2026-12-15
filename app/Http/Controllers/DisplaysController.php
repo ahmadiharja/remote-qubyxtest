@@ -307,10 +307,16 @@ class DisplaysController extends Controller
             'calibrationStats' => $calibrationStats,
         ]);
     }
+    private function excludedFromTesting(\App\Models\Display $display): bool
+    {
+        return $display->preferences->contains(fn ($preference) =>
+            $preference->name === 'exclude' && filter_var($preference->value, FILTER_VALIDATE_BOOLEAN));
+    }
+
     public function quick_calibrate_display(Request $request, $id)
     {
         $display = $this->resolveAuthorizedDisplay($request, $id, true);
-        if ($display->preference('exclude')) {
+        if ($this->excludedFromTesting($display)) {
             return response()->json(['message' => 'This display is excluded from calibration tasks.'], 422);
         }
         $task = $this->createImmediateCalibrationTask($display, (int) $request->session()->get('id'));
@@ -878,7 +884,7 @@ class DisplaysController extends Controller
             'name' => trim(($preferences->get('Manufacturer') ?? $display->manufacturer ?? '') . ' ' . ($preferences->get('Model') ?? $display->model ?? '')) . ' (' . ($preferences->get('SerialNumber') ?? $display->serial ?? '') . ')',
             'assetCurrency' => app(\App\Services\AssetCurrency::class)->info($display),
             'fields' => [
-                'exclude' => (string) ($preferences->get('exclude', '0')) === '1',
+                'exclude' => $this->excludedFromTesting($display),
                 'CommunicationType' => $preferences->get('CommunicationType'),
                 'communicationMode' => $this->displayCommunicationMode($display, $preferences->get('CommunicationType')),
                 'InternalSensor' => filter_var($preferences->get('InternalSensor'), FILTER_VALIDATE_BOOLEAN),
@@ -1428,11 +1434,15 @@ class DisplaysController extends Controller
                 ->flatMap(function ($step) {
                     return collect($step['scores'] ?? [])->map(function ($score) use ($step) {
                         $answer = $score['answer'] ?? null;
+                        $name = trim(strip_tags((string) ($score['name'] ?? '-')));
+                        $value = fn (string $field) => \App\Support\ReportScore::withUnit(
+                            $name, trim(html_entity_decode(strip_tags((string) ($score[$field] ?? '-'))))
+                        );
                         return [
                             'section' => $step['name'] ?? 'Step',
-                            'name' => trim(strip_tags((string) ($score['name'] ?? '-'))),
-                            'limit' => trim(html_entity_decode(strip_tags((string) ($score['limit'] ?? '-')))),
-                            'measured' => trim(html_entity_decode(strip_tags((string) ($score['measured'] ?? '-')))),
+                            'name' => $name,
+                            'limit' => $value('limit'),
+                            'measured' => $value('measured'),
                             'answer' => $answer,
                         ];
                     });
@@ -1529,7 +1539,7 @@ class DisplaysController extends Controller
             'backlightStabilization' => $preferences['BacklightStabilization'] ?? '-',
             'installationDate' => !empty($preferences['InstalationDate']) ? str_replace('.', '-', $preferences['InstalationDate']) : '-',
             'currentLut' => $preferences['CurrentLUTIndex'] ?? '-',
-            'exclude' => (string) ($preferences['exclude'] ?? '0') === '1',
+            'exclude' => $this->excludedFromTesting($display),
             'graphicboardOnly' => $communicationMode['checked'],
             'communicationMode' => $communicationMode,
             'internalSensor' => filter_var($preferences['InternalSensor'] ?? null, FILTER_VALIDATE_BOOLEAN),

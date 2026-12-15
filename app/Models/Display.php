@@ -29,6 +29,13 @@ class Display extends Model
         });
     }
 
+    /** Explicit exclusions only. Missing preferences leave a display monitored. */
+    public static function testingExclusions(): \Illuminate\Database\Query\Builder
+    {
+        return \Illuminate\Support\Facades\DB::table('display_preferences')->select('display_id')
+            ->where('name', 'exclude')->whereIn('value', ['1', 'true'])->whereNotNull('display_id');
+    }
+
     // Data relationship
     public function workstation(){
         return $this->belongsTo('App\Models\Workstation');

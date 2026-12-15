@@ -1,100 +1,62 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Models\Display;
+use App\Models\ScheduleType;
+use App\Services\Operations\ScheduledTaskSummary;
+use App\Services\Operations\ScopeAccess;
+use App\Services\Operations\TaskSyncPresentation;
 use App\Support\ViewerClock;
+use Illuminate\Database\Query\Builder;
 
 use Illuminate\Http\Request;
 use DB;
 
 class DashboardController extends Controller
 {
-    protected function applyCompletedOneShotTaskVisibilityGuard($query)
+    /** SQL counterpart of TaskSyncPresentation::completedOnce for pre-pagination filters. */
+    private function completedOnce(Builder $query): void
     {
-        $createdEpoch = DB::connection()->getDriverName() === 'sqlite'
-            ? "CAST(strftime('%s', tasks.created_at) AS INTEGER)"
-            : "TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', tasks.created_at)";
-        return $query->where(function ($q) use ($createdEpoch) {
-            $q->whereNotIn('tasks.schtype', [
-                    \App\Models\ScheduleType::STARTUP,
-                    \App\Models\ScheduleType::ONCE,
-                ])
-                ->orWhere(function ($newDisabled) use ($createdEpoch) {
-                    $newDisabled->where('tasks.disabled', 1)->whereNotNull('tasks.created_at')
-                        ->whereRaw('tasks.lastrun < '.$createdEpoch);
-                })
-                ->orWhere('tasks.activation_known', 0)
-                ->orWhereNull('tasks.lastrun')
-                ->orWhere('tasks.lastrun', '<=', 0)
-                ->orWhere(function ($activeOneShot) {
-                    $activeOneShot->whereIn('tasks.schtype', [
-                            \App\Models\ScheduleType::STARTUP,
-                            \App\Models\ScheduleType::ONCE,
-                        ])
-                        ->where('tasks.nextrun', '>', 0);
-                });
-        });
+        $query->where('tasks.schtype', ScheduleType::ONCE)
+            ->whereNotNull('tasks.lastrun')->whereBetween('tasks.lastrun', [1, 4294967294])
+            ->where(fn ($q) => $q->whereNull('tasks.nextrun')->orWhere('tasks.nextrun', 4294967295)
+                ->orWhereColumn('tasks.lastrun', '>=', 'tasks.nextrun'));
     }
 
-    protected function staleQaTaskCutoff(): string
+    /** Card, badge and drill-down must all start with the same live, actionable tasks. */
+    private function dueTaskQueries(?int $facilityId, int $now): array
     {
-        return now()->subDays(60)->toDateTimeString();
+        $base = fn (string $table) => $this->displayInventory($facilityId)
+            ->join($table, $table.'.display_id', '=', 'displays.id')
+            ->where($table.'.deleted', 0)->whereNull($table.'.deleted_at')
+            ->whereNotIn('displays.id', Display::testingExclusions());
+
+        $tasks = $base('tasks')->where('tasks.disabled', 0)->where('tasks.activation_known', 1)
+            ->where('tasks.schtype', '!=', ScheduleType::STARTUP)
+            ->whereNot(fn ($q) => $this->completedOnce($q));
+        $reported = (clone $tasks)->whereBetween('tasks.nextrun', [1, $now]);
+        $firstRun = $tasks->where('tasks.nextrun', 0)
+            ->where(fn ($q) => $q->whereNull('tasks.lastrun')->orWhere('tasks.lastrun', 0))
+            ->where('tasks.startdate', '!=', '')->where('tasks.starttime', '!=', '');
+        $qa = ScheduledTaskSummary::visibleQaTasks($base('qa_tasks'))->whereBetween('qa_tasks.nextdate', [1, $now]);
+
+        return [$reported, $firstRun, $qa];
     }
 
-    protected function applyQaTaskVisibilityGuard($query)
+    protected function dueTaskCount(?int $facilityId): int
     {
-        $cutoff = $this->staleQaTaskCutoff();
+        $now = now()->timestamp;
+        [$reported, $firstRun, $qa] = $this->dueTaskQueries($facilityId, $now);
+        // Keep the common timestamp paths as indexed counts. First runs need the facility timezone.
+        $fallback = $firstRun->get(['tasks.startdate', 'tasks.starttime', 'facilities.timezone as fac_timezone'])
+            ->filter(fn ($task) => ($due = TaskSyncPresentation::pendingTimestamp($task)) && $due <= $now);
 
-        return $query->where(function ($q) use ($cutoff) {
-            $q->where(function ($recentWorkstation) use ($cutoff) {
-                $recentWorkstation->whereNotNull('workstations.last_connected')
-                    ->where('workstations.last_connected', '>=', $cutoff);
-            })->orWhere('qa_tasks.updated_at', '>=', $cutoff);
-        });
+        return $reported->count() + $fallback->count() + $qa->count();
     }
 
     protected function resolveRecordDueTimestamp($record): int
     {
-        if (!(bool) ($record->activation_known ?? true) || (bool) ($record->disabled ?? false)) return 0;
-        if (($record->record_type ?? null) === 'task' && (int) ($record->nextrun ?? 0) <= 0) {
-            $startdate = trim((string) ($record->startdate ?? $record->startdate1 ?? ''));
-            $starttime = trim((string) ($record->starttime ?? ''));
-            if ($startdate !== '' && $starttime !== '') {
-                try {
-                    return \Carbon\Carbon::createFromFormat(
-                        'Y-m-d H:i',
-                        str_replace('.', '-', $startdate) . ' ' . substr($starttime, 0, 5),
-                        $record->fac_timezone ?: config('app.timezone', 'UTC')
-                    )->utc()->timestamp;
-                } catch (\Throwable $e) {
-                    // Fall through to the stored timestamp if the client payload is malformed.
-                }
-            }
-        }
-
-        $rawDueAt = (int) ($record->due_at ?? 0);
-        if ($rawDueAt > 0) {
-            return $rawDueAt;
-        }
-
-        if (($record->record_type ?? null) !== 'task') {
-            return 0;
-        }
-
-        $startdate = trim((string) ($record->startdate ?? $record->startdate1 ?? ''));
-        $starttime = trim((string) ($record->starttime ?? ''));
-        if ($startdate === '' || $starttime === '') {
-            return 0;
-        }
-
-        try {
-            return \Carbon\Carbon::createFromFormat(
-                'Y-m-d H:i',
-                str_replace('.', '-', $startdate) . ' ' . substr($starttime, 0, 5),
-                $record->fac_timezone ?: config('app.timezone', 'UTC')
-            )->utc()->timestamp;
-        } catch (\Throwable $e) {
-            return 0;
-        }
+        return TaskSyncPresentation::pendingTimestamp($record) ?? 0;
     }
 
     protected function formatRecordDueAt($record, int $timestamp): string
@@ -110,19 +72,11 @@ class DashboardController extends Controller
             ->format('d M Y H:i');
     }
 
-    protected function hasCompletedSchedulerRun($record): bool
-    {
-        return ($record->record_type ?? '') === 'task'
-            && in_array((int) ($record->schedule_type_id ?? $record->schtype ?? -1), [\App\Models\ScheduleType::STARTUP, \App\Models\ScheduleType::ONCE], true)
-            && (int) ($record->lastrun ?? 0) > 0
-            && (int) ($record->nextrun ?? 0) === 0;
-    }
-
     /** Next due timestamp and display label shared by Scheduler and Calibrate Display. */
     protected function schedulerDuePresentation($record, string $displayTimezone): array
     {
-        if ($this->hasCompletedSchedulerRun($record)) {
-            return [0, 'Completed'];
+        if (TaskSyncPresentation::completedOnce($record)) {
+            return [0, 'No next run'];
         }
 
         // Display native schedule evidence without treating unknown activation as
@@ -137,24 +91,14 @@ class DashboardController extends Controller
                 : [0, 'Next run not reported'];
         }
 
-        $timestamp = $this->resolveRecordDueTimestamp($record);
-        $label = $this->formatRecordDueAt($record, $timestamp);
         if (($record->record_type ?? null) === 'task'
-            && (int) ($record->schedule_type_id ?? $record->schtype ?? -1) === \App\Models\ScheduleType::STARTUP
-            && (bool) ($record->activation_known ?? true) && !(bool) ($record->disabled ?? false) && !empty($record->startdate)
-        ) {
-            try {
-                $label = \Carbon\Carbon::createFromFormat(
-                    'Y-m-d',
-                    str_replace('.', '-', (string) $record->startdate),
-                    $record->fac_timezone ?: 'UTC'
-                )->setTimezone($displayTimezone)->format('d M Y');
-            } catch (\Throwable $e) {
-                // Keep the standard due label if the stored start date is invalid.
-            }
+            && (int) ($record->schedule_type_id ?? $record->schtype ?? -1) === ScheduleType::STARTUP
+            && empty($record->disabled)) {
+            return [0, 'Client start-up'];
         }
+        $timestamp = $this->resolveRecordDueTimestamp($record);
 
-        return [$timestamp, $label];
+        return [$timestamp, $this->formatRecordDueAt($record, $timestamp)];
     }
 
     protected function shouldShowSchedulerLastExecution($record): bool
@@ -244,19 +188,22 @@ class DashboardController extends Controller
         return null;
     }
 
-    protected function resolveSchedulerStatus($record, int $timestamp, bool $isPast): array
+    protected function resolveSchedulerStatus($record, int $timestamp, bool $isPast, ?array $information = null): array
     {
-        if (!(bool) ($record->activation_known ?? true)) return ['label' => 'Enabled state not reported', 'tone' => 'neutral'];
-        if ((int) ($record->disabled ?? 0) === 1) return ['label' => 'Disabled', 'tone' => 'muted'];
-        $lastRun = $this->schedulerLastRunTimestamp($record);
-        if ($timestamp > 0 && $isPast) return ['label' => 'Due', 'tone' => 'danger'];
-        if ($lastRun <= 0) {
-            return ['label' => isset($record->sync) && !(int) $record->sync
-                ? (!empty($record->delivery_sent_at) ? 'Sent · unconfirmed' : 'Awaiting sync') : 'Not run', 'tone' => 'muted'];
-        }
-        $status = (int) ($record->status ?? 0);
-        return ['label' => [0 => 'Completed', 1 => 'Failed', 2 => 'Run Error'][$status] ?? 'Unknown',
-            'tone' => $status === 0 ? 'success' : 'danger'];
+        $information ??= app(TaskSyncPresentation::class)->states($record);
+        $current = $information['current'];
+        if ($current['key'] !== 'none') return $current;
+
+        // Older rows can have a delivery receipt before the first reminder arrives.
+        if ($timestamp > 0 && $isPast) return ['label' => 'Overdue', 'tone' => 'danger'];
+        if ($timestamp > 0 && $information['lastRun']) return ['label' => 'Scheduled', 'tone' => 'neutral'];
+        if ($information['lastRun']) return $current;
+
+        return ['label' => match ($information['delivery']['key']) {
+            'sent' => 'Sent · unconfirmed',
+            'pending' => 'Awaiting sync',
+            default => 'Not run',
+        }, 'tone' => 'muted'];
     }
 
     protected function unresolvedFailedDisplaySummaries(array $displayRows): array
@@ -405,21 +352,43 @@ class DashboardController extends Controller
         return $summaries;
     }
 
-    protected function scopedDisplayRowsForDashboard(?int $facilityId = null): array
+    private function inventoryContext(Request $request): array
+    {
+        $scope = ScopeAccess::fromRequest($request);
+        $scope->authorizeRead();
+        $role = $scope->isSuper() ? 'super' : ($scope->canWrite() ? 'admin' : 'user');
+        $facilityId = $scope->user()->facility_id;
+        if ($role === 'super') {
+            $facilityId = $request->filled('facility_id')
+                ? $scope->requireFacility($request->input('facility_id'))->id : null;
+        }
+
+        return [$role, $facilityId, $scope->user()];
+    }
+
+    /** Excluding a display from testing affects health statistics, never ownership. */
+    private function displayInventory(?int $facilityId): Builder
     {
         return DB::table('displays')
             ->join('workstations', 'workstations.id', '=', 'displays.workstation_id')
             ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
             ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
-            ->join('display_preferences', function ($join) {
-                $join->on('display_preferences.display_id', '=', 'displays.id')
-                    ->where('display_preferences.name', '=', 'exclude')
-                    ->where('display_preferences.value', '=', '0');
-            })
+            ->where('displays.is_deleted', 0)
             ->whereNull('displays.deleted_at')
             ->whereNull('workstations.deleted_at')
-            ->when($facilityId, fn($q) => $q->where('workgroups.facility_id', $facilityId))
+            ->whereNull('workgroups.deleted_at')
+            ->whereNull('facilities.deleted_at')
+            ->when($facilityId !== null, fn($q) => $q->where('workgroups.facility_id', $facilityId));
+    }
+
+    protected function dashboardDisplaySummary(?int $facilityId): array
+    {
+        // Missing preferences mean monitored. Duplicate preferences must never
+        // duplicate a display or cancel an explicit exclusion.
+        $rows = $this->displayInventory($facilityId)
+            ->leftJoinSub(Display::testingExclusions()->distinct(), 'excluded', 'excluded.display_id', '=', 'displays.id')
             ->select([
+                'excluded.display_id as excluded_id',
                 'displays.id',
                 'displays.manufacturer',
                 'displays.model',
@@ -435,9 +404,13 @@ class DashboardController extends Controller
                 'facilities.name as fac_name',
                 'facilities.timezone as fac_timezone',
             ])
-            ->get()
-            ->map(fn ($row) => (array) $row)
-            ->all();
+            ->get();
+
+        $monitored = $rows->whereNull('excluded_id')->map(fn ($row) => (array) $row);
+        return [
+            'total' => $rows->count(),
+            'monitored' => $this->applyDashboardFailedDisplayMode($monitored->all()),
+        ];
     }
 
     protected function applyDashboardFailedDisplayMode(array $displayRows): array
@@ -462,34 +435,19 @@ class DashboardController extends Controller
 
     public function dashboard(Request $request){
 
-        //$request->session()->put('id', '32');
-        
-        $data=array();
-        $user_id=$request->session()->get('id');
-        $user=\App\Models\User::find($user_id);
-        $role = $request->session()->get('role');
-        
-        //$workgroups_ids=\App\Models\Workgroup::where('user_id', $user_id)->pluck('id');
-        //$workstations_ids=\App\Models\Workstation::whereIn('workgroup_id', $workgroups_ids)->pluck('id');
-        
-        //$displays_id=\App\Models\Display::whereIn('workstation_id', $workstations_ids)->pluck('id');
+        [$role, $facility_id, $user] = $this->inventoryContext($request);
+        $user_id = $user->id;
 
-        $requestedFacilityId = $request->get('facility_id');
-        $facility_id = $role === 'super'
-            ? ($requestedFacilityId !== null && $requestedFacilityId !== '' ? $requestedFacilityId : null)
-            : $user->facility_id;
-
-        $dashboardDisplayRows = app(\App\Services\Operations\LiveRevision::class)->remember(
-            'dashboard.display_rows.v2.' . md5(implode('|', [
+        $displaySummary = app(\App\Services\Operations\LiveRevision::class)->remember(
+            'dashboard.display_rows.v3.' . md5(implode('|', [
                 $user_id,
                 $role ?: 'guest',
                 $facility_id ?: 'all',
             ])),
             $facility_id ? (int) $facility_id : null,
-            fn () => $this->applyDashboardFailedDisplayMode(
-                $this->scopedDisplayRowsForDashboard($facility_id ? (int) $facility_id : null)
-            )
+            fn () => $this->dashboardDisplaySummary($facility_id)
         );
+        $dashboardDisplayRows = $displaySummary['monitored'];
         $totalVisibleDisplays = count($dashboardDisplayRows);
         $d_fail = collect($dashboardDisplayRows)->filter(fn ($row) => (int) ($row['status'] ?? 0) !== 1)->count();
         $d_past_issue = collect($dashboardDisplayRows)->filter(fn ($row) => (int) ($row['status'] ?? 0) === 1 && !empty($row['has_unresolved_failure']))->count();
@@ -497,19 +455,14 @@ class DashboardController extends Controller
         
         $d_fail_recent=array(); $i=0;
             
-        //$workstations=\App\Models\Workstation::whereIn('workgroup_id', $workgroups_ids)->count();
-        $workstations = \App\Models\Workstation::when($facility_id, function ($q) use ($facility_id) {
-            return $q->join('workgroups', 'workgroups.id', '=', 'workgroup_id')
-                ->where('workgroups.facility_id', '=', $facility_id);
-        })
-            ->whereNull('workstations.deleted_at')
-            ->count();
-
-        $staleThreshold = now()->subDays(7);
-        $stale_workstations = \App\Models\Workstation::query()
+        $stationQuery = \App\Models\Workstation::query()
             ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-            ->whereNull('workstations.deleted_at')
-            ->when($facility_id, fn($q) => $q->where('workgroups.facility_id', '=', $facility_id))
+            ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
+            ->whereNull('workstations.deleted_at')->whereNull('workgroups.deleted_at')->whereNull('facilities.deleted_at')
+            ->when($facility_id, fn($q) => $q->where('workgroups.facility_id', '=', $facility_id));
+        $workstations = (clone $stationQuery)->count();
+        $staleThreshold = now()->subDays(7);
+        $stale_workstations = $stationQuery
             ->where(function ($q) use ($staleThreshold) {
                 $q->whereNull('workstations.last_connected')
                     ->orWhere('workstations.last_connected', '<', $staleThreshold);
@@ -519,97 +472,7 @@ class DashboardController extends Controller
         //$display_ids=\App\Models\Display::whereIn('workstation_id', $workstations_ids)->pluck('id');
         
         
-        //total due tasks
-        $ids = request()->input('id') ? explode(',', request()->input('id')) : [];
-        $nowTimestamp = now()->timestamp;
-
-        $taskFallbackDueExpression = "COALESCE(
-            UNIX_TIMESTAMP(CONVERT_TZ(
-                STR_TO_DATE(CONCAT(REPLACE(tasks.startdate, '.', '-'), ' ', LEFT(tasks.starttime, 5)), '%Y-%m-%d %H:%i'),
-                COALESCE(facilities.timezone, 'UTC'),
-                '+00:00'
-            )),
-            UNIX_TIMESTAMP(STR_TO_DATE(CONCAT(REPLACE(tasks.startdate, '.', '-'), ' ', LEFT(tasks.starttime, 5)), '%Y-%m-%d %H:%i'))
-        )";
-
-        
-        // Calculate due tasks count using direct joins so shared hosting does not
-        // spend time on nested EXISTS chains for every dashboard hit.
-        $tasksBase = DB::table('tasks')
-            ->join('displays', 'displays.id', '=', 'tasks.display_id')
-            ->join('display_preferences', function ($join) {
-                $join->on('display_preferences.display_id', '=', 'displays.id')
-                    ->where('display_preferences.name', '=', 'exclude')
-                    ->where('display_preferences.value', '=', '0');
-            })
-            ->leftJoin('workstations', 'workstations.id', '=', 'displays.workstation_id')
-            ->leftJoin('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-            ->leftJoin('facilities', 'facilities.id', '=', 'workgroups.facility_id')
-            ->where('tasks.deleted', 0)
-            ->where('tasks.disabled', 0)->where('tasks.activation_known', 1)
-            ->whereNull('displays.deleted_at')
-            ->whereNull('workstations.deleted_at')
-            ->when($facility_id, function ($q) use ($facility_id) {
-                return $q->where('workgroups.facility_id', '=', $facility_id);
-            });
-
-        $tasksBase = $this->applyCompletedOneShotTaskVisibilityGuard($tasksBase);
-
-        $taskCountFast = (clone $tasksBase)
-            ->where('tasks.nextrun', '>', 0)
-            ->where('tasks.nextrun', '<=', $nowTimestamp)
-            ->distinct('tasks.id')
-            ->count('tasks.id');
-
-        $taskCountFallback = (clone $tasksBase)
-            ->where('tasks.nextrun', 0)
-            ->whereNotNull('tasks.startdate')
-            ->whereNotNull('tasks.starttime')
-            ->where('tasks.startdate', '!=', '')
-            ->where('tasks.starttime', '!=', '')
-            ->select([
-                DB::raw("'task' as record_type"),
-                'tasks.id',
-                'tasks.startdate',
-                'tasks.starttime',
-                'tasks.nextrun',
-                DB::raw('0 as due_at'),
-                'facilities.timezone as fac_timezone',
-            ])
-            ->get()
-            ->filter(function ($task) use ($nowTimestamp) {
-                $timestamp = $this->resolveRecordDueTimestamp($task);
-
-                return $timestamp > 0 && $timestamp <= $nowTimestamp;
-            })
-            ->pluck('id')
-            ->unique()
-            ->count();
-
-        $qaTasksCount = DB::table('qa_tasks')
-            ->join('displays', 'displays.id', '=', 'qa_tasks.display_id')
-            ->join('display_preferences', function ($join) {
-                $join->on('display_preferences.display_id', '=', 'displays.id')
-                    ->where('display_preferences.name', '=', 'exclude')
-                    ->where('display_preferences.value', '=', '0');
-            })
-            ->leftJoin('workstations', 'workstations.id', '=', 'displays.workstation_id')
-            ->leftJoin('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-            ->where('qa_tasks.deleted', 0)
-            ->whereNull('qa_tasks.deleted_at')
-            ->whereNull('displays.deleted_at')
-            ->whereNull('workstations.deleted_at')
-            ->where('qa_tasks.nextdate', '>', 0)
-            ->where('qa_tasks.nextdate', '<=', $nowTimestamp)
-            ->when($facility_id, function ($q) use ($facility_id) {
-                return $q->where('workgroups.facility_id', '=', $facility_id);
-            });
-
-        $qaTasksCount = $this->applyQaTaskVisibilityGuard($qaTasksCount)
-            ->distinct('qa_tasks.id')
-            ->count('qa_tasks.id');
-
-        $due_tasks = $taskCountFast + $taskCountFallback + $qaTasksCount;
+        $due_tasks = $this->dueTaskCount($facility_id);
         $due_tasks_recents = $due_tasks;
             
         $greetingName = explode(' ', trim($user->name ?? 'Administrator'))[0] ?: 'Administrator';
@@ -618,6 +481,9 @@ class DashboardController extends Controller
             'user' => $user,
             'welcomeRelease' => \App\Support\ReleaseWelcome::forUser($request, (int) $user->id),
             'greetingName' => $greetingName,
+            'displayTotal' => $displaySummary['total'],
+            'displayExcluded' => $displaySummary['total'] - $totalVisibleDisplays,
+            'displayFacilityId' => $facility_id,
             'd_ok' => $d_ok,
             'd_fail' => $d_fail,
             'd_past_issue' => $d_past_issue,
@@ -659,7 +525,6 @@ class DashboardController extends Controller
         $scope = \App\Services\Operations\ScopeAccess::fromRequest($request);
         $scope->authorizeRead();
         $user = $scope->user();
-        $user_id = (int) $user->id;
         $role = $scope->isSuper() ? 'super' : 'user';
 
         $query = trim((string) $request->get('q', ''));
@@ -668,7 +533,6 @@ class DashboardController extends Controller
         }
 
         $limit = max(4, min((int) $request->get('limit', 12), 20));
-        $perType = max(2, (int) ceil($limit / 4));
         $like = '%'.$query.'%';
         $facilityId = $role === 'super' ? null : $user->facility_id;
 
@@ -682,7 +546,8 @@ class DashboardController extends Controller
             ->when($facilityId, fn ($q) => $q->where('facilities.id', $facilityId))
             ->where('facilities.name', 'like', $like)
             ->orderBy('facilities.name')
-            ->limit($perType)
+            ->orderBy('facilities.id')
+            ->limit($limit)
             ->get()
             ->map(fn ($item) => [
                 'id' => 'facility-'.$item->id,
@@ -705,7 +570,8 @@ class DashboardController extends Controller
             ->when($facilityId, fn ($q) => $q->where('workgroups.facility_id', $facilityId))
             ->where('workgroups.name', 'like', $like)
             ->orderBy('workgroups.name')
-            ->limit($perType)
+            ->orderBy('workgroups.id')
+            ->limit($limit)
             ->get()
             ->map(fn ($item) => [
                 'id' => 'workgroup-'.$item->id,
@@ -733,7 +599,8 @@ class DashboardController extends Controller
             ->when($facilityId, fn ($q) => $q->where('workgroups.facility_id', $facilityId))
             ->where('workstations.name', 'like', $like)
             ->orderBy('workstations.name')
-            ->limit($perType)
+            ->orderBy('workstations.id')
+            ->limit($limit)
             ->get()
             ->map(fn ($item) => [
                 'id' => 'workstation-'.$item->id,
@@ -748,16 +615,7 @@ class DashboardController extends Controller
                 'url' => \App\Support\ModalNavigation::url('workstation', $item->id),
             ]);
 
-        $displays = DB::table('displays')->whereNull('displays.deleted_at')->where('displays.is_deleted', 0)
-            ->whereNull('workstations.deleted_at')->whereNull('workgroups.deleted_at')
-            ->join('workstations', 'workstations.id', '=', 'displays.workstation_id')
-            ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-            ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')->whereNull('facilities.deleted_at')
-            ->leftJoin('display_preferences as excluded_pref', function ($join) {
-                $join->on('excluded_pref.display_id', '=', 'displays.id')
-                    ->where('excluded_pref.name', '=', 'exclude')
-                    ->where('excluded_pref.value', '=', '1');
-            })
+        $displays = $this->displayInventory($facilityId)
             ->select([
                 'displays.id',
                 'displays.manufacturer',
@@ -767,17 +625,16 @@ class DashboardController extends Controller
                 'workgroups.name as workgroup_name',
                 'facilities.name as facility_name',
             ])
-            ->when($facilityId, fn ($q) => $q->where('workgroups.facility_id', $facilityId))
             ->where(function ($q) use ($like) {
                 $q->where('displays.manufacturer', 'like', $like)
                     ->orWhere('displays.model', 'like', $like)
                     ->orWhere('displays.serial', 'like', $like);
             })
-            ->whereNull('excluded_pref.id')
             ->orderBy('displays.manufacturer')
             ->orderBy('displays.model')
             ->orderBy('displays.serial')
-            ->limit($perType)
+            ->orderBy('displays.id')
+            ->limit($limit)
             ->get()
             ->map(function ($item) {
                 $title = trim(
@@ -803,13 +660,15 @@ class DashboardController extends Controller
                 ];
             });
 
-        $results = collect()
-            ->merge($facilities)
-            ->merge($workgroups)
-            ->merge($workstations)
-            ->merge($displays)
-            ->take($limit)
-            ->values();
+        // Share the result limit across matching types. A model-only search
+        // can use every slot without crowding out other types in mixed searches.
+        $results = [];
+        for ($rank = 0; $rank < $limit; $rank++) {
+            foreach ([$facilities, $workgroups, $workstations, $displays] as $matches) {
+                if (isset($matches[$rank])) $results[] = $matches[$rank];
+                if (count($results) === $limit) break 2;
+            }
+        }
 
         return response()->json([
             'data' => $results,
@@ -1181,18 +1040,13 @@ class DashboardController extends Controller
 
     public function api_due_tasks(Request $request)
     {
-        $user_id = $request->session()->get('id');
-        $user = \App\Models\User::find($user_id);
-        $role = $request->session()->get('role');
-
-        if (!$user) {
-            return response()->json(['data' => [], 'total' => 0]);
-        }
-
-        $requestedFacilityId = $request->get('facility_id');
-        $facility_id = $role === 'super'
-            ? ($requestedFacilityId !== null && $requestedFacilityId !== '' ? $requestedFacilityId : null)
-            : $user->facility_id;
+        $scope = \App\Services\Operations\ScopeAccess::fromRequest($request);
+        $scope->authorizeRead();
+        $user_id = $scope->user()->id;
+        $role = $scope->isSuper() ? 'super' : 'user';
+        $facility_id = $scope->isSuper()
+            ? ($request->filled('facility_id') ? $scope->requireFacility($request->get('facility_id'))->id : null)
+            : $scope->user()->facility_id;
         $display_id = $request->get('display_id');
         $search = trim((string) $request->get('search', ''));
         $terms = $search !== '' ? preg_split('/\s+/', $search) : [];
@@ -1224,7 +1078,7 @@ class DashboardController extends Controller
         $cacheKey = null;
 
         if ($withoutTotal && $page === 1 && $limit <= 10 && !$display_id && $search === '' && $dueDate === '' && $taskTypeFilter === '') {
-            $cacheKey = 'dashboard.api_due_tasks.v1.' . md5(implode('|', [
+            $cacheKey = 'dashboard.api_due_tasks.v3.' . md5(implode('|', [
                 $user_id,
                 $role ?: 'guest',
                 $facility_id ?: 'all',
@@ -1237,28 +1091,10 @@ class DashboardController extends Controller
             }
         }
 
-        $taskFallbackDueExpression = "COALESCE(
-            UNIX_TIMESTAMP(CONVERT_TZ(
-                STR_TO_DATE(CONCAT(REPLACE(tasks.startdate, '.', '-'), ' ', LEFT(tasks.starttime, 5)), '%Y-%m-%d %H:%i'),
-                COALESCE(facilities.timezone, 'UTC'),
-                '+00:00'
-            )),
-            UNIX_TIMESTAMP(STR_TO_DATE(CONCAT(REPLACE(tasks.startdate, '.', '-'), ' ', LEFT(tasks.starttime, 5)), '%Y-%m-%d %H:%i'))
-        )";
-        $taskDueDateLocalExpression = "DATE(CONVERT_TZ(FROM_UNIXTIME(tasks.nextrun), '+00:00', COALESCE(facilities.timezone, 'UTC')))";
-        $taskFallbackDueDateLocalExpression = "DATE(CONVERT_TZ(FROM_UNIXTIME({$taskFallbackDueExpression}), '+00:00', COALESCE(facilities.timezone, 'UTC')))";
-        $qaDueDateLocalExpression = "DATE(CONVERT_TZ(FROM_UNIXTIME(qa_tasks.nextdate), '+00:00', COALESCE(facilities.timezone, 'UTC')))";
-
-        $taskBase = DB::table('tasks')
-            ->join('displays', 'tasks.display_id', '=', 'displays.id')
-            ->join('workstations', 'displays.workstation_id', '=', 'workstations.id')
-            ->join('workgroups', 'workstations.workgroup_id', '=', 'workgroups.id')
-            ->join('facilities', 'workgroups.facility_id', '=', 'facilities.id')
-            ->join('task_types', 'tasks.type', '=', 'task_types.key')
-            ->join('schedule_types', 'tasks.schtype', '=', 'schedule_types.client_id')
-            ->where('tasks.deleted', 0)
-            ->where('tasks.disabled', 0)->where('tasks.activation_known', 1)
-            ->when($facility_id, fn($q) => $q->where('workgroups.facility_id', $facility_id))
+        [$reported, $firstRun, $qaBase] = $this->dueTaskQueries($facility_id, $nowTimestamp);
+        $nativeRows = fn (Builder $query) => $query
+            ->leftJoin('task_types', 'tasks.type', '=', 'task_types.key')
+            ->leftJoin('schedule_types', 'tasks.schtype', '=', 'schedule_types.client_id')
             ->when($display_id, fn($q) => $q->where('tasks.display_id', $display_id))
             ->when(!empty($terms), function ($query) use ($terms) {
                 $query->where(function ($query) use ($terms) {
@@ -1278,18 +1114,19 @@ class DashboardController extends Controller
             })
             ->when($taskTypeFilter !== '', function ($query) use ($taskTypeFilter) {
                 $query->whereRaw('LOWER(schedule_types.title) = ?', [$taskTypeFilter]);
-            });
+            })
+            ->get([
+                DB::raw("'task' as record_type"), 'tasks.id', 'tasks.display_id',
+                'tasks.type as task_type_key', 'tasks.schtype', 'tasks.lastrun', 'tasks.nextrun',
+                'task_types.title as task_name', 'schedule_types.title as schedule_name',
+                'tasks.startdate', 'tasks.starttime',
+                'displays.manufacturer', 'displays.model', 'displays.serial', 'displays.workstation_id',
+                'workstations.id as ws_id', 'workstations.name as ws_name',
+                'workgroups.id as wg_id', 'workgroups.name as wg_name',
+                'facilities.id as fac_id', 'facilities.name as fac_name', 'facilities.timezone as fac_timezone',
+            ]);
 
-        $taskBase = $this->applyCompletedOneShotTaskVisibilityGuard($taskBase);
-
-        $qaBase = DB::table('qa_tasks')
-            ->join('displays', 'qa_tasks.display_id', '=', 'displays.id')
-            ->join('workstations', 'displays.workstation_id', '=', 'workstations.id')
-            ->join('workgroups', 'workstations.workgroup_id', '=', 'workgroups.id')
-            ->join('facilities', 'workgroups.facility_id', '=', 'facilities.id')
-            ->where('qa_tasks.deleted', 0)
-            ->whereNull('qa_tasks.deleted_at')
-            ->when($facility_id, fn($q) => $q->where('workgroups.facility_id', $facility_id))
+        $qaDueRows = $qaBase
             ->when($display_id, fn($q) => $q->where('qa_tasks.display_id', $display_id))
             ->when(!empty($terms), function ($query) use ($terms) {
                 $query->where(function ($query) use ($terms) {
@@ -1308,102 +1145,20 @@ class DashboardController extends Controller
             })
             ->when($taskTypeFilter !== '', function ($query) use ($taskTypeFilter) {
                 $query->whereRaw('LOWER(qa_tasks.freq) = ?', [$taskTypeFilter]);
-            });
-
-        $qaBase = $this->applyQaTaskVisibilityGuard($qaBase);
-
-        $taskDueFast = (clone $taskBase)
-            ->where('tasks.nextrun', '>', 0)
-            ->where('tasks.nextrun', '<=', $nowTimestamp)
-            ->select([
-                DB::raw("'task' as record_type"),
-                'tasks.id', 'tasks.display_id',
-                'tasks.type as task_type_key',
-                'tasks.lastrun',
-                'tasks.nextrun',
-                'task_types.title as task_name',
-                'schedule_types.title as schedule_name',
-                DB::raw('NULL as startdate1'),
-                DB::raw('NULL as startdate'),
-                DB::raw('NULL as starttime'),
-                DB::raw('tasks.nextrun as due_at'),
-                DB::raw('tasks.nextrun as due_date_sort'),
+            })
+            ->get([
+                DB::raw("'qa_task' as record_type"), 'qa_tasks.id', 'qa_tasks.display_id',
+                'qa_tasks.nextdate as nextrun', 'qa_tasks.name as task_name', 'qa_tasks.freq as schedule_name',
                 'displays.manufacturer', 'displays.model', 'displays.serial', 'displays.workstation_id',
                 'workstations.id as ws_id', 'workstations.name as ws_name',
                 'workgroups.id as wg_id', 'workgroups.name as wg_name',
                 'facilities.id as fac_id',
                 'facilities.name as fac_name',
                 'facilities.timezone as fac_timezone',
-                DB::raw('tasks.nextrun as computed_due_at'),
             ]);
 
-        $taskDueFallback = (clone $taskBase)
-            ->where('tasks.nextrun', 0)
-            ->whereNotNull('tasks.startdate')
-            ->whereNotNull('tasks.starttime')
-            ->where('tasks.startdate', '!=', '')
-            ->where('tasks.starttime', '!=', '')
-            ->whereRaw($taskFallbackDueExpression . ' > 0')
-            ->select([
-                DB::raw("'task' as record_type"),
-                'tasks.id', 'tasks.display_id',
-                'tasks.type as task_type_key',
-                'tasks.lastrun',
-                'tasks.nextrun',
-                'task_types.title as task_name',
-                'schedule_types.title as schedule_name',
-                DB::raw('NULL as startdate1'),
-                'tasks.startdate',
-                'tasks.starttime',
-                DB::raw($taskFallbackDueExpression . ' as due_at'),
-                DB::raw($taskFallbackDueExpression . ' as due_date_sort'),
-                'displays.manufacturer', 'displays.model', 'displays.serial', 'displays.workstation_id',
-                'workstations.id as ws_id', 'workstations.name as ws_name',
-                'workgroups.id as wg_id', 'workgroups.name as wg_name',
-                'facilities.id as fac_id',
-                'facilities.name as fac_name',
-                'facilities.timezone as fac_timezone',
-                DB::raw($taskFallbackDueExpression . ' as computed_due_at'),
-            ]);
-
-        $qaDueRows = (clone $qaBase)
-            ->where('qa_tasks.nextdate', '>', 0)
-            ->where('qa_tasks.nextdate', '<=', $nowTimestamp)
-            ->select([
-                DB::raw("'qa_task' as record_type"),
-                'qa_tasks.id', 'qa_tasks.display_id',
-                DB::raw('NULL as task_type_key'),
-                DB::raw('0 as lastrun'),
-                DB::raw('qa_tasks.nextdate as nextrun'),
-                'qa_tasks.name as task_name',
-                'qa_tasks.freq as schedule_name',
-                DB::raw("'2019-08-27 00:00' as startdate1"),
-                DB::raw('NULL as startdate'),
-                DB::raw('NULL as starttime'),
-                'qa_tasks.nextdate as due_at',
-                'qa_tasks.nextdate as due_date_sort',
-                'displays.manufacturer', 'displays.model', 'displays.serial', 'displays.workstation_id',
-                'workstations.id as ws_id', 'workstations.name as ws_name',
-                'workgroups.id as wg_id', 'workgroups.name as wg_name',
-                'facilities.id as fac_id',
-                'facilities.name as fac_name',
-                'facilities.timezone as fac_timezone',
-                DB::raw('qa_tasks.nextdate as computed_due_at'),
-            ]);
-
-        $taskDueRows = DB::query()
-            ->fromSub($taskDueFast->unionAll($taskDueFallback), 'task_due_rows');
-
-        $qaDueRowsScoped = DB::query()
-            ->fromSub($qaDueRows, 'qa_due_rows');
-
-        $allDueRows = (clone $taskDueRows)->unionAll(clone $qaDueRowsScoped);
-
-        $rows = DB::query()
-            ->fromSub($allDueRows, 'all_due_rows')
-            ->orderByDesc('computed_due_at')
-            ->orderByDesc('id')
-            ->get()
+        $rows = $nativeRows($reported)->concat($nativeRows($firstRun))->concat($qaDueRows)
+            ->unique(fn ($row) => $row->record_type.'-'.$row->id)
             ->map(function ($record) {
                 $timestamp = $this->resolveRecordDueTimestamp($record);
                 $record->computed_due_at = $timestamp;
@@ -1441,7 +1196,7 @@ class DashboardController extends Controller
         $total = $withoutTotal ? null : $rows->count();
         $rows = $rows->slice($offset, $limit)->values();
 
-        $formattedData = $rows->map(function ($record) {
+        $formattedData = $rows->map(function ($record) use ($nowTimestamp) {
             $mfg = $record->manufacturer ?? '';
             $mod = $record->model ?? '';
             $ser = $record->serial ?? '';
@@ -1456,7 +1211,7 @@ class DashboardController extends Controller
             if ($dueAtTimestamp) {
                 $dueObj = \Carbon\Carbon::createFromTimestampUTC($dueAtTimestamp)
                     ->setTimezone($record->fac_timezone ?: config('app.timezone', 'UTC'));
-                $isPast = $dueObj->isPast();
+                $isPast = $dueAtTimestamp <= $nowTimestamp;
                 $isToday = $dueObj->isToday();
                 $diffForHumans = $isPast ? $dueObj->diffForHumans() : 'Not overdue';
             }
@@ -1523,26 +1278,13 @@ class DashboardController extends Controller
 
     public function api_displays_failed(Request $request)
     {
-        $user_id = $request->session()->get('id');
-        $user = \App\Models\User::find($user_id);
-        
-        if (!$user) {
-            return response()->json([]);
-        }
-
-        $facility_id = $user->facility_id;
+        $scope = \App\Services\Operations\ScopeAccess::fromRequest($request);
+        $scope->authorizeRead();
+        $facility_id = $scope->user()->facility_id;
         $limit = max(1, min((int) $request->get('limit', 10), 50));
 
-        // Single JOIN query — no Eloquent eager loading chains
-        $query = DB::table('displays')
-            ->join('workstations', 'workstations.id', '=', 'displays.workstation_id')
-            ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-            ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
-            ->join('display_preferences', function ($join) {
-                $join->on('display_preferences.display_id', '=', 'displays.id')
-                     ->where('display_preferences.name', '=', 'exclude')
-                     ->where('display_preferences.value', '=', '0');
-            })
+        $query = $this->displayInventory($facility_id)
+            ->whereNotIn('displays.id', Display::testingExclusions())
             ->where('displays.status', 2)
             ->select([
                 'displays.id',
@@ -1558,7 +1300,6 @@ class DashboardController extends Controller
                 'workgroups.facility_id as fac_id',
                 'facilities.name as fac_name',
             ])
-            ->when($facility_id, fn($q) => $q->where('workgroups.facility_id', $facility_id))
             ->orderBy('displays.updated_at', 'desc')
             ->limit($limit)
             ->get();
@@ -1671,17 +1412,7 @@ class DashboardController extends Controller
 
     public function api_connection_watchlist(Request $request)
     {
-        $user_id = $request->session()->get('id');
-        $user = \App\Models\User::find($user_id);
-        if (!$user) {
-            return response()->json(['data' => [], 'total' => 0]);
-        }
-
-        $role = $request->session()->get('role');
-        $requestedFacilityId = $request->get('facility_id');
-        $facility_id = $role === 'super'
-            ? ($requestedFacilityId !== null && $requestedFacilityId !== '' ? $requestedFacilityId : null)
-            : $user->facility_id;
+        [, $facility_id] = $this->inventoryContext($request);
         $limit = max(1, min((int) $request->get('limit', 5), 20));
         $withoutTotal = $request->boolean('without_total');
         $staleThreshold = now()->subDays(7);
@@ -1692,8 +1423,10 @@ class DashboardController extends Controller
             ->leftJoin(DB::raw('(
                 SELECT workstation_id, COUNT(*) as cnt
                 FROM displays
+                WHERE deleted_at IS NULL AND is_deleted = 0
                 GROUP BY workstation_id
             ) dc'), 'dc.workstation_id', '=', 'workstations.id')
+            ->whereNull('workstations.deleted_at')->whereNull('workgroups.deleted_at')->whereNull('facilities.deleted_at')
             ->select([
                 'workstations.id',
                 'workstations.name',
@@ -1747,16 +1480,8 @@ class DashboardController extends Controller
     // ─── API: DISPLAYS ───────────────────────────────────────────────────────
     public function api_displays(Request $request)
     {
-        $scope = \App\Services\Operations\ScopeAccess::fromRequest($request);
-        $scope->authorizeRead();
-        $user = $scope->user();
+        [$role, $facility_id, $user] = $this->inventoryContext($request);
         $user_id = (int) $user->id;
-        $role = $scope->isSuper() ? 'super' : 'user';
-
-        $requestedFacilityId = $request->get('facility_id');
-        $facility_id = $role === 'super'
-            ? ($requestedFacilityId !== null && $requestedFacilityId !== '' ? $requestedFacilityId : null)
-            : $user->facility_id;
         $workstation_id = $request->get('workstation_id');
         $workgroup_id   = $request->get('workgroup_id');
         $display_ids    = collect(explode(',', (string) $request->get('display_ids', '')))->filter()->values()->all();
@@ -1783,7 +1508,7 @@ class DashboardController extends Controller
             ($status === null || $status === '') &&
             trim((string) $search) === ''
         ) {
-            $cacheKey = 'dashboard.api_displays.v3.' . md5(implode('|', [
+            $cacheKey = 'dashboard.api_displays.v4.' . md5(implode('|', [
                 $user_id,
                 $role ?: 'guest',
                 $facility_id ?: 'all',
@@ -1801,22 +1526,8 @@ class DashboardController extends Controller
 
         // Health lists filter exclusions before pagination. The Displays
         // inventory keeps them and only checks preferences for the rows returned.
-        $excludedPreferences = DB::table('display_preferences')->where('name', 'exclude')->where('value', '1');
-        $excludedDisplayIds = $includeExcluded ? [] : $excludedPreferences->pluck('display_id')
-            ->map(fn ($id) => (int) $id)
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-
-        $baseQuery = DB::table('displays')
-            ->join('workstations', 'workstations.id', '=', 'displays.workstation_id')
-            ->join('workgroups',   'workgroups.id',   '=', 'workstations.workgroup_id')
-            ->join('facilities',   'facilities.id',   '=', 'workgroups.facility_id')
-            ->whereNull('displays.deleted_at')
-            ->whereNull('workstations.deleted_at')
-            ->when(!empty($excludedDisplayIds), fn($q) => $q->whereNotIn('displays.id', $excludedDisplayIds))
-            ->when($facility_id,    fn($q) => $q->where('workgroups.facility_id',  $facility_id))
+        $baseQuery = $this->displayInventory($facility_id)
+            ->when(!$includeExcluded, fn($q) => $q->whereNotIn('displays.id', Display::testingExclusions()))
             ->when($workstation_id, fn($q) => $q->where('displays.workstation_id', $workstation_id))
             ->when($workgroup_id,   fn($q) => $q->where('workstations.workgroup_id', $workgroup_id))
             ->when(!empty($display_ids), fn($q) => $q->whereIn('displays.id', $display_ids))
@@ -1990,7 +1701,7 @@ class DashboardController extends Controller
             ->values();
 
         $pageExclusions = $includeExcluded && $pageDisplayIds->isNotEmpty()
-            ? $excludedPreferences->whereIn('display_id', $pageDisplayIds)->pluck('display_id')->flip()->all()
+            ? Display::testingExclusions()->whereIn('display_id', $pageDisplayIds)->pluck('display_id')->flip()->all()
             : [];
         $pageHoursSummaryMap = [];
 
@@ -2265,16 +1976,7 @@ class DashboardController extends Controller
     // ─── API: WORKSTATIONS ───────────────────────────────────────────────────
     public function api_workstations(Request $request)
     {
-        $user_id = $request->session()->get('id');
-        $user = \App\Models\User::find($user_id);
-        $role = $request->session()->get('role');
-        if (!$user) return response()->json(['data' => [], 'total' => 0]);
-
-        $userRole = $request->session()->get('role');
-        $requestedFacilityId = $request->get('facility_id');
-        $facility_id = $userRole === 'super'
-            ? ($requestedFacilityId !== null && $requestedFacilityId !== '' ? $requestedFacilityId : null)
-            : $user->facility_id;
+        [$role, $facility_id] = $this->inventoryContext($request);
         $workgroup_id = $request->get('workgroup_id');
         $type = $request->get('type');
         $staleOnly = $request->boolean('stale');
@@ -2296,7 +1998,7 @@ class DashboardController extends Controller
                     SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as ok_cnt,
                     SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) as failed_cnt
                 FROM displays
-                WHERE deleted_at IS NULL
+                WHERE deleted_at IS NULL AND is_deleted = 0
                 GROUP BY workstation_id
             ) dc'),
                 'dc.workstation_id', '=', 'workstations.id')
@@ -2309,6 +2011,8 @@ class DashboardController extends Controller
                 DB::raw('COALESCE(dc.failed_cnt, 0) as failed_displays_count'),
             ])
             ->whereNull('workstations.deleted_at')
+            ->whereNull('workgroups.deleted_at')
+            ->whereNull('facilities.deleted_at')
             ->when($facility_id,  fn($q) => $q->where('workgroups.facility_id', $facility_id))
             ->when($workgroup_id, fn($q) => $q->where('workstations.workgroup_id', $workgroup_id))
             ->when($type === 'ok', fn($q) => $q->whereRaw('COALESCE(dc.failed_cnt, 0) = 0 AND COALESCE(dc.ok_cnt, 0) = COALESCE(dc.cnt, 0) AND COALESCE(dc.cnt, 0) > 0'))
@@ -2360,18 +2064,8 @@ class DashboardController extends Controller
             ->all();
 
         if (!empty($pageWorkstationIds)) {
-            $attentionDisplayRows = DB::table('displays')
-                ->join('workstations', 'workstations.id', '=', 'displays.workstation_id')
-                ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-                ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
-                ->leftJoin('display_preferences as excluded_pref', function ($join) {
-                    $join->on('excluded_pref.display_id', '=', 'displays.id')
-                        ->where('excluded_pref.name', '=', 'exclude')
-                        ->where('excluded_pref.value', '=', '1');
-                })
-                ->whereNull('excluded_pref.id')
-                ->whereNull('displays.deleted_at')
-                ->whereNull('workstations.deleted_at')
+            $attentionDisplayRows = $this->displayInventory($facility_id)
+                ->whereNotIn('displays.id', Display::testingExclusions())
                 ->whereIn('workstations.id', $pageWorkstationIds)
                 ->select([
                     'displays.id',
@@ -2451,16 +2145,7 @@ class DashboardController extends Controller
     // ─── API: WORKGROUPS ─────────────────────────────────────────────────────
     public function api_workgroups(Request $request)
     {
-        $user_id = $request->session()->get('id');
-        $user = \App\Models\User::find($user_id);
-        $role = $request->session()->get('role');
-        if (!$user) return response()->json(['data' => [], 'total' => 0]);
-
-        $userRole = $request->session()->get('role');
-        $requestedFacilityId = $request->get('facility_id');
-        $facility_id = $userRole === 'super'
-            ? ($requestedFacilityId !== null && $requestedFacilityId !== '' ? $requestedFacilityId : null)
-            : $user->facility_id;
+        [$role, $facility_id] = $this->inventoryContext($request);
         $type = $request->get('type');
         $search = $request->get('search', '');
         $sort = (string) $request->get('sort', 'name');
@@ -2471,6 +2156,7 @@ class DashboardController extends Controller
 
         $query = DB::table('workgroups')->whereNull('workgroups.deleted_at')
             ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
+            ->whereNull('facilities.deleted_at')
             ->leftJoin(DB::raw('(SELECT workgroup_id, COUNT(*) as cnt FROM workstations WHERE deleted_at IS NULL GROUP BY workgroup_id) wsc'),'wsc.workgroup_id', '=', 'workgroups.id')
             ->leftJoin(DB::raw('(
                 SELECT workgroups.id as wg_id, COUNT(displays.id) as cnt,
@@ -2479,7 +2165,7 @@ class DashboardController extends Controller
                 FROM displays
                 JOIN workstations ON workstations.id = displays.workstation_id
                 JOIN workgroups ON workgroups.id = workstations.workgroup_id
-                WHERE displays.deleted_at IS NULL AND workstations.deleted_at IS NULL
+                WHERE displays.deleted_at IS NULL AND displays.is_deleted = 0 AND workstations.deleted_at IS NULL
                 GROUP BY workgroups.id
             ) dsc'),'dsc.wg_id', '=', 'workgroups.id')
             ->select([
@@ -2513,18 +2199,10 @@ class DashboardController extends Controller
         $rows = collect();
         $total = 0;
 
-        $computeCounts = function (array $groupIds) use (&$pastIssueCounts, &$attentionCounts) {
+        $computeCounts = function (array $groupIds) use (&$pastIssueCounts, &$attentionCounts, $facility_id) {
             if (empty($groupIds)) return;
-            $attentionDisplayRows = DB::table('displays')
-                ->join('workstations', 'workstations.id', '=', 'displays.workstation_id')
-                ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-                ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
-                ->leftJoin('display_preferences as excluded_pref', function ($join) {
-                    $join->on('excluded_pref.display_id', '=', 'displays.id')->where('excluded_pref.name', '=', 'exclude')->where('excluded_pref.value', '=', '1');
-                })
-                ->whereNull('excluded_pref.id')
-                ->whereNull('displays.deleted_at')
-                ->whereNull('workstations.deleted_at')
+            $attentionDisplayRows = $this->displayInventory($facility_id)
+                ->whereNotIn('displays.id', Display::testingExclusions())
                 ->whereIn('workgroups.id', $groupIds)
                 ->select(['displays.id', DB::raw('workgroups.id as workgroup_id'), 'displays.status', 'displays.errors', 'displays.updated_at'])
                 ->get()->map(fn ($row) => (array) $row)->all();
@@ -2554,7 +2232,7 @@ class DashboardController extends Controller
                 'id' => $r->id,
                 'name' => $r->name,
                 'address' => $r->address ?? '-',
-                'phone' => $r->phone ?? '-',
+                'phone' => \App\Models\Workgroup::displayPhone($r->phone),
                 'facId' => $r->fac_id,
                 'facName' => $r->fac_name ?? '-',
                 'workstationsCount' => (int)$r->workstations_count,
@@ -2767,7 +2445,12 @@ class DashboardController extends Controller
             )),
             UNIX_TIMESTAMP(STR_TO_DATE(CONCAT(REPLACE(tasks.startdate, '.', '-'), ' ', LEFT(tasks.starttime, 5)), '%Y-%m-%d %H:%i'))
         )";
-        $taskDueExpression = "COALESCE(NULLIF(tasks.nextrun, 0), {$taskFallbackDueExpression})";
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $taskFallbackDueExpression = "CAST(strftime('%s', REPLACE(tasks.startdate, '.', '-') || ' ' || substr(tasks.starttime, 1, 5)) AS INTEGER)";
+        }
+        $taskDueExpression = "CASE WHEN tasks.schtype = 0 OR (tasks.schtype = 1 AND tasks.lastrun > 0 AND tasks.lastrun >= tasks.nextrun) THEN NULL
+            WHEN tasks.nextrun BETWEEN 1 AND 4294967294 THEN tasks.nextrun
+            WHEN COALESCE(tasks.lastrun, 0) = 0 AND tasks.nextrun = 0 THEN {$taskFallbackDueExpression} END";
         $taskDueDateLocalExpression = "DATE(CONVERT_TZ(FROM_UNIXTIME({$taskDueExpression}), '+00:00', COALESCE(facilities.timezone, 'UTC')))";
         $qaDueDateLocalExpression = "DATE(CONVERT_TZ(FROM_UNIXTIME(qa_tasks.nextdate), '+00:00', COALESCE(facilities.timezone, 'UTC')))";
 
@@ -2784,9 +2467,12 @@ class DashboardController extends Controller
             ->whereNotNull('tasks.schtype')
             ->whereNull('displays.deleted_at')
             ->whereNull('workstations.deleted_at')->whereNull('workgroups.deleted_at')->whereNull('facilities.deleted_at')->where('displays.is_deleted',0)
-            ->when($statusScope === 'active', fn ($q) => $this->applyCompletedOneShotTaskVisibilityGuard($q))
-            ->when($statusScope === 'completed', fn ($q) => $q->whereIn('tasks.schtype',[0,1])->where('tasks.lastrun','>',0)->where('tasks.nextrun',0))
-            ->where(fn ($q) => $q->whereRaw($taskDueExpression . ' > 0')->orWhere('tasks.activation_known', 0)->orWhere('tasks.disabled', 1)
+            ->when($dueScope === 'due', fn ($q) => $q->whereNotIn('displays.id', Display::testingExclusions()))
+            ->when($statusScope === 'active', fn ($q) => $q->whereNot(fn ($sub) => $this->completedOnce($sub)))
+            ->when($statusScope === 'completed', fn ($q) => $this->completedOnce($q))
+            ->where(fn ($q) => $q->where('tasks.nextrun', '>', 0)->orWhere('tasks.schtype', ScheduleType::STARTUP)
+                ->orWhere(fn ($first) => $first->where('tasks.startdate', '!=', '')->where('tasks.starttime', '!=', ''))
+                ->orWhere('tasks.activation_known', 0)->orWhere('tasks.disabled', 1)
                 ->when($statusScope !== 'active',fn($q)=>$q->orWhere('tasks.lastrun','>',0)))
             ->when($selectedTaskId,fn($q)=>$q->where('tasks.id',$selectedTaskId))
             ->when($excludeCalibration, fn ($q) => $q->whereRaw("COALESCE(LOWER(task_types.title), '') != ?", ['calibration']))
@@ -2851,6 +2537,7 @@ class DashboardController extends Controller
             ->whereNull('qa_tasks.deleted_at')
             ->whereNull('displays.deleted_at')
             ->whereNull('workstations.deleted_at')->whereNull('workgroups.deleted_at')->whereNull('facilities.deleted_at')->where('displays.is_deleted',0)
+            ->when($dueScope === 'due', fn ($q) => $q->whereNotIn('displays.id', Display::testingExclusions()))
             ->where('qa_tasks.nextdate', '>', 0)
             ->where('qa_tasks.nextdate', '<', 4294967295)
             ->when($excludeCalibration, fn ($q) => $q->whereRaw("COALESCE(LOWER(qa_tasks.name), '') != ?", ['calibration']))
@@ -2871,7 +2558,7 @@ class DashboardController extends Controller
             ->when($taskTypeFilter !== '', fn($q) => $q->whereRaw("LOWER(COALESCE(qa_tasks.freq, '')) = ?", [$taskTypeFilter]))
             ->when($dueDate !== '', fn($q) => $q->whereRaw($qaDueDateLocalExpression . ' = ?', [$dueDate]));
 
-        $qaRows = $this->applyQaTaskVisibilityGuard($qaRows)
+        $qaRows = ScheduledTaskSummary::visibleQaTasks($qaRows)
             ->select([
                 DB::raw("'qa_task' as record_type"),
                 'qa_tasks.id',
@@ -2907,8 +2594,13 @@ class DashboardController extends Controller
             ]);
 
         $buildAllRowsQuery = function () use ($taskRows, $qaRows, $sources, $taskSource, $taskFamily) {
-            $query=DB::query()->fromSub((clone $taskRows)->unionAll(clone $qaRows), 'all_scheduler_rows');
-            if ($taskFamily) $query->where('all_scheduler_rows.record_type',$taskFamily === 'qatasks' ? 'qa_task' : 'task');
+            // The two Scheduler tabs already identify a single task family.
+            $rows = match ($taskFamily) {
+                'caltasks' => clone $taskRows,
+                'qatasks' => clone $qaRows,
+                default => (clone $taskRows)->unionAll(clone $qaRows),
+            };
+            $query = DB::query()->fromSub($rows, 'all_scheduler_rows');
             $sources->filter($query,$taskSource);
             return $query;
         };
@@ -2955,7 +2647,7 @@ class DashboardController extends Controller
             }
         }
 
-        $countCacheKey = 'scheduler:tasks:count:' . md5(json_encode([
+        $countCacheKey = 'scheduler:tasks:count:v2:' . md5(json_encode([
             'task_family'=>$taskFamily,'task_source'=>$taskSource,'status_scope'=>$statusScope,'task_id'=>$selectedTaskId,'exclude_calibration'=>$excludeCalibration,
             'facility_id' => $facility_id,
             'workgroup_id' => $workgroup_id,
@@ -2970,18 +2662,7 @@ class DashboardController extends Controller
 
         if ($dueScope === 'due') {
             $dueRows = $rowsQuery->get()
-                ->filter(function ($row) use ($nowTimestamp) {
-                    if ($this->hasCompletedSchedulerRun($row)) return false;
-                    $timestamp = $this->resolveRecordDueTimestamp($row);
-                    if ($timestamp <= 0 || !(bool) ($row->activation_known ?? true) || (int) ($row->disabled ?? 0) === 1 || (int) ($row->deleted ?? 0) === 1) {
-                        return false;
-                    }
-
-                    return $timestamp <= $nowTimestamp
-                        || \Carbon\Carbon::createFromTimestampUTC($timestamp)
-                            ->setTimezone($row->fac_timezone ?: config('app.timezone', 'UTC'))
-                            ->isToday();
-                })
+                ->filter(fn ($row) => ($due = TaskSyncPresentation::pendingTimestamp($row)) && $due <= $nowTimestamp)
                 ->values();
 
             $total = $withoutTotal ? null : $dueRows->count();
@@ -3002,14 +2683,11 @@ class DashboardController extends Controller
             $createdFormatted = $r->created_at
                 ? \Carbon\Carbon::parse($r->created_at, config('app.timezone', 'UTC'))->setTimezone($displayTimezone)->format('d M Y H:i')
                 : 'Not recorded';
-            $lastExecutionFormatted = $this->formatSchedulerLastExecutionAt($r);
-            $dueObj = $ts
-                ? \Carbon\Carbon::createFromTimestampUTC($ts)->setTimezone($displayTimezone)
-                : null;
-            $isPast = $dueObj ? $dueObj->isPast() : false;
-            $isDue = $dueObj ? ($isPast || $dueObj->isToday()) : false;
-            $isSoon = $dueObj ? (!$isDue && $dueObj->diffInDays(\Carbon\Carbon::now($displayTimezone)) <= 7) : false;
-            $derivedStatus = $this->resolveSchedulerStatus($r, $ts, $isPast);
+            $information = app(TaskSyncPresentation::class)->states($r);
+            $lastExecutionFormatted = $information['lastRun'] ? $this->formatSchedulerLastExecutionAt($r) : 'Never';
+            $isPast = $information['current']['key'] === 'due';
+            $isSoon = $ts && !$isPast && $ts <= now()->addDays(7)->timestamp;
+            $derivedStatus = $this->resolveSchedulerStatus($r, $ts, $isPast, $information);
             $enabled = (bool) ($r->activation_known ?? true) && ((int) ($r->disabled ?? 0) !== 1) && ((int) ($r->deleted ?? 0) !== 1);
             return [
                 'id'          => $r->id,
@@ -3026,10 +2704,10 @@ class DashboardController extends Controller
                 'taskName'    => $this->resolveTaskTypeLabel($r->task_type_key ?? null, $r->task_name ?? null, $r->record_type ?? null),
                 'scheduleName'=> $r->schedule_name ?? '-',
                 'lastExecutionAt' => $lastExecutionFormatted,
-                'information' => app(\App\Services\Operations\TaskSyncPresentation::class)->states($r),
+                'information' => $information,
                 'createdAt'   => $createdFormatted,
                 'dueAt'       => $dueFormatted,
-                'dueColor'    => !$enabled ? 'neutral' : ($isDue ? 'danger' : ($isSoon ? 'warning' : 'neutral')),
+                'dueColor'    => !$enabled ? 'neutral' : ($isPast ? 'danger' : ($isSoon ? 'warning' : 'neutral')),
                 'isOverdue'   => $enabled && $isPast,
                 'status'      => $derivedStatus['label'],
                 'statusColor' => $derivedStatus['tone'],
@@ -3077,12 +2755,14 @@ class DashboardController extends Controller
             ->leftJoin('users', 'tasks.user_id', '=', 'users.id')
             ->leftJoin('task_types', 'tasks.type', '=', 'task_types.key')
             ->leftJoin('schedule_types', 'tasks.schtype', '=', 'schedule_types.client_id')
+            ->when($dueScope === 'due', fn ($q) => $q->whereNotIn('displays.id', Display::testingExclusions()))
             ->whereIn('tasks.type', TasksController::MANUAL_CALIBRATION_TASK_TYPES)
             ->where('tasks.deleted', 0)->whereNull('tasks.deleted_at')
             ->whereNull('displays.deleted_at')
             ->whereNull('workstations.deleted_at')->whereNull('workgroups.deleted_at')->whereNull('facilities.deleted_at')->where('displays.is_deleted',0)
             ->where(function ($query) {
                 $query->where('tasks.nextrun', '>', 0)->orWhere('tasks.disabled', 1)->orWhere('tasks.activation_known', 0)
+                    ->orWhere('tasks.lastrun', '>', 0)->orWhere('tasks.schtype', ScheduleType::STARTUP)
                     ->orWhere(function ($fallback) {
                         $fallback->where('tasks.nextrun', 0)
                             ->whereNotNull('tasks.startdate')
@@ -3167,18 +2847,7 @@ class DashboardController extends Controller
             $filteredRows = $rowsQuery
                 ->orderBy('tasks.id', $order === 'asc' ? 'asc' : 'desc')
                 ->get()
-                ->filter(function ($row) use ($nowTimestamp) {
-                    if ($this->hasCompletedSchedulerRun($row)) return false;
-                    $timestamp = $this->resolveRecordDueTimestamp($row);
-                    if ($timestamp <= 0 || !(bool) ($row->activation_known ?? true) || (int) ($row->disabled ?? 0) === 1 || (int) ($row->deleted ?? 0) === 1) {
-                        return false;
-                    }
-
-                    return $timestamp <= $nowTimestamp
-                        || \Carbon\Carbon::createFromTimestampUTC($timestamp)
-                            ->setTimezone($row->fac_timezone ?: config('app.timezone', 'UTC'))
-                            ->isToday();
-                })
+                ->filter(fn ($row) => ($due = TaskSyncPresentation::pendingTimestamp($row)) && $due <= $nowTimestamp)
                 ->values();
 
             $total = $filteredRows->count();
@@ -3202,10 +2871,10 @@ class DashboardController extends Controller
         $data = $rows->map(function ($r) use ($canManage, $sources, $policyFacilities) {
             $displayTimezone = ViewerClock::timezone($r->fac_timezone ?: 'UTC');
             [$ts, $dueAt] = $this->schedulerDuePresentation($r, $displayTimezone);
-            $due = $ts ? \Carbon\Carbon::createFromTimestampUTC($ts)->setTimezone($displayTimezone) : null;
+            $information = app(TaskSyncPresentation::class)->states($r);
             $isInactive = !(bool) ($r->activation_known ?? true) || (int) ($r->disabled ?? 0) === 1 || (int) ($r->deleted ?? 0) === 1;
-            $isDue = $due && ($due->isPast() || $due->isToday());
-            $isSoon = $due && !$isDue && $due->diffInDays(\Carbon\Carbon::now($displayTimezone)) <= 7;
+            $isDue = $information['current']['key'] === 'due';
+            $isSoon = $ts && !$isDue && $ts <= now()->addDays(7)->timestamp;
             return [
                   'id' => $r->id,
                   'canDelete' => $canManage && ($sources[$r->id]['key'] ?? null) === 'manual' && !$policyFacilities->has($r->fac_id),
@@ -3224,9 +2893,9 @@ class DashboardController extends Controller
                   'dueColor' => $isInactive ? 'neutral' : ($isDue ? 'danger' : ($isSoon ? 'warning' : 'neutral')),
                   'createdAt' => $r->created_at ? \Carbon\Carbon::parse($r->created_at, config('app.timezone'))->setTimezone($displayTimezone)->format('d M Y H:i') : 'Not recorded',
                   'createdBy' => $r->created_by_fullname ?: ($r->created_by_name ?: ($r->created_by_email ?: 'System')),
-                  'information' => app(\App\Services\Operations\TaskSyncPresentation::class)->states($r),
-                  'statusLabel' => app(\App\Services\Operations\TaskSyncPresentation::class)->states($r)['execution']['label'],
-                  'statusTone' => app(\App\Services\Operations\TaskSyncPresentation::class)->states($r)['execution']['tone'],
+                  'information' => $information,
+                  'statusLabel' => $information['current']['label'],
+                  'statusTone' => $information['current']['tone'],
                   'startAt' => trim(($r->startdate ?? '') . ' ' . ($r->starttime ?? '')),
               ];
           });
@@ -3304,10 +2973,7 @@ class DashboardController extends Controller
     // ─── API: FACILITIES ─────────────────────────────────────────────────────
     public function api_facilities(Request $request)
     {
-        $user_id = $request->session()->get('id');
-        $user = \App\Models\User::find($user_id);
-        $role = $request->session()->get('role');
-        if (!$user) return response()->json(['data' => [], 'total' => 0]);
+        [$role, $facility_id] = $this->inventoryContext($request);
 
         $type = $request->get('type');
         $search = $request->get('search', '');
@@ -3327,7 +2993,7 @@ class DashboardController extends Controller
                 FROM displays d
                 JOIN workstations ws ON ws.id = d.workstation_id
                 JOIN workgroups w2 ON w2.id = ws.workgroup_id
-                WHERE d.deleted_at IS NULL AND ws.deleted_at IS NULL
+                WHERE d.deleted_at IS NULL AND d.is_deleted = 0 AND ws.deleted_at IS NULL AND w2.deleted_at IS NULL
                 GROUP BY w2.facility_id
             ) dc'),'dc.facility_id', '=', 'facilities.id')
             ->select([
@@ -3339,7 +3005,7 @@ class DashboardController extends Controller
                 DB::raw('COALESCE(dc.failed_cnt, 0) as failed_displays_count'),
             ])
             ->whereNull('facilities.deleted_at')
-            ->when($role !== 'super', fn($q) => $q->where('facilities.id', $user->facility_id))
+            ->when($facility_id, fn($q) => $q->where('facilities.id', $facility_id))
             ->when($type === 'ok', fn($q) => $q->whereRaw('COALESCE(dc.failed_cnt, 0) = 0 AND COALESCE(dc.ok_cnt, 0) = COALESCE(dc.cnt, 0) AND COALESCE(dc.cnt, 0) > 0'))
             ->when($type === 'failed', fn($q) => $q->whereRaw('COALESCE(dc.failed_cnt, 0) > 0'))
             ->when($search, fn($q) => $q->where(function($q2) use ($search) {
@@ -3364,16 +3030,8 @@ class DashboardController extends Controller
 
         $computeCounts = function (array $facilityIds) use (&$pastIssueCounts, &$attentionCounts) {
             if (empty($facilityIds)) return;
-            $attentionDisplayRows = DB::table('displays')
-                ->join('workstations', 'workstations.id', '=', 'displays.workstation_id')
-                ->join('workgroups', 'workgroups.id', '=', 'workstations.workgroup_id')
-                ->join('facilities', 'facilities.id', '=', 'workgroups.facility_id')
-                ->leftJoin('display_preferences as excluded_pref', function ($join) {
-                    $join->on('excluded_pref.display_id', '=', 'displays.id')->where('excluded_pref.name', '=', 'exclude')->where('excluded_pref.value', '=', '1');
-                })
-                ->whereNull('excluded_pref.id')
-                ->whereNull('displays.deleted_at')
-                ->whereNull('workstations.deleted_at')
+            $attentionDisplayRows = $this->displayInventory(null)
+                ->whereNotIn('displays.id', Display::testingExclusions())
                 ->whereIn('facilities.id', $facilityIds)
                 ->select(['displays.id', DB::raw('facilities.id as facility_id'), 'displays.status', 'displays.errors', 'displays.updated_at'])
                 ->get()->map(fn ($row) => (array) $row)->all();

@@ -20,9 +20,7 @@
         ? __('Latest displays requiring follow-up in your scope.')
         : __('Latest displays requiring follow-up.');
 
-    $pastIssueSectionDescription = $isUserDashboard
-        ? __('Unresolved issues from previous activity in your scope.')
-        : __('Unresolved issues from previous activity.');
+    $pastIssueSectionDescription = __('Displays marked OK with a failed test that has yet to pass again.');
 
     $recentSectionDescription = $isUserDashboard
         ? __('Latest completed test results available to your account.')

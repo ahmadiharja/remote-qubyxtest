@@ -78,6 +78,7 @@ final class TableWorkspaceSnapshot
         do {
             $copy = clone $request;
             $copy->query->set('page', $page++); $copy->query->set('limit', 100);
+            if ($key === 'displays') $copy->query->set('include_excluded', '1');
             $copy->query->remove('withoutTotal');
             $copy->query->remove('without_total');
             $response = $controller->$method($copy);
@@ -105,8 +106,9 @@ final class TableWorkspaceSnapshot
         if ($this->includeFacility) $location[] = $r['facName']??'—';
         $display = $title."\n".implode(' / ', $location);
         return match ($key) {
-            'displays' => [$display, $r['attentionText'] ?: ($r['pastIssueText'] ?: 'No active issue'),
-                $this->date($r['updatedAt'] ?? null), ((int)($r['status']??0)===1?'OK':'Not OK')."\n".(!empty($r['connected'])?'Online':'Offline')],
+            'displays' => [$display, !empty($r['excluded']) ? '—' : ($r['attentionText'] ?: ($r['pastIssueText'] ?: 'No active issue')),
+                $this->date($r['updatedAt'] ?? null), !empty($r['excluded']) ? __('Excluded')
+                    : ((int)($r['status']??0)===1?'OK':'Not OK')."\n".(!empty($r['connected'])?'Online':'Offline')],
             'workstations' => [$r['name'],$r['wgName'],$r['facName'],$r['sleepTime'],
                 $health($r['displaysCount'],$r),$r['lastConnected']],
             'workgroups' => [$r['name'],$r['address'],$r['phone'],$r['facName'],$r['workstationsCount'],$health($r['displaysCount'],$r)],

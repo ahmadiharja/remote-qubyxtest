@@ -28,6 +28,7 @@ body.theme-lum #desktop-main-content .dashboard-summary h2 { position:absolute; 
 body.theme-lum #desktop-main-content .dashboard-summary .dashboard-summary-display h2 { left:20px; }
 .dashboard-summary-surface { position:absolute; left:-2.16%; top:-8.41%; width:104.33%; height:117.31%; max-width:none; pointer-events:none; }
 .dashboard-summary-display-art { position:absolute; top:28px; right:26px; width:104px; height:104px; object-fit:contain; pointer-events:none; }
+.dashboard-inventory-link { position:absolute; top:44px; left:20px; color:#244a71; font-size:12px; line-height:16px; font-variant-numeric:tabular-nums; text-decoration:underline; text-underline-offset:2px; }
 .dashboard-display-counts { position:absolute; display:flex; align-items:center; justify-content:space-between; left:20px; top:62px; width:314px; height:78px; }
 .dashboard-display-counts>button { display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; height:78px; width:156px; padding:0; background:transparent; border:0; }
 .dashboard-display-counts>button:first-child { width:116px; }
