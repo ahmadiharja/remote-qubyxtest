@@ -27,13 +27,22 @@ final class PerfectLumRunReport
             ->join('histories as h', fn ($q) => $q->on('h.id', '=', 'l.history_id')->on('h.display_id', '=', 'l.display_id'))
             ->whereIntegerInRaw('l.task_id', $tasks->keys())->whereNull('h.deleted_at')
             ->where('h.disabled', 0)->whereIn('h.result', [2, 3])->whereBetween('h.time', [max(1, $min), $max])
-            ->select(['l.task_id', 'h.id', 'h.name', 'h.display_id', 'h.header', 'h.result', 'h.time'])
+            ->select(['l.task_id', 'h.id', 'h.name', 'h.type', 'h.display_id', 'h.header', 'h.result', 'h.time'])
             ->lazyById(250, 'h.id', 'id');
 
         $reports = [];
         foreach ($links as $link) {
             $task = $tasks->get($link->task_id);
             if (!$task || (int) $task->display_id !== (int) $link->display_id) continue;
+            // Legacy OEM links can match "Calibration" inside "Calibration Conformance".
+            // The two native conformance types identify their task in both directions.
+            $taskKey = $task->task_type_key ?? $task->type ?? '';
+            $compatible = match ((int) $link->type) {
+                3 => $taskKey === 'con',
+                11 => $taskKey === 'vwl',
+                default => !in_array($taskKey, ['con', 'vwl'], true),
+            };
+            if (!$compatible) continue;
             $sourceZone = TaskSyncPresentation::timezone($task->fac_timezone ?? null);
             $at = ViewerClock::historyTimestamp($link, $sourceZone);
             $created = TaskSyncPresentation::timestamp($task->created_at ?? null);
@@ -41,7 +50,7 @@ final class PerfectLumRunReport
 
             // Once calibrations can finish later than the report, when the operator clicks Finish.
             $once = (int) ($task->schedule_type_id ?? $task->schtype ?? -1) === ScheduleType::ONCE;
-            $cal = in_array($task->task_type_key ?? $task->type ?? '', ['cal','awl'], true);
+            $cal = in_array($taskKey, ['cal','awl'], true);
             $window = $once && $cal ? (($owners[$task->id]['key'] ?? '') === 'policy' ? 1800 : 120) : 10;
             $delay = (int) $task->lastrun - $at;
             if ($delay < 0 || $delay > $window) continue;
