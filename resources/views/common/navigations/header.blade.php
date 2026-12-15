@@ -77,7 +77,7 @@
 <link rel="stylesheet" href="{{ asset('assets/table-action-editorial.css') }}?v=20261106-1">
 <link rel="stylesheet" href="{{ asset('assets/table-filters.css') }}?v=20261108-1">
 <link rel="stylesheet" href="{{ asset('assets/modal-consistency.css') }}?v=20261108-2">
-<script defer src="{{ $currentPlatform === 'perfectlum' ? Vite::asset('public/assets/table-editorial.js') : asset('assets/table-editorial.js').'?v=20261109-datetime-2' }}"></script>
+<script defer data-entity-images="{{ asset('images/table-entities') }}/" src="{{ $currentPlatform === 'perfectlum' ? Vite::asset('public/assets/table-editorial.js') : asset('assets/table-editorial.js').'?v=20261109-datetime-2' }}"></script>
 <link rel="stylesheet" href="{{ $currentPlatform === 'perfectlum' ? Vite::asset('public/assets/dashboard-workspace.css') : asset('assets/dashboard-workspace.css').'?v=20261215-1' }}">
 <link rel="stylesheet" href="{{ asset('assets/dashboard-metric-modals.css') }}?v=20261109-5">
 </head>
