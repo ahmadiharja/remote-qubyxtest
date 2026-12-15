@@ -1648,6 +1648,37 @@ class Synchronize extends Controller
         ])));
     }
 
+    // PerfectLum 4.0 may upload HISTORY before the scheduler reports Finish.
+    // Refine only a provisional report timestamp, never an observed execution.
+    private function firstConformanceFinish(Task $task, array $echo): bool
+    {
+        $finish = (int) ($echo['lastrun'] ?? 0);
+        $reportTime = (int) $task->lastrun;
+        if ($task->type !== 'con' || !$task->user_id || $task->deleted || $task->disabled
+            || (int) $task->client_id < 1 || !ctype_digit((string) ($echo['taskId'] ?? ''))
+            || (int) $echo['taskId'] !== (int) $task->client_id || !ctype_digit((string) ($echo['lastrun'] ?? ''))
+            || !empty($echo['disabled'])
+            || !in_array($echo['nextrun'] ?? null, [0, '0'], true) || !empty($echo['deleted'])
+            || $finish <= $reportTime || $finish > $reportTime + 10 || $finish > now()->timestamp + 300
+            || !\App\Support\PerfectLumClient::matches($this->workstation->app)
+            || $this->workstation->preference('appversion') !== '4.0') return false;
+
+        foreach (['type', 'schtype', 'startdate', 'starttime', 'testpattern'] as $field) {
+            if (array_key_exists($field, $echo)
+                && !$this->sameManagedScheduleField($field, $echo[$field], $task->getRawOriginal($field))) return false;
+        }
+        $report = DB::table('native_task_deliveries as d')
+            ->join('native_history_task_links as l', 'l.task_id', '=', 'd.task_id')
+            ->join('histories as h', 'h.id', '=', 'l.history_id')
+            ->where('d.task_id', $task->id)->where('d.workstation_id', $this->workstation->id)
+            ->where('d.display_id', $task->display_id)->where('d.deleted', 0)
+            ->whereNull('d.execution_observed_at')->where('d.last_observed_lastrun', 0)
+            ->where('h.display_id', $task->display_id)->where('h.type', 3)
+            ->where('h.disabled', 0)->whereIn('h.result', [2, 3])->first(['h.*']);
+        $zone = $this->workstation->workgroup?->facility?->timezone ?: 'UTC';
+        return $report && \App\Support\ViewerClock::historyTimestamp($report, $zone) === $reportTime;
+    }
+
     private function reconcileUnlinkedCalibrationHistory(Display $display, Task $task): void
     {
         $completedAt = (int) $task->lastrun;
@@ -2861,7 +2892,9 @@ return true;
                     && (int) $existingTask->nextrun === 0 && (int) $existingTask->lastrun > 0
                     && (($this->syncProduct === 'perfectlum' && (int) $existingTask->sync === 1)
                         || DB::table('native_history_task_links')->where('task_id', $existingTask->id)->exists())) {
-                    $task['lastrun'] = (int) $existingTask->lastrun;
+                    if (!$isServerTask || $this->syncProduct !== 'perfectlum' || !$this->firstConformanceFinish($existingTask, $task)) {
+                        $task['lastrun'] = (int) $existingTask->lastrun;
+                    }
                     unset($task['status']);
                 }
                 // Native 4.1.22 seeds a newly received task with the display's
