@@ -9,7 +9,14 @@
             <span class="ws-preview">{{ __(':count simulated displays', ['count'=>$count]) }}</span>
             <a class="ld-link" href="{{ $pageUrl('overview') }}">{{ __('Exit preview') }} <i data-lucide="x"></i></a>
         @else
-            <a class="ld-link" href="{{ route('assets.index', ['section'=>'inventory'] + $reportScope) }}">{{ __('Asset inventory') }} <i data-lucide="arrow-right"></i></a>
+            <div class="ws-connected-actions">
+                @if($canPreviewScreens)
+                    <a class="ld-link" href="{{ route('lum.workstation.show', ['id'=>$station->id, 'preview'=>'displays']) }}">
+                        {{ __('Preview 9 displays') }}
+                    </a>
+                @endif
+                <a class="ld-link" href="{{ route('assets.index', ['section'=>'inventory'] + $reportScope) }}">{{ __('Asset inventory') }} <i data-lucide="arrow-right"></i></a>
+            </div>
         @endif
     </div>
     @if($count)
