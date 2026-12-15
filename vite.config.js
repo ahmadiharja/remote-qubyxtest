@@ -9,6 +9,7 @@ export default defineConfig({
                 'resources/css/app.css', 'resources/js/app.js',
                 // Keep PerfectLum markup and column definitions on the same release.
                 'public/assets/dashboard-workspace.css',
+                'public/assets/lum-qa-status.css',
                 'public/assets/table-workspace.js',
                 'public/assets/table-editorial.js',
                 'public/assets/history-report-actions.js',

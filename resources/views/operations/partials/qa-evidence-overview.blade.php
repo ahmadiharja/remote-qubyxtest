@@ -3,7 +3,7 @@
     $tabs = [
         [$monitorOnly ? 'Monitored' : 'All displays', 'total', []],
         ['QA failed', 'issue', ['result' => 'issue']],
-        ['Overdue', 'overdue', ['schedule' => 'overdue']],
+        ['QA overdue', 'overdue', ['schedule' => 'overdue']],
         ['Not tested', 'not_tested', ['result' => 'not_tested']],
         ['Offline', 'offline', ['connection' => 'offline']],
         ['Passed', 'pass', ['result' => 'pass']],
@@ -18,7 +18,6 @@
     @include('operations.partials.native-qa-overview')
 @endif
 <div class="qa-overview ui-content-flow">
-    <link rel="stylesheet" href="{{ asset('assets/lum-qa-status.css') }}?v={{ filemtime(public_path('assets/lum-qa-status.css')) }}">
     <x-page-header :title="$title" icon="scan-eye">
         <x-slot name="actions">@include('operations.partials.quality-actions')</x-slot>
     </x-page-header>

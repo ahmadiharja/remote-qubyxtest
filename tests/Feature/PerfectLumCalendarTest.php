@@ -40,7 +40,7 @@ class PerfectLumCalendarTest extends TestCase
             $t->id(); $t->integer('display_id'); $t->bigInteger('nextdate'); $t->boolean('deleted'); $t->timestamps(); $t->softDeletes();
         });
         Schema::create('histories', function (Blueprint $t) {
-            $t->id(); $t->integer('display_id'); $t->string('name'); $t->bigInteger('time'); $t->integer('result'); $t->boolean('disabled')->default(false);
+            $t->id(); $t->integer('display_id'); $t->string('name'); $t->integer('type'); $t->bigInteger('time'); $t->integer('result'); $t->boolean('disabled')->default(false);
             $t->text('header')->nullable(); $t->string('regulation')->nullable(); $t->string('classification')->nullable(); $t->softDeletes();
         });
         (require database_path('migrations/2026_10_14_000001_track_native_task_delivery_and_history.php'))->up();
@@ -85,8 +85,8 @@ class PerfectLumCalendarTest extends TestCase
                 'fingerprint'=>'fixture', 'payload'=>'{}', 'superseded_next_runs'=>'[]']);
         }
         DB::table('histories')->insert([
-            ['id'=>7, 'display_id'=>1, 'name'=>'Conformance', 'time'=>$previous, 'result'=>3],
-            ['id'=>8, 'display_id'=>1, 'name'=>'Unrelated result', 'time'=>$previous + 120, 'result'=>2],
+            ['id'=>7, 'display_id'=>1, 'name'=>'Conformance', 'type'=>3, 'time'=>$previous, 'result'=>3],
+            ['id'=>8, 'display_id'=>1, 'name'=>'Unrelated result', 'type'=>2, 'time'=>$previous + 120, 'result'=>2],
         ]);
         DB::table('native_history_task_links')->insert(['task_id'=>2, 'display_id'=>1, 'history_id'=>7, 'created_at'=>now()->subDay()]);
 

@@ -215,6 +215,39 @@ final class DisplayWorkspaceTest extends TestCase
         $this->assertNull($info('task')['history']);
     }
 
+    public function test_oem_task_reports_require_the_matching_conformance_type_even_at_the_same_instant(): void
+    {
+        DB::table('workstations')->where('id', 3)->update(['app' => 'PerfectLum 4 for Olorin']);
+        $at = now()->subHour()->timestamp;
+        $cases = [
+            ['cal', 3, false], ['awl', 11, false],
+            ['con', 2, false], ['vwl', 10, false],
+            ['con', 11, false], ['vwl', 3, false],
+            ['cal', 2, true], ['awl', 10, true],
+            ['con', 3, true], ['vwl', 11, true],
+        ];
+        foreach ($cases as $i => [$taskType, $historyType]) {
+            DB::table('tasks')->insert([
+                'id' => $i + 1, 'display_id' => 4, 'type' => $taskType, 'schtype' => 2,
+                'lastrun' => $at, 'nextrun' => $at + 86400, 'created_at' => now()->subDay(),
+            ]);
+            DB::table('histories')->insert([
+                'id' => $i + 21, 'display_id' => 4, 'time' => $at,
+                'name' => 'Calibration Conformance', 'type' => $historyType, 'result' => 2,
+            ]);
+            DB::table('native_history_task_links')->insert([
+                'task_id' => $i + 1, 'display_id' => 4, 'history_id' => $i + 21, 'created_at' => now(),
+            ]);
+        }
+
+        $tasks = $this->page('tasks')['tasks']->keyBy('id');
+        foreach ($cases as $i => [$taskType, $historyType, $matches]) {
+            $task = $tasks[$i + 1];
+            $this->assertSame($matches ? $i + 21 : null, $task['historyId'], "$taskType vs $historyType");
+            $this->assertSame($matches ? 'Passed' : null, $task['outcome']['label'] ?? null);
+        }
+    }
+
     public function test_usage_handles_duplicates_out_of_range_readings_and_absent_days(): void
     {
         Schema::create('display_hours', function (Blueprint $t) {
