@@ -2867,17 +2867,17 @@ return true;
                 // Native 4.1.22 seeds a newly received task with the display's
                 // previous execution of the same type. That is receipt metadata,
                 // not an execution of a task created later on the server.
-                $repairFirstReceipt = false;
+                $previousDisplayRun = null;
                 if ($isServerTask && $existingTask && (int) ($task['lastrun'] ?? 0) > 0
                     && $existingTask->getRawOriginal('created_at')) {
                     $createdAt = Carbon::parse($existingTask->getRawOriginal('created_at'), 'UTC')->timestamp;
                     if ((int) $task['lastrun'] < $createdAt) {
-                        $repairFirstReceipt = $this->syncProduct === 'perfectlum'
-                            && !$existingTask->client_id && !$existingTask->lastrun && $existingTask->user_id
-                            && !empty($task['taskId']) && !$existingTask->sync
+                        if ($this->syncProduct === 'perfectlum' && !$existingTask->lastrun && $existingTask->user_id
                             && in_array($existingTask->type, ['cal', 'awl', 'con', 'vwl'], true)
                             && \App\Support\PerfectLumClient::matches($this->workstation->app)
-                            && $this->workstation->preference('appversion') === '4.0';
+                            && $this->workstation->preference('appversion') === '4.0') {
+                            $previousDisplayRun = (int) $task['lastrun'];
+                        }
                         $task['lastrun'] = (int) $existingTask->lastrun;
                         unset($task['status']);
                     }
@@ -3039,16 +3039,11 @@ return true;
                     $savedTask->sync = 0; $savedTask->saveQuietly();
                 }
                 if ($isServerTask) $this->reconcileUnlinkedCalibrationHistory($display, $savedTask);
-                // 4.0 can initialise a newly inserted row from the display's last
-                // report. Only on its first matched receipt, address the existing
-                // native row. Never retry, re-create or reset a postponed reminder.
-                if ($repairFirstReceipt && !$managedSchedule && $savedTask->client_id
-                    && (int) $savedTask->client_id === (int) $task['taskId']
-                    && $savedTask->activation_known && !$savedTask->disabled && !$savedTask->deleted
-                    && !$savedTask->lastrun && $savedTask->nextrun > now()->timestamp + 30
-                    && DB::table('native_task_deliveries')->where('task_id', $savedTask->id)
-                        ->where('display_id', $display->id)->where('revision', 1)->whereNotNull('observed_at')->exists()) {
-                    $this->res_data['tasks'][] = $delivery->payload($savedTask);
+                // Opening the 4.0 Scheduler restores the last display measurement,
+                // even after a zero-time update. Record the accepted echo separately.
+                if ($previousDisplayRun && !$managedSchedule && !$savedTask->lastrun && $savedTask->client_id
+                    && (int) $savedTask->client_id === (int) ($task['taskId'] ?? 0)) {
+                    \App\Services\Operations\PerfectLumPreviousRun::observe($savedTask, $this->workstation, $previousDisplayRun);
                 }
             }
         }

@@ -793,6 +793,7 @@ class Tg18QcSchedulerTest extends TestCase
 
     public function test_legacy_lum_first_receipt_and_measurement_are_distinct_on_every_task_surface(): void
     {
+        (require database_path('migrations/2026_09_30_000003_create_operations_foundation.php'))->up();
         Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
         DB::table('workstation_preferences')->where('name', 'appversion')->update(['value'=>'4.0']);
         $this->dueTaskFixtures();
@@ -802,12 +803,13 @@ class Tg18QcSchedulerTest extends TestCase
         $id = $wire['serverTaskId'];
         $old = ['displayId'=>7001, 'serverTaskId'=>$id, 'taskId'=>7701, 'status'=>1,
             'lastrun'=>now()->subHour()->timestamp, 'nextrun'=>$wire['nextrun']+60];
-        $change = collect($this->sync('CALTASKS', ['tasks'=>[$old]])['tasks'] ?? [])->sole();
-        $this->assertSame(7701, $change['taskId']);
-        $this->assertArrayNotHasKey('serverTaskId', $change);
-        $this->assertSame(0, $change['lastrun']);
-        $this->assertSame($old['nextrun'], $change['nextrun']);
+        // Before Scheduler opens, the client can confirm with no Last Execution.
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[['lastrun'=>0] + $old]])['tasks'] ?? []);
+        $this->assertSame(0, DB::table('operations_events')->where('event_type', 'task.previous_display_run')->count());
         $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$old]])['tasks'] ?? []);
+        $this->assertSame($old['nextrun'], (int) DB::table('tasks')->sole()->nextrun);
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$old]])['tasks'] ?? []);
+        $this->assertSame(1, DB::table('operations_events')->where('event_type', 'task.previous_display_run')->count());
         $this->assertNull(DB::table('native_task_deliveries')->sole()->execution_observed_at);
         $this->assertSame(0, (int) DB::table('tasks')->sole()->lastrun);
         $controller = new \App\Http\Controllers\DashboardController;
@@ -822,6 +824,7 @@ class Tg18QcSchedulerTest extends TestCase
         Carbon::setTestNow(now()->addMinutes(6));
         $this->assertSame('awaiting', $details()['current']['key']);
         $this->assertNull($details()['lastRun']);
+        $this->assertSame('14 Oct 2026, 13:00:00', $details()['clientLastExecution']);
         $this->assertSame('Awaiting result', $scheduler()['status']);
         $this->assertFalse($scheduler()['isOverdue']);
         $this->assertSame('Awaiting result', $controller->api_calibration_tasks($this->request([]))->getData(true)['data'][0]['statusLabel']);
@@ -831,6 +834,7 @@ class Tg18QcSchedulerTest extends TestCase
         DB::table('workstations')->where('id', 111)->update(['app'=>'PerfectChroma']);
         $this->assertSame('Overdue', $scheduler()['status']);
         $this->assertSame('due', $details()['current']['key']);
+        $this->assertArrayNotHasKey('clientLastExecution', $details());
         DB::table('workstations')->where('id', 111)->update(['app'=>'PerfectLum']);
         Carbon::setTestNow(now()->addSeconds(1199));
         $this->assertSame('Awaiting result', $scheduler()['status']);
@@ -840,6 +844,7 @@ class Tg18QcSchedulerTest extends TestCase
         $this->sync('CALTASKS', ['tasks'=>[$run]]);
         $this->assertSame('Completed', $scheduler()['status']);
         $this->assertSame('14 Oct 2026, 14:25:53', $details()['lastRunExact']);
+        $this->assertArrayNotHasKey('clientLastExecution', $details());
         $this->assertSame($run['lastrun'], (int) DB::table('tasks')->sole()->lastrun);
     }
 
