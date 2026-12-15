@@ -76,8 +76,17 @@ final class QaStatusService
 
         $schedulerQa = ($this->warmSchedulerQa ?? app(NativeQaEvidence::class)->forDisplays(collect([$display])))[$display->id] ?? [];
         $program = ($this->warmPrograms ?? app(NativeProgramEvidence::class)->forDisplays(collect([$display])))[$display->id] ?? null;
-        // Program-owned checks require evidence linked to that revision.
-        foreach ($program['scored_types'] ?? [] as $type) unset($schedulerQa[$type]);
+        // Keep independent reports visible without giving them program credit.
+        $standaloneReports = [];
+        $creditedIds = array_column($program['evidence'] ?? [], 'id');
+        foreach ($program['scored_types'] ?? [] as $type) {
+            $report = $schedulerQa[$type]['evidence'] ?? null;
+            if ($report && !in_array($report['id'], $creditedIds, true)) {
+                $standaloneReports[] = $report;
+            }
+            unset($schedulerQa[$type]);
+        }
+        usort($standaloneReports, fn ($a, $b) => $b['observed_at'] <=> $a['observed_at'] ?: $b['id'] <=> $a['id']);
         $schedulerEvidence = array_column($schedulerQa, 'evidence');
         $schedule = 'no_schedule';
         $nextDue = null;
@@ -172,6 +181,7 @@ final class QaStatusService
             'next_check' => $nextCheck,
             'evidence' => $latest,
             'scheduler_checks' => $schedulerQa,
+            'standalone_reports' => $standaloneReports,
             'evidence_count' => count($evidence),
             'expected_count' => $tasks->count() + count($schedulerQa) + ($program['expected'] ?? 0),
             'legacy_task_count' => $tasks->count(),

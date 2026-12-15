@@ -48,13 +48,17 @@
                 $programCompleted=($s['program_completed'] ?? false) && $s['schedule']==='no_schedule';
                 $scheduleTone=$programCompleted?'good':match($s['schedule']) { 'overdue'=>'bad', 'due_today'=>'warn', 'on_time'=>'good', default=>'neutral' };
                 $hasEvidence=$s['evidence'] && in_array($s['evidence']['source'] ?? null, ['legacy_qa_task', 'native_history'], true);
+                $standalone = $s['result'] === 'not_applicable' ? [] : ($s['standalone_reports'] ?? []);
             @endphp
             <tr>
                 <td><a class="op-link ui-table-primary ui-truncate" title="#{{ $display->id }} · {{ $name }}" href="{{ url('displays-management?display_id='.$display->id) }}">{{ $name }}</a><span class="ui-table-secondary ui-truncate" title="{{ $display->serial ?: 'Serial unknown' }}">{{ $display->serial ?: 'Serial unknown' }}</span></td>
                 <td><span class="ui-truncate" title="{{ $display->workstation?->workgroup?->facility?->name }}">{{ $display->workstation?->workgroup?->facility?->name ?: '—' }}</span><span class="ui-table-secondary ui-truncate" title="{{ $display->workstation?->workgroup?->name }} / {{ $display->workstation?->name }}">{{ $display->workstation?->workgroup?->name }} / {{ $display->workstation?->name }}</span></td>
                 <td><span class="ui-clinical-use">{{ $clinicalLabel }}</span></td>
                 <td><span class="op-badge" data-tone="{{ $qaTone }}">{{ $resultLabels[$s['result']] ?? $s['result'] }}</span>
-                    @if($s['expected_count'])<span class="ui-table-secondary qa-test-count">{{ $s['evidence_count'] }}/{{ $s['expected_count'] }} tests recorded</span>@endif
+                    @if($s['expected_count'])<span class="ui-table-secondary qa-test-count">{{ $s['evidence_count'] }}/{{ $s['expected_count'] }} {{ $standalone ? 'tests credited' : 'tests recorded' }}</span>@endif
+                    @if($standalone)
+                        <a class="op-link ui-table-secondary" title="{{ $standalone[0]['name'] }} · Outside the assigned program" href="{{ route('history.reports', ['history_id' => $standalone[0]['id']]) }}">Standalone · {{ $resultLabels[$standalone[0]['result']] }} · {{ \Carbon\Carbon::createFromTimestampUTC($standalone[0]['observed_at'])->setTimezone($timezone)->format('d M') }}</a>
+                    @endif
                     @if($s['expected_count'] === 1 && $hasEvidence && $s['evidence']['source'] === 'native_history' && $s['result'] !== 'not_applicable')
                         <a class="op-link ui-table-secondary ui-truncate" title="{{ $s['evidence']['name'] }}" href="{{ route('history.reports', ['history_id' => $s['evidence']['id']]) }}">{{ $s['evidence']['name'] }}</a>
                     @endif
@@ -76,8 +80,23 @@
                     <div class="qa-evidence-detail-heading"><h3>Tests & reports · {{ $name }}</h3><button class="ui-icon-button" type="button" data-ui-disclosure-close="qa-evidence-{{ $display->id }}" aria-label="Close evidence details"><i data-lucide="x" aria-hidden="true"></i></button></div>
                     <dl class="qa-evidence-detail-grid">
                         <div><dt>Display and location</dt><dd>#{{ $display->id }} · {{ $display->serial ?: 'Serial unknown' }}</dd><dd>{{ $display->workstation?->workgroup?->facility?->name }} → {{ $display->workstation?->workgroup?->name }} → {{ $display->workstation?->name }}</dd></div>
-                        <div><dt>QA result and clinical use</dt><dd>{{ $resultLabels[$s['result']] ?? $s['result'] }} · {{ $clinicalLabel }}</dd><dd>{{ $s['result']==='not_applicable' ? 'QA not applicable' : ($s['result']!=='no_result' && $hasEvidence ? 'PerfectLum PC client-reported QA' : 'No current PC client QA result') }}</dd><dd>{{ $s['expected_count'] ? $s['evidence_count'].' of '.$s['expected_count'].' tests have recorded results' : 'No configured tests' }}</dd>@if($s['clinical_use']==='unassigned')<dd>Clinical use needs explicit selection.</dd>@endif</div>
-                        <div><dt>Run evidence</dt>@if($hasEvidence)<dd>{{ $s['evidence']['name'] ?: 'QA test' }} · @if($s['evidence']['source']==='native_history')<a class="op-link" href="{{ url('history-reports?history_id='.$s['evidence']['id']) }}">History #{{ $s['evidence']['id'] }}</a>@else PC client QA task #{{ $s['evidence']['id'] }}@endif</dd><dd class="ui-date">{{ \Carbon\Carbon::createFromTimestampUTC($s['evidence']['observed_at'])->setTimezone($timezone)->format('d M Y H:i') }} · {{ $timezone }}</dd>@else<dd>No PC client QA run evidence.</dd>@endif</div>
+                        <div><dt>QA result and clinical use</dt><dd>{{ $resultLabels[$s['result']] ?? $s['result'] }} · {{ $clinicalLabel }}</dd>
+                            @if($standalone)
+                                <dd>{{ $s['evidence_count'] }} of {{ $s['expected_count'] }} tests credited. Only linked reports count toward the assigned program.</dd>
+                            @else
+                                <dd>{{ $s['result']==='not_applicable' ? 'QA not applicable' : ($s['result']!=='no_result' && $hasEvidence ? 'PerfectLum PC client-reported QA' : 'No current PC client QA result') }}</dd><dd>{{ $s['expected_count'] ? $s['evidence_count'].' of '.$s['expected_count'].' tests have recorded results' : 'No configured tests' }}</dd>
+                            @endif
+                            @if($s['clinical_use']==='unassigned')<dd>Clinical use needs explicit selection.</dd>@endif
+                        </div>
+                        <div>
+                            @if($hasEvidence)<dt>Run evidence</dt><dd>{{ $s['evidence']['name'] ?: 'QA test' }} · @if($s['evidence']['source']==='native_history')<a class="op-link" href="{{ url('history-reports?history_id='.$s['evidence']['id']) }}">History #{{ $s['evidence']['id'] }}</a>@else PC client QA task #{{ $s['evidence']['id'] }}@endif</dd><dd class="ui-date">{{ \Carbon\Carbon::createFromTimestampUTC($s['evidence']['observed_at'])->setTimezone($timezone)->format('d M Y H:i') }} · {{ $timezone }}</dd>@elseif(!$standalone)<dt>Run evidence</dt><dd>No PC client QA run evidence.</dd>@endif
+                            @if($standalone)
+                                <dt>Standalone client reports</dt>
+                                @foreach($standalone as $report)
+                                    <dd><a class="op-link" href="{{ route('history.reports', ['history_id' => $report['id']]) }}">{{ $report['name'] }}</a> · {{ $resultLabels[$report['result']] }} · {{ \Carbon\Carbon::createFromTimestampUTC($report['observed_at'])->setTimezone($timezone)->format('d M Y H:i') }}</dd>
+                                @endforeach
+                            @endif
+                        </div>
                         <div><dt>Policy application</dt>@if($s['effective_program'] ?? null)<dd>{{ $s['effective_program']['name'] }} · r{{ $s['effective_program']['version'] }} · {{ ucfirst($s['effective_program']['scope_type']) }}</dd>@endif
                         @if($s['effective_policy'])<dd>Shared settings: {{ $s['effective_policy']['policy_name'] }} · v{{ $s['effective_policy']['version'] }}</dd><dd>@if($s['policy_application']==='native_client_reported_matching')PerfectLum reported matching settings; QA result remains separate.@elseif($s['policy_application']==='native_queued')Native settings queued for sync.@elseif($s['policy_application']==='native_sent_unconfirmed')Settings sent; awaiting client echo.@elseif($s['policy_application']==='native_blocked')Native settings blocked; open policy target details.@elseif($s['policy_application']==='native_pending')Awaiting native settings reconciliation.@else Historical definition; not supported by the current PerfectLum client.@endif</dd>@else<dd>{{ ($s['effective_program'] ?? null) ? 'Shared QA settings: client configuration retained.' : ($s['clinical_use']==='nonclinical' ? 'QA not applicable.' : 'No policy assigned.') }}</dd>@endif</div>
                     </dl>

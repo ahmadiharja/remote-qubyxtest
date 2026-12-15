@@ -187,7 +187,9 @@ class NativeClientOperationsTest extends TestCase
 
     public function test_vendor_edition_requires_linked_evidence_for_program_owned_checks(): void
     {
+        $request = $this->reader();
         config(['native_policy.programs_enabled' => true]);
+        (require database_path('migrations/2026_10_14_000001_track_native_task_delivery_and_history.php'))->up();
         (require database_path('migrations/2026_10_31_000001_create_native_display_programs.php'))->up();
         (require database_path('migrations/2026_10_31_000003_separate_native_program_kinds.php'))->up();
         DB::table('workstations')->update(['app' => 'PerfectLum 4 for Vendor']);
@@ -201,12 +203,41 @@ class NativeClientOperationsTest extends TestCase
         DB::table('operations_native_program_assignments')->insert([
             'facility_id' => 1, 'scope_type' => 'display', 'scope_id' => 1000, 'program_id' => 1, 'version' => 1, 'created_by' => 1,
         ]);
-        $this->report(3, 2, 5);
-        $status = app(QaStatusService::class)->forDisplay($this->display());
+        $this->report(3, 3, 30);
+        $pass = $this->report(3, 2, 5);
+        $data = app(OverviewController::class)->index($request)->getData();
+        $status = $data['rows']->first()['status'];
         $this->assertSame('Example QA', $status['effective_program']['name']);
         $this->assertSame('no_result', $status['result']);
         $this->assertSame(1, $status['expected_count']);
         $this->assertSame(0, $status['evidence_count']);
+        $this->assertNull($status['evidence']);
+        $this->assertSame('no_result', $status['program_tasks'][0]['result']);
+        $this->assertSame([$pass], array_column($status['standalone_reports'], 'id'));
+        $html = view('operations.partials.qa-evidence-overview', $data + [
+            'resultLabels' => ['pass' => 'Pass', 'no_result' => 'No result'],
+            'scheduleLabels' => ['no_schedule' => 'No schedule'],
+            'connectionLabels' => ['stale' => 'Stale'],
+        ])->render();
+        $this->assertStringContainsString('Standalone · Pass', $html);
+        $this->assertStringContainsString('Standalone client reports', $html);
+        $this->assertStringContainsString(route('history.reports', ['history_id' => $pass]), $html);
+        $this->assertStringContainsString(gmdate('d M Y H:i', $status['standalone_reports'][0]['observed_at']), $html);
+        $this->assertStringContainsString('No linked result', $html);
+        $this->assertStringNotContainsString('No PC client QA run evidence', $html);
+        $this->assertStringNotContainsString('No current PC client QA result', $html);
+
+        $task = $this->nativeTask('con', now()->addMonth()->timestamp);
+        DB::table('operations_native_program_targets')->insert([
+            'facility_id' => 1, 'workstation_id' => 100, 'display_id' => 1000, 'task_type' => 'con',
+            'program_id' => 1, 'version' => 1, 'assignment_id' => 1, 'desired_hash' => str_repeat('a', 64),
+            'task_id' => $task, 'state' => 'matching', 'reason' => 'Example',
+        ]);
+        DB::table('native_history_task_links')->insert(['history_id' => $pass, 'display_id' => 1000, 'task_id' => $task, 'created_at' => now()]);
+        $linked = app(QaStatusService::class)->forDisplay($this->display());
+        $this->assertSame('pass', $linked['result']);
+        $this->assertSame(1, $linked['evidence_count']);
+        $this->assertSame([], $linked['standalone_reports']);
     }
 
     public function test_incident_page_shows_later_matching_pass_and_overdue_task_without_creating_findings(): void

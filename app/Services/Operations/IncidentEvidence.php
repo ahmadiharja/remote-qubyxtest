@@ -24,9 +24,16 @@ final class IncidentEvidence
 
     public function forScope(ScopeAccess $scope, ?int $facilityId): array
     {
-        $displays = $scope->displays($facilityId)->where('active', 1)->whereNotIn('displays.id', Display::testingExclusions())
+        // Resolve the authorized devices first. Combining the product and exclusion
+        // subqueries can make MariaDB rescan preferences for each candidate.
+        $displays = $scope->displays($facilityId)->where('active', 1)
             ->whereHas('workstation', fn ($query) => PerfectLumClient::workstations($query))
             ->with('workstation.workgroup.facility')->get()->keyBy('id');
+        if ($displays->isNotEmpty()) {
+            $excluded = Display::testingExclusions()->whereIntegerInRaw('display_id', $displays->keys())
+                ->pluck('display_id');
+            $displays = $displays->toBase()->except($excluded->all());
+        }
         $schedule = $this->schedules->forDisplays($displays, ViewerClock::timezone(), PHP_INT_MAX);
         $rows = [];
         foreach ($schedule['rows'] as $task) {
