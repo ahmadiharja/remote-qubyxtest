@@ -26,7 +26,10 @@
             @include('common.partials.lum-monitor', ['model'=>$identity['model'], 'brand'=>$display->manufacturer ?? null])
             <div class="ld-id">
                 <nav class="ld-path" aria-label="{{ __('Display location') }}">
-                    <a href="{{ route('displays.management') }}">{{ __('Displays') }}</a>
+                    <a class="ld-back-list" href="{{ route('displays.management') }}"
+                       aria-label="{{ __('Back to Displays') }}" title="{{ __('Back to Displays') }}">
+                        <i data-lucide="chevron-left" aria-hidden="true"></i>{{ __('Displays') }}
+                    </a>
                     @foreach($location as $type=>$label)
                         <i data-lucide="chevron-right"></i>
                         @if($identity[$type.'Id'])
@@ -199,56 +202,33 @@
         </section>
     @elseif($tab === 'tasks')
         @include('displays.workspace-tasks')
-    @elseif($tab === 'cal' || $tab === 'asset')
-        @php($cal = $tab === 'cal')
+    @elseif($tab === 'asset')
+        @include('displays.workspace-asset')
+    @elseif($tab === 'cal')
         <section class="ld-panel">
             <div class="ld-panel-head">
-                <h2>{{ $cal ? __('Calibration settings') : __('Display & asset') }}</h2>
+                <h2>{{ __('Calibration settings') }}</h2>
                 <div class="ld-actions">
-                    <a class="ld-link" href="{{ $pageUrl($cal ? 'asset' : 'cal') }}">{{ $cal ? __('Display & asset') : __('Calibration settings') }} <i data-lucide="arrow-right"></i></a>
-                    @if($cal && $settingsPending)<span class="ld-badge" data-tone="warning">{{ __('Changes pending sync') }}</span>@endif
-                    @if(!$cal)<a class="ld-link" href="{{ route('assets.index', ['section'=>'inventory', 'workstation_id'=>$identity['workstationId'], 'search'=>$identity['serial']]) }}">{{ __('Asset inventory') }} <i data-lucide="arrow-up-right"></i></a>@endif
-                    @if($canManage && (!$cal || !$calibrationPolicy['source']))
-                        <a class="ld-btn" href="{{ \App\Support\ModalNavigation::url($cal ? 'workstation' : 'display', $cal ? $identity['workstationId'] : $displayId, $cal ? 'edit' : 'settings') }}">
-                            <i data-lucide="settings-2"></i>{{ $cal ? __('Workstation settings') : __('Display settings') }}
+                    <a class="ld-link" href="{{ $pageUrl('asset') }}">{{ __('Display & asset') }} <i data-lucide="arrow-right"></i></a>
+                    @if($settingsPending)<span class="ld-badge" data-tone="warning">{{ __('Changes pending sync') }}</span>@endif
+                    @if($canManage && !$calibrationPolicy['source'])
+                        <a class="ld-btn" href="{{ \App\Support\ModalNavigation::url('workstation', $identity['workstationId'], 'edit') }}">
+                            <i data-lucide="settings-2"></i>{{ __('Workstation settings') }}
                         </a>
                     @endif
                 </div>
             </div>
-            @if($cal)
-                <div class="ld-context"><strong>{{ __('Calibration policy') }}</strong><span>{{ $calibrationPolicy['name'] }}</span>
-                    @if($calibrationPolicy['source'])<span>{{ $calibrationPolicy['source'] }}</span>@endif
-                    <a class="ld-link" href="{{ route('lum.workstation.show', ['id'=>$identity['workstationId']]) }}">{{ $identity['workstation'] }}</a>
-                    @if($calibrationPolicy['source'])<span>{{ __('Managed by policy') }}</span>@endif
-                </div>
-            @endif
+            <div class="ld-context"><strong>{{ __('Calibration policy') }}</strong><span>{{ $calibrationPolicy['name'] }}</span>
+                @if($calibrationPolicy['source'])<span>{{ $calibrationPolicy['source'] }}</span>@endif
+                <a class="ld-link" href="{{ route('lum.workstation.show', ['id'=>$identity['workstationId']]) }}">{{ $identity['workstation'] }}</a>
+                @if($calibrationPolicy['source'])<span>{{ __('Managed by policy') }}</span>@endif
+            </div>
             <dl class="ld-facts">
-                @foreach(($cal ? $settings : $asset) as $label=>$value)
+                @foreach($settings as $label=>$value)
                     <div><dt>{{ __($label) }}</dt><dd>{{ $value ?? '—' }}</dd></div>
                 @endforeach
             </dl>
         </section>
-        @if(!$cal)
-            <section class="ld-panel">
-                <div class="ld-panel-head"><h2>{{ __('Daily usage') }}</h2><span class="ld-total">{{ __('Last 30 days') }}</span></div>
-                @if($usage)
-                    <figure class="ld-usage">
-                        <div class="ld-levels" aria-hidden="true"><span>24 h</span><span>12 h</span><span>0 h</span></div>
-                        <div class="ld-days">
-                            @foreach($usage as $day=>$hours)
-                                <span style="--height:{{ round(($hours ?? 0) * 100 / 24, 3) }}%" @class(['ld-missing'=>$hours === null])
-                                      title="{{ $day }} · {{ $hours === null ? __('Not reported') : $hours.' h' }}">
-                                    <span class="sr-only">{{ $day }} · {{ $hours === null ? __('Not reported') : $hours.' h' }}</span>
-                                </span>
-                            @endforeach
-                        </div>
-                        <figcaption><span>{{ array_key_first($usage) }}</span><span>{{ count(array_filter($usage, 'is_numeric')) }} {{ __('days reported') }}</span><span>{{ array_key_last($usage) }}</span></figcaption>
-                    </figure>
-                @else
-                    <p class="ld-note">{{ __('No valid daily readings in the last 30 days.') }}</p>
-                @endif
-            </section>
-        @endif
     @elseif($tab === 'log')
         <section class="ld-panel">
             <div class="ld-panel-head"><h2>{{ __('Recent events') }}</h2></div>

@@ -1,0 +1,72 @@
+/* Keep the display and its inventory record together as the workspace narrows. */
+.ld-asset {
+    --asset-pad:clamp(16px,2cqi,24px);
+    display:grid;
+    gap:16px;
+    font-size:13.5px;
+    overflow-wrap:anywhere;
+}
+.ld-asset .ld-asset-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.ld-asset .ld-asset-summary > section, .ld-asset .ld-asset-usage { padding:var(--asset-pad) }
+.ld-asset .ld-asset-summary > section + section { border-inline-start:1px solid var(--edge) }
+.ld-asset .ld-asset-head { display:flex; align-items:center; justify-content:space-between; gap:6px 8px; flex-wrap:wrap }
+.ld-asset h2 { display:flex; gap:9px; align-items:center }
+.ld-asset h2 svg { width:18px; height:18px; color:var(--blue) }
+.ld-asset dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 12px; margin:16px 0 0 }
+.ld-asset dt { font-size:12.5px; color:var(--muted); margin-bottom:3px }
+.ld-asset dd { margin:0; line-height:1.35; font-weight:600 }
+.ld-asset dd.ld-asset-muted { font-size:13px; font-weight:400; color:var(--muted) }
+.ld-asset .ld-link { max-width:100% }
+.ld-asset .ld-note { display:flex; align-items:center; gap:8px; margin:14px 0 0; font-size:13px }
+
+.ld-asset .ld-usage { grid-template-columns:28px minmax(0,1fr); margin:22px 0 0 }
+.ld-asset .ld-levels { font-size:11.5px; text-align:end; white-space:nowrap }
+.ld-asset .ld-days { height:112px; gap:clamp(2px,.7cqi,9px); position:relative }
+.ld-asset .ld-days > span { position:relative; min-width:0; justify-content:center; border-radius:4px }
+.ld-asset .ld-days > span::before { background:#2189ba; max-width:30px }
+.ld-asset .ld-days > .ld-missing::before { height:4px; background:#cedae3 }
+.ld-asset .ld-days > span:is(:hover,:focus-visible) { background:#eaf6fc; outline:2px solid #90c7e5 }
+.ld-asset .ld-days > span:is(:hover,:focus-visible)::after {
+    position:absolute;
+    bottom:55%;
+    content:attr(aria-label);
+    color:white;
+    background:var(--ink);
+    white-space:nowrap;
+    padding:6px 9px;
+    border-radius:5px;
+    pointer-events:none;
+    z-index:1;
+}
+.ld-asset figcaption { align-items:center; gap:8px; text-align:center }
+.ld-asset figcaption span { white-space:nowrap }
+
+@container lum-detail (max-width:960px) {
+    .ld-asset dl { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container lum-detail (max-width:740px) {
+    .ld-asset .ld-asset-summary { grid-template-columns:minmax(0,1fr) }
+    .ld-asset .ld-asset-summary > section + section { border-inline-start:0; border-top:1px solid var(--edge) }
+    .ld-asset dl { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@container lum-detail (max-width:500px) {
+    .ld-asset dl { grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px 10px }
+    .ld-asset dd { font-size:13px }
+    .ld-asset .ld-days { height:96px }
+    .ld-asset figcaption { font-size:11px }
+}
+@container lum-detail (min-width:560px) {
+    .ld-asset .ld-days > span:nth-child(-n+6)::after { left:0 }
+    .ld-asset .ld-days > span:nth-last-child(-n+6)::after { right:0 }
+}
+@container lum-detail (width < 560px) {
+    /* Anchor the reading to the plot on phones so it cannot cross the card edge. */
+    .ld-asset .ld-days > span { position:static }
+    .ld-asset .ld-days > span:is(:hover,:focus-visible)::after {
+        inset-inline:0;
+        margin-inline:auto;
+        width:max-content;
+        max-width:100%;
+        white-space:normal;
+    }
+}

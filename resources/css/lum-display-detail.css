@@ -28,6 +28,26 @@
     color:#174d70;
 }
 .lum-display-workspace.pl-entity-detail .ld-path > svg { width:11px; height:11px; color:#7193a8 }
+.lum-display-workspace.pl-entity-detail .ld-path .ld-back-list {
+    display:inline-flex;
+    align-items:center;
+    gap:3px;
+    min-height:26px;
+    padding:2px 9px 2px 5px;
+    margin-block:-3px;
+    color:var(--blue);
+    font-weight:600;
+    background:#fafdff;
+    border:1px solid #bfd6e5;
+    border-radius:6px;
+    white-space:nowrap;
+}
+.lum-display-workspace.pl-entity-detail .ld-path .ld-back-list svg { width:15px; height:15px }
+.lum-display-workspace.pl-entity-detail .ld-path .ld-back-list:hover {
+    background:#e0f1fb;
+    border-color:#86bcdb;
+    text-decoration:none;
+}
 .lum-display-workspace.pl-entity-detail .ld-device-title {
     display:flex;
     align-items:center;

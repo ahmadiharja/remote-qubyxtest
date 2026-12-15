@@ -939,6 +939,7 @@
         state.selectedWorkgroupId = state.config.selectedWorkgroupId || '';
 
         bindElements();
+        const restorePosition = Perfectlum.bindListContext?.('workstation', state, els);
         portalWorkstationLayersToBody();
         bindEvents();
         window.addEventListener('resize', () => window.requestAnimationFrame(positionWorkstationStatusIndicator));
@@ -947,7 +948,7 @@
         updateAttentionSortIndicators();
         updateSearchClearButton();
         updateExportUrls();
-        loadWorkstations();
+        loadWorkstations().then(restorePosition);
         refreshSyncNotice();
         window.workstationsPage = {
             toggleActionMenu,

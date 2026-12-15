@@ -2490,13 +2490,14 @@
         state.selectedWorkstationId = state.config.selectedWorkstationId || '';
 
         bindElements();
+        const restorePosition = Perfectlum.bindListContext?.('display', state, els);
         portalDisplayLayersToBody();
         bindEvents();
         renderFilters();
         updateDisplaySortIndicators();
         updateSearchClearButton();
         updateExportUrls();
-        loadDisplays();
+        loadDisplays().then(restorePosition);
         window.displaysPage = { toggleActionMenu, openEditModal, openDeleteModal };
         window.openDisplayModal = function (displayId, options = {}) {
             window.dispatchEvent(new CustomEvent('open-hierarchy', {
