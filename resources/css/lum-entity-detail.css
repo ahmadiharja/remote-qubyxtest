@@ -48,12 +48,16 @@
     max-height:none; border:0; background:#fff; color:#153149; box-shadow:-8px 0 36px #10293f20;
 }
 .pl-entity-detail .pl-task-drawer[open] { display:flex; flex-direction:column; animation:pl-task-in .18s ease-out }
+@media (min-width:1024px) {
+    /* Undo the compact shell's 90% scale for the modal top layer. */
+    body[data-compact-desktop] .pl-entity-detail .pl-task-drawer { zoom:1.111111111 }
+}
 .pl-task-drawer::backdrop { background:rgb(12 36 55 / .3) }
 @keyframes pl-task-in { from { transform:translateX(22px); opacity:.25 } }
 .pl-task-drawer :is(header,footer) { display:flex; justify-content:space-between; align-items:center; padding:22px 24px; gap:12px }
 .pl-task-drawer header h2 { font-size:23px; line-height:1.25; font-weight:650; letter-spacing:-.025em }
 .pl-task-drawer header p { margin-top:4px; font-size:13px; overflow-wrap:anywhere; color:#516b80 }
-.pl-task-drawer :is([data-pl-close],footer a) {
+.pl-task-drawer [data-pl-close], .pl-task-drawer footer a {
     display:inline-flex; align-items:center; justify-content:center; min-height:36px; min-width:36px;
     padding:0 10px; color:#075e95; gap:6px; border-radius:6px; font-weight:600;
 }
@@ -67,7 +71,7 @@
 .pl-task-stream { flex:1; overflow:auto; overscroll-behavior:contain; padding:12px 10px }
 .pl-task-empty { color:#516b80; text-align:center; padding:48px 0 }
 .pl-task-stream li > button {
-    display:grid; grid-template-columns:28% 1fr 16px; width:100%; align-items:center; text-align:left;
+    display:grid; grid-template-columns:28% minmax(0,1fr) 16px; width:100%; align-items:center; text-align:left;
     padding:0 12px; border-radius:8px; font-size:13px; color:#516b80;
 }
 .pl-task-stream li > button:hover { background:#f3f8fb }

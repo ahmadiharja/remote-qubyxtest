@@ -1,6 +1,10 @@
 @php
     // Use the same scoped records and viewer clock as Tasks & schedule.
-    $timeline = $tasks->sortBy(fn ($task) => $task['dueTimestamp'] ?? PHP_INT_MAX);
+    $timeline = $tasks->sortBy(fn ($task) => [
+        $task['dueTimestamp'] ?? PHP_INT_MAX,
+        -($task['lastTimestamp'] ?? 0),
+        -$task['id'],
+    ]);
 @endphp
 <dialog class="pl-task-drawer" aria-labelledby="pl-task-heading">
     <header>
@@ -36,7 +40,7 @@
                         @if(isset($taskDisplayNames[$task['displayId']]))
                             <span>{{ $taskDisplayNames[$task['displayId']] }}</span>
                         @endif
-                        <span>{{ __($task['frequency']) }} · {{ __($task['activation']['label']) }}</span>
+                        <span>{{ __($task['frequency']) }} · {{ __($task['activation']['label']) }} · #{{ $task['id'] }}</span>
                         @include('displays.workspace-badge', ['badge'=>$task['status']])
                     </span>
                     <i data-lucide="chevron-right"></i>

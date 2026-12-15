@@ -449,6 +449,11 @@ final class DisplayWorkspaceTest extends TestCase
             $this->assertStringNotContainsString('never-render-this-key', $html);
             $this->assertStringNotContainsString('Neighbour monitor', $html);
             $this->assertStringNotContainsString('Unrelated report', $html);
+            if ($tab === 'overview') {
+                $this->assertStringContainsString('data-pl-inspect="4"', $html);
+                $this->assertStringNotContainsString('data-pl-inspect="7"', $html);
+                $this->assertStringContainsString('· #4</span>', $html);
+            }
             if ($tab === 'tasks') {
                 $this->assertStringContainsString('data-task-information="4"', $html);
                 $this->assertStringNotContainsString('data-task-information="7"', $html);
