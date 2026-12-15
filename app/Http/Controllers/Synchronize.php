@@ -3097,6 +3097,7 @@ return true;
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('native_history_task_links as l')->whereColumn('l.task_id', 'tasks.id'))
                 ->orderByDesc('id')->limit(50)->get();
             foreach ($unlinked as $completed) $this->reconcileUnlinkedCalibrationHistory($completed->display, $completed);
+            \App\Services\Operations\PerfectLumConformanceEcho::reconcile($this->workstation);
         }
         $delivery->capturePending($this->workstation);
         foreach ($delivery->pendingPayloads($this->workstation) as $payload) {
@@ -3584,6 +3585,9 @@ return true;
             $events[] = [(int) $display->id, (int) $newHist->id, $history,
                 $createdHistory || $previousResult !== (int) $history['result'],
                 !$isBackfilledHistory && $this->historyCanDriveDisplayStatus($newHist)];
+        }
+        if ($this->syncProduct === 'perfectlum' && $events) {
+            \App\Services\Operations\PerfectLumConformanceEcho::reconcile($this->workstation);
         }
         return $events;
         });
