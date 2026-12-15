@@ -109,6 +109,9 @@
 
 <form method="post" action="{{ url('update-task') }}" id="schedule_task_form" class="schedule-task-editor task-creation-form manual-task-form{{ $isCalibrationGroup ? ' manual-calibration-form' : ' manual-scheduler-form' }}" data-manual-group="{{ $isCalibrationGroup ? 'calibration' : 'scheduler' }}" data-task-label="{{ $tasktype[$task->type] ?? '' }}" data-timezone="{{ $formTimezone ?? config('app.timezone') }}" data-editing="{{ (int) $task->id > 0 ? '1' : '0' }}" data-calibration="{{ $isCalibrationGroup ? '1' : '0' }}">
     {{ csrf_field() }}
+    @if(!empty($manualTaskGroup))
+        <input type="hidden" name="manual_task_group" value="{{ $manualTaskGroup }}">
+    @endif
     <input type="hidden" name="displays" value="{{ $displays }}">
     <input type="hidden" name="workstation2" value="{{ $request->input('workstation2') }}">
     <input type="hidden" name="workgroup2" value="{{ $request->input('workgroup2') }}">
