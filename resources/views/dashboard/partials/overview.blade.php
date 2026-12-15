@@ -50,7 +50,7 @@
             <div id="due-tasks-grid" data-live-feed="due-tasks-grid" class="dashboard-feed-content" data-dashboard-feed="due" data-tw-no-search aria-live="polite"></div>
         </section>
         <section class="dashboard-feed-card dashboard-feed-past">
-            <header><div><h2>{{ __('Displays with past issues') }} <span class="dashboard-feed-count" data-tone="danger" data-live-fragment="dashboard-feed-count-3">{{ $d_past_issue }}</span></h2><p>{{ $pastIssueSectionDescription }}</p></div><button type="button" class="dashboard-feed-all" onclick="window.openDashboardStatModal('past_issues')">{{ __('View all') }}<img src="{{ asset('images/dashboard/view-all.svg') }}" alt=""></button></header>
+            <header><div><h2>{{ __('Displays awaiting a retest') }} <span class="dashboard-feed-count" data-tone="danger" data-live-fragment="dashboard-feed-count-3">{{ $d_past_issue }}</span></h2><p>{{ $pastIssueSectionDescription }} <a class="underline" href="{{ route('operations.incidents', ['facility_id' => $displayFacilityId]) }}#client-evidence">{{ __('Failure history') }}</a></p></div><button type="button" class="dashboard-feed-all" onclick="window.openDashboardStatModal('past_issues')">{{ __('View all') }}<img src="{{ asset('images/dashboard/view-all.svg') }}" alt=""></button></header>
             <div id="past-issues-grid" data-live-feed="past-issues-grid" class="dashboard-feed-content" data-dashboard-feed="past" data-tw-no-search aria-live="polite"></div>
         </section>
     </section>

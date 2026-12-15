@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 use App\Models\Display;
 use App\Models\ScheduleType;
+use App\Services\Operations\IncidentEvidence;
 use App\Services\Operations\ScheduledTaskSummary;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\TaskSyncPresentation;
@@ -235,7 +236,8 @@ class DashboardController extends Controller
         $seenTests = [];
 
         $historyRows = DB::table('histories')
-            ->select(['id', 'display_id', 'name', 'regulation', 'result', 'time', 'header', 'steps', 'disabled'])
+            ->select(['id', 'display_id', 'type', 'name', 'regulation', 'result', 'time', 'header', 'steps'])
+            ->where('disabled', 0)->whereIn('result', [2, 3])
             ->whereIn('display_id', $displayIds)
             ->whereNull('deleted_at')
             ->where('time', '>', 0)
@@ -244,8 +246,12 @@ class DashboardController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $historyRows = $historyRows->filter(fn ($row) => !$row->disabled && in_array((int) $row->result, [2, 3], true))->sortByDesc(fn ($row) => sprintf('%020d-%020d',
-            ViewerClock::historyTimestamp($row, $timezoneByDisplayId->get((int) $row->display_id) ?: 'UTC'), $row->id));
+        // Only a strictly later pass for the same test can clear a failure.
+        $cutoff = now()->timestamp + 300;
+        $historyRows = $historyRows->each(function ($row) use ($timezoneByDisplayId) {
+            $row->observed_at = ViewerClock::historyTimestamp($row, $timezoneByDisplayId->get((int) $row->display_id) ?: 'UTC');
+        })->filter(fn ($row) => $row->observed_at <= $cutoff)
+            ->sortByDesc(fn ($row) => [$row->observed_at, (int) $row->result, (int) $row->id]);
 
         foreach ($historyRows as $history) {
             $displayId = (int) $history->display_id;
@@ -257,7 +263,9 @@ class DashboardController extends Controller
                 $testKey = 'history:' . (int) $history->id;
             }
 
-            $compoundKey = $displayId . '|' . mb_strtolower($testKey);
+            $compoundKey = in_array((int) $history->type, IncidentEvidence::REPORT_TYPES, true)
+                ? IncidentEvidence::testKey($history)
+                : $displayId.'|legacy|'.mb_strtolower($testKey);
             if (isset($seenTests[$compoundKey])) {
                 continue;
             }

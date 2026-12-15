@@ -10,6 +10,14 @@ use Illuminate\Support\Facades\DB;
 /** Read-only client evidence, independent of the incident review workflow. */
 final class IncidentEvidence
 {
+    public const REPORT_TYPES = [2, 3, 10, 11];
+
+    public static function testKey(object $report): string
+    {
+        $name = trim((string) $report->name) ?: trim((string) $report->regulation);
+        return $report->display_id.'|'.$report->type.'|'.mb_strtolower($name ?: 'history:'.$report->id);
+    }
+
     public function __construct(private readonly ScheduledTaskSummary $schedules)
     {
     }
@@ -35,14 +43,14 @@ final class IncidentEvidence
         $cutoff = now()->timestamp + 300;
         $query = DB::table('histories')->whereIn('display_id', $displays->keys())
             ->whereNull('deleted_at')->where('disabled', 0)->where('time', '>', 0)
-            ->whereIn('type', [2, 3, 10, 11])->whereIn('result', [2, 3])
+            ->whereIn('type', self::REPORT_TYPES)->whereIn('result', [2, 3])
             ->select(['id', 'display_id', 'type', 'name', 'regulation', 'result', 'time', 'header']);
         foreach ($query->lazyById(500) as $report) {
             $display = $displays[$report->display_id];
             $at = ViewerClock::historyTimestamp($report, TaskSyncPresentation::timezone($display->workstation->workgroup->facility->timezone));
             if ($at > $cutoff) continue;
             $name = trim((string) $report->name) ?: trim((string) $report->regulation);
-            $key = $report->display_id.'|'.$report->type.'|'.mb_strtolower($name);
+            $key = self::testKey($report);
             $outcome = (int) $report->result === 3 ? 'failure' : 'pass';
             $old = $tests[$key][$outcome] ?? null;
             if ($outcome === 'failure') $tests[$key]['count'] = ($tests[$key]['count'] ?? 0) + 1;

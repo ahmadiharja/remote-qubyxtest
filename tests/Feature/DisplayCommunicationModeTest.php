@@ -96,6 +96,7 @@ class DisplayCommunicationModeTest extends TestCase
             $table->unsignedBigInteger('display_id');
             $table->string('name');
             $table->string('regulation');
+            $table->integer('type')->default(0);
             $table->integer('result');
             $table->unsignedBigInteger('time');
             $table->text('header')->nullable();
@@ -230,6 +231,25 @@ class DisplayCommunicationModeTest extends TestCase
         $this->assertDatabaseHas('display_preferences', ['display_id' => 2, 'name' => 'InventoryNumber', 'value' => 'test']);
     }
 
+    public function test_dashboard_requires_a_later_pass_of_the_same_test_to_clear_a_failure(): void
+    {
+        $controller = new class extends \App\Http\Controllers\DashboardController {
+            public function failures(): array { return $this->unresolvedFailedDisplaySummaries([['id' => 1]]); }
+        };
+        $at = now()->subHour()->timestamp;
+        $run = ['display_id' => 1, 'regulation' => 'DICOM', 'name' => 'Calibration (DICOM)', 'type' => 2];
+        DB::table('histories')->insert([
+            ['time' => $at, 'result' => 3] + $run,
+            ['time' => $at, 'result' => 2] + $run,
+            ['time' => $at + 1, 'result' => 2, 'type' => 3] + $run,
+            ['time' => $at + 2, 'result' => 2, 'name' => 'Calibration (Gamma)'] + $run,
+            ['time' => now()->addDay()->timestamp, 'result' => 2] + $run,
+        ]);
+        $this->assertSame(1, $controller->failures()[1]['unresolved_tests_count']);
+        DB::table('histories')->insert(['time' => $at + 3, 'result' => 2] + $run);
+        $this->assertSame([], $controller->failures());
+    }
+
     public function test_inventory_overview_and_exports_distinguish_total_and_monitored_displays(): void
     {
         Schema::table('facilities', fn (Blueprint $t) => $t->string('location')->nullable());
@@ -250,7 +270,8 @@ class DisplayCommunicationModeTest extends TestCase
             'displayTotal' => $summary['total'], 'displayExcluded' => 1, 'displayFacilityId' => 1,
             'd_ok' => 1, 'd_fail' => 0, 'd_past_issue' => 0, 'workstations' => 1, 'due_tasks' => 0,
             'pastIssueSectionDescription' => '',
-        ])->assertSee('2 total · 1 monitored · 1 excluded')->assertSee('displays-management?facility_id=1');
+        ])->assertSee('2 total · 1 monitored · 1 excluded')->assertSee('displays-management?facility_id=1')
+            ->assertSee('Displays awaiting a retest')->assertSee('incidents?facility_id=1#client-evidence');
         $this->getJson('/api/displays?include_excluded=1')->assertOk()->assertJsonPath('total', 2);
         $this->getJson('/api/displays?type=ok')->assertOk()->assertJsonPath('total', 1);
         foreach (['workstations', 'workgroups', 'facilities'] as $list) {

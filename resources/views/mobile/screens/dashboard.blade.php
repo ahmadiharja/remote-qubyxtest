@@ -4241,7 +4241,7 @@
         <section class="mobile-section-gap mobile-dashboard-module mobile-panel" id="mobile-dashboard-past-section" data-dashboard-section="pastIssue">
             <div class="mobile-dashboard-section-bar mobile-dashboard-modal-trigger" data-dashboard-open="pastIssue" role="button" tabindex="0" aria-label="Open Past Issue modal">
                 <div class="min-w-0">
-                    <h2 class="mobile-dashboard-section-title">Displays with past issues</h2>
+                    <h2 class="mobile-dashboard-section-title">Displays awaiting a retest</h2>
                     <p class="mobile-dashboard-section-copy">{{ $pastIssueSectionDescription }}</p>
                 </div>
                 <div class="mobile-dashboard-section-tools">
@@ -4768,7 +4768,7 @@
                         },
                         pastIssue: {
                             kicker: 'Home / past issues',
-                            title: 'All displays with past issues',
+                            title: 'Displays awaiting a retest',
                             copy: 'Review historical failed task classifications that remain unresolved.',
                             countLabel: 'Displays',
                             tone: 'sync',
