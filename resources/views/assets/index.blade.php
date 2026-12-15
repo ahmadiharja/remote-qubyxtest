@@ -34,7 +34,7 @@
             <thead><tr>@foreach($columns as $column)<th scope="col">{{ $column }}</th>@endforeach<th scope="col">Actions</th></tr></thead>
             <tbody>@forelse($records as $record)
                 @php($cells=$assets->cells($record,$section))
-                <tr>@foreach($cells as $index=>$cell)<td>@if($index===0)<button type="button" class="asset-name" data-asset-open="{{ $record['id'] }}">{{ $record['name'] }}</button><small>{{ $record['serial'] ?: 'No serial reported' }}</small>@else{{ $cell }}@endif</td>@endforeach
+                <tr>@foreach($cells as $index=>$cell)<td>@if($index===0)<a class="asset-name" href="{{ route('lum.display.show', ['id'=>$record['id'], 'tab'=>'asset']) }}">{{ $record['name'] }}</a><small>{{ $record['serial'] ?: 'No serial reported' }}</small>@else{{ $cell }}@endif</td>@endforeach
                     <td><button type="button" class="asset-row-action" data-asset-open="{{ $record['id'] }}" aria-label="Open asset details for {{ $record['name'] }}" title="Asset details"><i data-lucide="sliders-horizontal" aria-hidden="true"></i></button></td>
                 </tr>
             @empty<tr><td colspan="8" class="asset-empty">No displays match these filters.</td></tr>@endforelse</tbody>

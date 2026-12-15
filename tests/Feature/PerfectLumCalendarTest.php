@@ -94,6 +94,8 @@ class PerfectLumCalendarTest extends TestCase
         $this->assertCount(4, $events);
         $once = $events["task_next_1_$due"];
         $this->assertSame('event-blue', $once['className']);
+        $this->assertSame(route('lum.display.show', ['id' => 1]), $once['data']['displayUrl']);
+        $this->assertNull($events["task_next_3_$due"]['data']['displayUrl']);
         $this->assertSame('Awaiting result', $once['data']['statusLabel']);
         $this->assertNotEmpty($once['data']['statusNote']);
         $this->assertSame('Not recorded', $once['data']['lastRunLabel']);

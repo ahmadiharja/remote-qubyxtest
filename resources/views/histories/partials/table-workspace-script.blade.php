@@ -1,9 +1,9 @@
     const historyColumnDefinitions = [
-        { key:'name', width:290, label:@json(__('Task Name')), sort:'name', required:true },
-        { key:'pattern', width:150, label:@json(__('Pattern')), sort:'pattern' },
-        { key:'scope', width:310, label:@json(__('Display Scope')), sort:'display_name' },
-        { key:'time', width:220, label:@json(__('Performed Date/Time')), sort:'time' },
-        { key:'result', width:120, label:@json(__('Result')), sort:'result' },
+        { key:'name', width:190, label:@json(__('Task')), sort:'name', required:true },
+        { key:'pattern', width:108, label:@json(__('Pattern')), sort:'pattern' },
+        { key:'scope', width:216, label:@json(__('Display')), sort:'display_name' },
+        { key:'time', width:155, label:@json(__('Performed')), sort:'time' },
+        { key:'result', width:102, label:@json(__('Result')), sort:'result' },
         { key:'workstation', width:175, label:@json(__('Workstation')) },
         { key:'workgroup', width:170, label:@json(__('Workgroup')) },
         @if(\App\Services\Operations\ScopeAccess::fromRequest(request())->isSuper())
@@ -37,10 +37,14 @@
     function visibleHistoryColumns() {
         return historyColumns.order.filter(key=>historyColumns.visible.includes(key)).map(key=>historyColumnDefinitions.find(c=>c.key===key));
     }
+    function historyTableColumns() {
+        // This column is pinned to the screen, never persisted or exported as data.
+        return [...visibleHistoryColumns(), {key: 'actions', label: @json(__('Report')), width: 174}];
+    }
     function renderHistoryTableHead() {
         const head=document.getElementById('history-table-head');
         if(!head)return;
-        const columns = visibleHistoryColumns();
+        const columns = historyTableColumns();
         document.getElementById('history-table-columns').innerHTML = columns.map(column => `<col style="width:${column.width}px">`).join('');
         const table = head.closest('table');
         table.style.width = '100%';
@@ -220,7 +224,7 @@
         }
     }
     function closeHistoryToolsOutside(event) {
-        if (event.target.closest?.('.history-inline-panel, .history-tool-rail') || historyColumnDrag?.mode === 'native') return;
+        if (event.target.closest?.('.history-inline-panel, .history-tool-bar') || historyColumnDrag?.mode === 'native') return;
         historyFilterState.focusReturn = null;
         closeHistoryFilter();
         closeHistoryColumns(false);
@@ -229,6 +233,7 @@
         finishHistoryColumnDrag(false, false);
         window.removeEventListener('resize', fitHistoryWorkspace);
         document.removeEventListener('click', closeHistoryToolsOutside);
+        document.removeEventListener('click', exportCurrentHistorySelection, true);
         document.removeEventListener('dragover', trackHistoryColumnDrag);
         document.removeEventListener('drop', cancelHistoryColumnDrag);
         document.removeEventListener('dragend', cancelHistoryColumnDrag);
@@ -243,17 +248,39 @@
     function historyExportError(message) {
         const error=document.getElementById('history-export-error');error.hidden=false;error.textContent=message;
     }
+    function exportCurrentHistorySelection(event) {
+        // The sidebar shortcuts must keep the same search, scope and column order.
+        const link = event.target.closest?.('#desktop-sidebar-shell a[href]');
+        if (!link || event.button !== 0 || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        const url = new URL(link.href);
+        const kind = url.searchParams.get('export');
+        if (url.origin !== location.origin || url.pathname !== location.pathname || !['pdf','excel'].includes(kind)) return;
+        event.preventDefault();
+        openHistoryExport(kind);
+    }
+    function showHistoryExportScope() {
+        const {locations, displays} = historyFilterState.applied;
+        const labels = locations.map(historyFilterLabel).concat(displays.map(historyDisplayLabel));
+        if (historiesTableState.search) labels.push(`Search “${historiesTableState.search}”`);
+        document.getElementById('history-export-scope').textContent =
+            labels.length ? labels.join(' · ') : @json(__('All accessible displays'));
+    }
     async function openHistoryExport(kind) {
         const modal=document.getElementById('history-export-confirm');
         if(!modal || modal.open)return;
         historyFilterState.focusReturn = null;
         closeHistoryFilter(); closeHistoryColumns(false);
         // Commit a pending search before freezing the filters for this download.
+        const pendingSearch = Boolean(historiesTableState.searchTimer);
         clearTimeout(historiesTableState.searchTimer);historiesTableState.searchTimer=null;
         const search=document.getElementById('history-table-search')?.value.trim()||'';
-        if(search!==historiesTableState.search){historiesTableState.search=search;historiesTableState.page=1;loadHistoriesTable();}
+        if(pendingSearch || search!==historiesTableState.search){historiesTableState.search=search;historiesTableState.page=1;loadHistoriesTable();}
         historyExportState={kind,url:null,returnFocus:document.activeElement};
-        const title=kind==='excel'?'Export Excel (.xlsx)?':'Export PDF?';
+        const title = kind === 'excel' ? 'Export results to Excel' : 'PDF results report';
+        showHistoryExportScope();
+        if (!historyFilterState.options && (historyFilterState.applied.locations.length || historyFilterState.applied.displays.length)) {
+            loadHistoryFilterOptions().then(showHistoryExportScope).catch(() => {});
+        }
         document.getElementById('history-export-title').textContent=title;
         document.getElementById('history-export-error').hidden=true;
         document.getElementById('history-export-count').textContent='Checking matching records…';
@@ -315,6 +342,7 @@
         requestAnimationFrame(fitHistoryWorkspace);
         window.addEventListener('resize',fitHistoryWorkspace);
         document.addEventListener('click', closeHistoryToolsOutside);
+        document.addEventListener('click', exportCurrentHistorySelection, true);
         document.addEventListener('dragover', trackHistoryColumnDrag);
         document.addEventListener('drop', cancelHistoryColumnDrag);
         document.addEventListener('dragend', cancelHistoryColumnDrag);
@@ -359,6 +387,12 @@
         document.querySelectorAll('[data-history-export-close]').forEach(button=>button.addEventListener('click',closeHistoryExport));
         modal.addEventListener('cancel',event=>{event.preventDefault();closeHistoryExport();});
         document.getElementById('history-export-download').addEventListener('click',downloadHistoryExport);
+        document.getElementById('history-export-refine').addEventListener('click', event => {
+            event.stopPropagation();
+            closeHistoryExport();
+            document.getElementById('history-filter-open').focus();
+            openHistoryFilter();
+        });
     }
     function fitHistoryWorkspace() {
         const workspace=document.querySelector('#history-table-workspace .history-workspace');

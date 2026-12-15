@@ -4,11 +4,15 @@
 
 <div class="history-page flex flex-col gap-6 pb-8">
 
-    <x-page-header title="{{ __('History and Reports') }}" description="{{ __('Browse and export calibration history records.') }}" icon="files">
-    </x-page-header>
+    <header class="history-heading">
+        <h1>{{ __('History & Reports') }}</h1>
+        <div class="history-heading-actions">
+            <button type="button" data-history-export="excel" aria-haspopup="dialog"><i data-lucide="sheet" aria-hidden="true"></i>{{ __('Export Excel') }}</button>
+            <button type="button" data-history-export="pdf" aria-haspopup="dialog"><i data-lucide="file-text" aria-hidden="true"></i>{{ __('PDF report') }}</button>
+        </div>
+    </header>
 
     @php
-        $initialDisplayId = (int) request('display_id');
         $historyText = [
             'display' => __('Display'),
             'historySummary' => __('History Summary'),
@@ -259,38 +263,6 @@
         .history-table tbody tr:hover td {
             background: #f7fbff;
         }
-        .history-table th:nth-child(1), .history-table td:nth-child(1) { width: 24%; }
-        .history-table th:nth-child(2), .history-table td:nth-child(2) { width: 14%; }
-        .history-table th:nth-child(3), .history-table td:nth-child(3) { width: 34%; }
-        .history-table th:nth-child(4), .history-table td:nth-child(4) { width: 18%; text-align: center; }
-        .history-table th:nth-child(5), .history-table td:nth-child(5) { width: 10%; text-align: center; }
-        .history-table td:nth-child(4) {
-            white-space: nowrap;
-            font-variant-numeric: tabular-nums;
-            padding-right: 10px;
-        }
-        .history-table td:nth-child(5) {
-            padding-left: 24px;
-            padding-right: 14px;
-        }
-        .history-table th:nth-child(4),
-        .history-table th:nth-child(5) {
-            padding-left: 16px;
-            padding-right: 16px;
-        }
-        .history-table th:nth-child(4) .history-sort-btn,
-        .history-table th:nth-child(5) .history-sort-btn {
-            margin: 0 auto;
-            justify-content: center;
-            width: auto;
-        }
-        .history-table td:nth-child(2) {
-            color: #475569;
-            line-height: 1.45;
-        }
-        .history-table td:nth-child(3) {
-            line-height: 1.45;
-        }
         .history-record-title {
             display: block;
             width: 100%;
@@ -508,38 +480,31 @@
             height: auto;
         }
 
-        @media (min-width: 1024px) {
-            .theme-lum #history-summary-modal [data-history-summary-panel] {
-                align-self: stretch;
-                width: 100%;
-                max-width: 960px !important;
-                height: auto;
-                max-height: none !important;
-            }
-        }
     </style>
 
     @include('histories.partials.table-workspace-style')
     <section id="history-table-workspace" class="history-directory-shell" aria-label="{{ __('History results') }}">
     <div class="history-jobs-shell history-workspace">
-        <nav class="history-tool-rail" aria-label="{{ __('Table tools') }}">
-            <button id="history-filter-open" type="button" class="history-tool-button" aria-label="{{ __('Filter results') }}" title="{{ __('Filter results') }}" aria-controls="history-filter-modal" aria-expanded="false"><i data-lucide="filter" aria-hidden="true"></i><span id="history-filter-badge" class="history-filter-badge" aria-label="{{ __('Active filters') }}"></span></button>
-            <span class="history-tool-separator" aria-hidden="true"></span>
-            <button type="button" class="history-tool-button" data-history-export="excel" aria-label="{{ __('Export Excel (.xlsx)') }}" title="{{ __('Export Excel (.xlsx)') }}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="-48 -48 608 608" fill="currentColor"><path d="M453.547 273.449H372.12v-40.714h81.427zm0 23.264H372.12v40.714h81.427zm0-191.934H372.12v40.713h81.427zm0 63.978H372.12v40.713h81.427zm0 191.934H372.12v40.714h81.427zm56.242 80.264c-2.326 12.098-16.867 12.388-26.58 12.796H302.326v52.345h-36.119L0 459.566V52.492L267.778 5.904h34.548v46.355h174.66c9.83.407 20.648-.291 29.197 5.583c5.991 8.608 5.41 19.543 5.817 29.43l-.233 302.791c-.29 16.925 1.57 34.2-1.978 50.892m-296.51-91.256c-16.052-32.57-32.395-64.909-48.39-97.48c15.82-31.698 31.408-63.512 46.937-95.327c-13.203.64-26.406 1.454-39.55 2.385c-9.83 23.904-21.288 47.169-28.965 71.888c-7.154-23.323-16.634-45.774-25.3-68.515c-12.796.698-25.592 1.454-38.387 2.21c13.493 29.78 27.86 59.15 40.946 89.104c-15.413 29.081-29.837 58.57-44.785 87.825c12.737.523 25.475 1.047 38.212 1.221c9.074-23.148 20.357-45.424 28.267-69.038c7.096 25.359 19.135 48.798 29.023 73.051c14.017.99 27.976 1.862 41.993 2.676M484.26 79.882H302.326v24.897h46.53v40.713h-46.53v23.265h46.53v40.713h-46.53v23.265h46.53v40.714h-46.53v23.264h46.53v40.714h-46.53v23.264h46.53v40.714h-46.53v26.897H484.26z"/></svg></button>
-            <button type="button" class="history-tool-button" data-history-export="pdf" aria-label="{{ __('Export PDF') }}" title="{{ __('Export PDF') }}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13 9h5.5L13 3.5V9M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2m4.1 9.4c-.02.04-.29 1.76-2.1 4.69c0 0-3.5 1.82-2.67 3.18c.67 1.08 2.32-.04 3.74-2.68c0 0 1.82-.64 4.24-.82c0 0 3.86 1.73 4.39-.11c.52-1.86-3.06-1.44-3.7-1.25c0 0-2-1.35-2.5-3.21c0 0 1.14-3.95-.61-3.9c-1.75.05-1.09 3.13-.79 4.1m.81 1.04c.03.01.47 1.21 1.89 2.46c0 0-2.33.46-3.39.9c0 0 1-1.73 1.5-3.36m3.93 2.72c.58-.16 2.33.15 2.26.48c-.06.33-2.26-.48-2.26-.48M7.77 17c-.53 1.24-1.44 2-1.67 2c-.23 0 .7-1.6 1.67-2m3.14-6.93c0-.07-.36-2.2 0-2.15c.54.08 0 2.08 0 2.15z"/></svg></button>
-            <span class="history-tool-separator" aria-hidden="true"></span>
-            <button id="history-columns-open" type="button" class="history-tool-button" aria-label="{{ __('Customize columns') }}" title="{{ __('Customize columns') }}" aria-controls="history-columns-panel" aria-expanded="false"><i data-lucide="columns-3" aria-hidden="true"></i></button>
-        </nav>
+        <div class="history-tool-bar">
+            <div class="history-table-search-wrap">
+                <i data-lucide="search" aria-hidden="true"></i>
+                <input id="history-table-search" type="search" class="history-table-search" placeholder="{{ __('Search task, display or location') }}" aria-label="{{ __('Search reports') }}">
+                <button id="history-table-search-clear" type="button" class="history-table-search-clear" aria-label="{{ __('Clear search') }}" hidden><i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i></button>
+            </div>
+            <button id="history-filter-open" type="button" class="history-tool-control" aria-controls="history-filter-modal" aria-expanded="false">
+                <i data-lucide="list-filter" aria-hidden="true"></i>{{ __('Filters') }}<span id="history-filter-badge" class="history-filter-badge" aria-label="{{ __('Active filters') }}"></span>
+            </button>
+            <button id="history-columns-open" type="button" class="history-tool-control" aria-controls="history-columns-panel" aria-expanded="false">
+                <i data-lucide="columns-3" aria-hidden="true"></i>{{ __('Columns') }}
+            </button>
+            <div id="history-table-meta" role="status" aria-live="polite" aria-atomic="true" aria-busy="false"></div>
+            <button id="reset-history-filters" type="button" class="history-tool-control" hidden>{{ __('Reset filters') }}</button>
+            <div id="history-active-filters" class="history-active-filters" aria-label="{{ __('Active filters') }}" hidden></div>
+        </div>
+        <div class="history-split">
         <section id="history-filter-modal" class="history-inline-panel" role="region" aria-labelledby="history-filter-title" aria-hidden="true" hidden>
             <header class="history-inline-panel-head"><h2 id="history-filter-title">{{ __('Filter results') }}</h2><button type="button" data-history-filter-close class="history-icon-close" aria-label="{{ __('Close filters') }}"><i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i></button></header>
             <div class="history-inline-panel-body">
-            <div class="history-unified-controls">
-                <div class="history-unified-toolbar">
-                    <div class="history-table-search-wrap"><input id="history-table-search" type="search" class="history-table-search" placeholder="{{ __('Search histories...') }}" aria-label="{{ __('Search histories') }}"><button id="history-table-search-clear" type="button" class="history-table-search-clear" aria-label="{{ __('Clear search') }}" hidden><i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i></button></div>
-                    <div class="history-toolbar-trailing"><div id="history-table-meta" role="status" aria-live="polite" aria-atomic="true" aria-busy="false"></div><button id="reset-history-filters" type="button" class="inline-flex items-center gap-2 border border-slate-200 bg-white text-slate-600"><i data-lucide="rotate-ccw" class="h-3 w-3" aria-hidden="true"></i>{{ __('Reset filters') }}</button></div>
-                </div>
-                <div id="history-active-filters" class="history-active-filters" aria-label="{{ __('Active filters') }}" hidden></div>
-            </div>
                 <section class="history-filter-section" aria-labelledby="history-location-title">
                     <div class="history-filter-section-head"><div class="flex items-center justify-between gap-3"><h3 id="history-location-title">{{ __('Location') }}</h3><span id="history-location-count" class="text-xs text-slate-500"></span></div><input id="history-location-search" type="search" class="history-filter-search" placeholder="{{ __('Search locations...') }}" aria-label="{{ __('Search locations') }}"></div>
                     <div id="history-location-options" class="history-filter-list" role="group" aria-label="{{ __('Locations') }}"></div>
@@ -564,14 +529,15 @@
             <div class="history-table-wrap"><table class="history-table" aria-label="{{ __('History records') }}"><colgroup id="history-table-columns"></colgroup><thead><tr id="history-table-head"></tr></thead><tbody id="history-table-body"></tbody></table></div>
             <div class="history-table-footer"><div id="history-table-summary" class="text-xs text-slate-500"></div><div class="history-pager"><button id="history-page-prev" type="button" class="history-page-btn">{{ __('Previous') }}</button><span id="history-page-label" class="text-xs text-slate-500"></span><button id="history-page-next" type="button" class="history-page-btn">{{ __('Next') }}</button></div></div>
         </div>
+        </div>
     </div>
     </section>
 </div>
 
 <dialog id="history-export-confirm" class="history-export-dialog" aria-labelledby="history-export-title" aria-describedby="history-export-description">
     <header><h2 id="history-export-title">{{ __('Export history?') }}</h2><button type="button" data-history-export-close class="history-export-close" aria-label="{{ __('Close export confirmation') }}">×</button></header>
-    <div class="history-export-copy"><p id="history-export-count" class="history-export-count" role="status"></p><p id="history-export-description">{{ __('Download all filtered records across all pages, using the visible columns and order in this table.') }}</p><p id="history-export-error" role="alert" hidden></p></div>
-    <footer><button type="button" id="history-export-cancel" data-history-export-close>{{ __('Cancel') }}</button><button type="button" id="history-export-download" class="primary">{{ __('Download') }}</button></footer>
+    <div class="history-export-copy"><p id="history-export-scope"></p><p id="history-export-count" class="history-export-count" role="status"></p><p id="history-export-description">{{ __('This file lists all matching results across pages. For measurements and charts, open a single report.') }}</p><p id="history-export-error" role="alert" hidden></p></div>
+    <footer><button type="button" id="history-export-refine">{{ __('Edit filters') }}</button><button type="button" id="history-export-cancel" data-history-export-close>{{ __('Cancel') }}</button><button type="button" id="history-export-download" class="primary">{{ __('Download') }}</button></footer>
 </dialog>
 
 <div id="history-summary-modal" role="dialog" aria-modal="true" aria-labelledby="history-summary-title" class="fixed inset-0 z-[120] hidden">
@@ -614,6 +580,8 @@
     }
 
     const text = @json($historyText);
+    const displayPage = @js(route('lum.display.show', ['id' => 'DISPLAY_ID']));
+    const historyPreview = @js(url('histories/HISTORY_ID/preview'));
     @include('histories.partials.filter-script')
 
     const historiesTableState = {
@@ -697,6 +665,7 @@
             });
         },
         openSkeleton(id, name) {
+            this.opener = document.activeElement;
             this.activeId = id;
             this.requestToken += 1;
             this.title.textContent = name || text.historySummary;
@@ -707,6 +676,7 @@
             this.setActionLinksReady(false);
             this.root.classList.remove('hidden');
             requestAnimationFrame(() => {
+                this.root.querySelector('[data-history-summary-close]')?.focus({ preventScroll: true });
                 this.overlay?.classList.remove('opacity-0');
                 this.panel?.classList.remove('translate-y-4', 'scale-[0.985]', 'opacity-0');
             });
@@ -722,8 +692,10 @@
             this.overlay?.classList.add('opacity-0');
             this.panel?.classList.add('translate-y-4', 'scale-[0.985]', 'opacity-0');
             window.setTimeout(() => {
+                if (this.activeId || !this.root.isConnected) return;
                 this.root.classList.add('hidden');
                 document.body.classList.remove('overflow-hidden');
+                if (this.opener?.isConnected) this.opener.focus({ preventScroll: true });
             }, 200);
         },
         setActionLinksReady(isReady) {
@@ -947,6 +919,7 @@
             this.printLink.setAttribute('href', printUrl);
             this.downloadLink?.setAttribute('href', downloadUrl);
             this.body.innerHTML = window.PerfectlumReportSummary.render(payload);
+            this.body.scrollTop = 0;
             if (window.lucide) window.lucide.createIcons();
         },
         async load(id, name) {
@@ -1033,6 +1006,11 @@
         `;
     }
 
+    function historyDisplayUrl(id) {
+        const number = Number(id);
+        return Number.isSafeInteger(number) && number > 0 ? displayPage.replace('DISPLAY_ID', number) : '';
+    }
+
     function renderHistoryCell(key,r) {
         if(key==='name') {
             const id=Number(r.id)||0;
@@ -1040,8 +1018,19 @@
             return `<button type="button" data-history-summary-open="${id}" data-history-summary-name="${label}" title="${label}" class="history-record-title transition hover:underline">${label}</button>`;
         }
         if(key==='pattern')return `<span class="history-pattern-label" title="${Perfectlum.escapeHtml(r.pattern||'-')}">${Perfectlum.escapeHtml(r.pattern||'-')}</span>`;
+        if (key === 'actions') {
+            const id = Number(r.id);
+            const label = Perfectlum.escapeHtml(r.name || '-');
+            const url = historyPreview.replace('HISTORY_ID', id);
+            return `<div class="history-row-actions">
+                <button type="button" data-history-summary-open="${id}" data-history-summary-name="${label}" aria-haspopup="dialog" aria-label="View report for ${label}">{{ __('View report') }}</button>
+                <a href="${url}?download=1" data-report-download download aria-label="Download PDF for ${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> PDF</a>
+            </div>`;
+        }
         if(key==='scope'){
-            return `<div class="history-scope-cell"><button type="button" data-history-open="display" data-history-id="${Number(r.displayId)||0}" title="${Perfectlum.escapeHtml(r.displayName||'-')}" class="history-scope-title transition hover:underline">${Perfectlum.displayIdentity(r.displayName)}</button></div>`;
+            const label = Perfectlum.displayIdentity(r.displayName);
+            const url = historyDisplayUrl(r.displayId);
+            return url ? `<div class="history-scope-cell"><a href="${url}" title="${Perfectlum.escapeHtml(r.displayName||'-')}" class="history-scope-title transition hover:underline">${label}</a></div>` : label;
         }
         if(key==='time')return `<span class="type-data-date text-slate-600">${Perfectlum.escapeHtml(r.timeIso?formatHistoryDateTime(r.timeIso,r.time||'-',r.timezone||'UTC'):(r.time||'-'))}</span><span class="sync-help">${Perfectlum.escapeHtml(r.timezone||'UTC')}</span>`;
         if(key==='result')return renderHistoryResultBadge(r.result);
@@ -1052,13 +1041,13 @@
     }
     function renderHistoriesRows() {
         const body=document.getElementById('history-table-body');if(!body)return;
-        const cols=visibleHistoryColumns();
+        const cols=historyTableColumns();
         let message='';
         if(historiesTableState.loading)message='<div data-pl-skeleton="table" role="status" aria-label="Loading history…">Loading history…</div>';
         else if(historiesTableState.errorMessage)message=Perfectlum.tableMessage('Unable to load records',historiesTableState.errorMessage,{retry:true,error:true});
         else if(!historiesTableState.rows.length)message=Perfectlum.tableMessage('No matching history','Adjust the search or filters to see other records.');
         if(message){body.innerHTML=`<tr><td colspan="${cols.length}" class="history-empty">${message}</td></tr>`;return;}
-        body.innerHTML=historiesTableState.rows.map(r=>`<tr>${cols.map(c=>`<td data-history-column="${c.key}">${renderHistoryCell(c.key,r)}</td>`).join('')}</tr>`).join('');
+        body.innerHTML=historiesTableState.rows.map(r=>`<tr data-display-id="${Number(r.displayId)||0}">${cols.map(c=>`<td data-history-column="${c.key}" data-heading="${Perfectlum.escapeHtml(c.label)}">${renderHistoryCell(c.key,r)}</td>`).join('')}</tr>`).join('');
     }
 
     function renderHistoriesPager() {
@@ -1214,6 +1203,7 @@
             renderHistoryFilterChips();
             scheduleHistoryFilterPreview();
             historiesTableState.searchTimer = window.setTimeout(() => {
+                historiesTableState.searchTimer = null;
                 historiesTableState.page = 1;
                 historiesTableState.autoRefreshTicks = 0;
                 loadHistoriesTable();
@@ -1276,6 +1266,7 @@
 
         document.getElementById('reset-history-filters')?.addEventListener('click', () => {
             clearTimeout(historiesTableState.searchTimer);
+            historiesTableState.searchTimer = null;
             document.getElementById('history-table-search').value = '';
             historiesTableState.search = '';
             historyFilterState.applied = { locations: [], displays: [] };
@@ -1298,14 +1289,26 @@
                 return;
             }
             const openTrigger = event.target.closest('[data-history-open]');
-            if (!openTrigger) return;
-            event.preventDefault();
-            openHistoryHierarchy(openTrigger.dataset.historyOpen, openTrigger.dataset.historyId);
+            if (openTrigger) {
+                event.preventDefault();
+                openHistoryHierarchy(openTrigger.dataset.historyOpen, openTrigger.dataset.historyId);
+                return;
+            }
+            if (event.target.closest('a,button,input') || window.getSelection()?.toString()) return;
+            const target = historyDisplayUrl(event.target.closest('tr')?.dataset.displayId);
+            if (target) Perfectlum.navigateDesktop(target);
         });
 
         updateHistorySortIndicatorsV2();
         updateHistorySearchClearButton();
         loadHistoriesTable();
+        const requestedExport = @js($initialExport);
+        if (requestedExport && !initialHistoryModalId) {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('export');
+            window.history.replaceState(window.history.state, document.title, cleanUrl);
+            openHistoryExport(requestedExport);
+        }
         if (initialHistoryModalId > 0 && !initialHistoryModalOpened) {
             initialHistoryModalOpened = true;
             window.setTimeout(() => {
@@ -1323,6 +1326,9 @@
 
     window.historyPageCleanup = function () {
         cleanupHistoryTableTools();
+        document.removeEventListener('visibilitychange', queueHistoriesAutoRefresh);
+        window.removeEventListener('focus', queueHistoriesAutoRefresh);
+        clearTimeout(historiesTableState.searchTimer);
         if (historiesTableState.autoRefreshTimer) {
             clearTimeout(historiesTableState.autoRefreshTimer);
             historiesTableState.autoRefreshTimer = null;
@@ -1331,6 +1337,7 @@
             closeHistoryFilter();
             closeHistoryExport();
             document.getElementById('history-export-confirm')?.remove();
+            if (historySummaryModal.activeId) document.body.classList.remove('overflow-hidden');
             historySummaryModal.close();
         } catch (_) {}
         try {

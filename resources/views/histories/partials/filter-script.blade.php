@@ -1,7 +1,7 @@
     const historyFilterState = {
         options: null,
         optionsPromise: null,
-        applied: { locations: [], displays: @json($initialDisplayId ? [(string) $initialDisplayId] : []) },
+        applied: { locations: @json($initialLocationNodes), displays: @json($initialDisplayId ? [(string) $initialDisplayId] : []) },
         draft: { locations: [], displays: [] },
         expanded: new Set(),
         previewTimer: null,
@@ -16,8 +16,7 @@
 
     function clearHistoryDisplayDeepLink() {
         const url = new URL(window.location.href);
-        if (!url.searchParams.has('display_id')) return;
-        url.searchParams.delete('display_id');
+        for (const key of ['display_id', 'workstation_id', 'workgroup_id', 'facility_id']) url.searchParams.delete(key);
         window.history.replaceState(window.history.state, document.title, `${url.pathname}${url.search}${url.hash}`);
     }
 
@@ -31,7 +30,8 @@
 
     function historyDisplayLabel(id) {
         const item = historyFilterState.options?.displays?.find((display) => String(display.id) === String(id));
-        return item ? [item.manufacturer, item.model].filter(Boolean).join(' ') + (item.serial ? ` (${item.serial})` : '') : `Display #${id}`;
+        const label = item && [item.manufacturer, item.model].filter(Boolean).join(' ');
+        return label ? label + (item.serial ? ` (${item.serial})` : '') : `Display #${id}`;
     }
 
     function historyFilterScopeDisplays() {
@@ -187,6 +187,7 @@
         const applied = historyFilterState.applied;
         const count = applied.locations.length + applied.displays.length + (historiesTableState.search ? 1 : 0);
         badge.textContent = count ? String(count) : '';
+        document.getElementById('reset-history-filters').hidden = !count;
         document.getElementById('history-filter-open')?.classList.toggle('is-active', count > 0);
         const chips = applied.locations.map((key) => ({ type: 'location', value: key, label: historyFilterLabel(key) }));
         if (applied.displays.length === 1) {
@@ -263,7 +264,7 @@
         requestAnimationFrame(() => modal.classList.add('is-open'));
         renderHistoryFilterTree();
         renderHistoryFilterDisplays();
-        document.getElementById('history-table-search')?.focus();
+        document.getElementById('history-location-search')?.focus();
         try {
             await loadHistoryFilterOptions();
             if (modal.hidden) return;
@@ -373,5 +374,7 @@
             refreshHistoriesGrid();
         });
         renderHistoryFilterChips();
-        loadHistoryFilterOptions().catch(() => {});
+        if (historyFilterState.applied.displays.length || historyFilterState.applied.locations.length) {
+            loadHistoryFilterOptions().catch(() => {});
+        }
     }

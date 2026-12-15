@@ -24,7 +24,7 @@
                         $passed = $item['state'] === 'passed_since';
                     @endphp
                     <tr>
-                        <td>{{ trim($display->manufacturer.' '.$display->model) ?: 'Display #'.$display->id }}
+                        <td><a class="op-link" href="{{ route('lum.display.show', $display->id) }}">{{ trim($display->manufacturer.' '.$display->model) ?: 'Display #'.$display->id }}</a>
                             <div class="op-muted">{{ $display->serial }} · {{ $display->workstation->name }} · {{ $display->workstation->workgroup->facility->name }}</div>
                         </td>
                         <td>{{ $item['name'] ?: 'Display test' }}

@@ -19,7 +19,7 @@ function normalizeEvent(event) {
         lastRunLabel: data.lastRunLabel,
         historySummary: data.historySummary,
         historyReportsUrl: data.historyReportsUrl,
-        displayCalibrationUrl: data.displayCalibrationUrl,
+        displayUrl: data.displayUrl || data.displayCalibrationUrl,
         subtitle: locationBits.join(' / ') || 'Remote calibration task',
         dateLabel: event.start
             ? event.start.toLocaleString()

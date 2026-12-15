@@ -3158,9 +3158,9 @@
                 <div class="desktop-display-heading">
                     <span class="desktop-display-kicker-dot ${healthy ? 'healthy' : 'alert'}"></span>
                     <span class="desktop-display-tooltip">
-                        <button type="button" onclick="window.openDisplayModal(${item.id})" class="desktop-display-title text-left">
+                        <a href="{{ url('displays') }}/${Number(item.id)}" class="desktop-display-title text-left">
                             ${Perfectlum.displayIdentity(item.displayName)}
-                        </button>
+                        </a>
                         <span class="desktop-display-tooltip-bubble" role="tooltip">${Perfectlum.escapeHtml(item.displayName)}</span>
                     </span>
                 </div>

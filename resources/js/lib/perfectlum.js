@@ -332,6 +332,7 @@ const desktopSpaRoutes = new Set([
 ]);
 const desktopSpaRoutePrefixes = [
     '/facility-info/',
+    '/displays/',
 ];
 
 async function createStructureMapGraph(config) {

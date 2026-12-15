@@ -2,7 +2,7 @@
     'use strict';
     if (window.PerfectlumReportActions) { window.PerfectlumReportActions.mount(); return; }
     let customRoot = document.getElementById('report-customizer');
-    let activeMenu = null, sourceButton = null, reportUrl = null, inactivePanel = null, exporting = false;
+    let sourceButton = null, reportUrl = null, inactivePanel = null, exporting = false;
     const reports = new Map();
     const root = () => customRoot;
     const form = () => root()?.querySelector('#report-custom-form');
@@ -10,14 +10,6 @@
         if (!customRoot?.isConnected) customRoot = document.getElementById('report-customizer');
         document.querySelectorAll('#report-customizer').forEach(node => { if (node !== customRoot) node.remove(); });
         if (customRoot) document.body.append(customRoot);
-    }
-    function closeMenu(focus = false) {
-        if (!activeMenu) return;
-        activeMenu.querySelector('[data-report-menu]').hidden = true;
-        const button = activeMenu.querySelector('[data-report-menu-toggle]');
-        button.setAttribute('aria-expanded', 'false');
-        activeMenu = null;
-        if (focus) button.focus();
     }
     function validUrl(value) {
         try {
@@ -101,11 +93,13 @@
         sourceButton?.focus({preventScroll:true});
     }
     function customize(group) {
-        const url = validUrl(group.querySelector('[data-report-preview]').getAttribute('href'));
+        const link = group?.querySelector('[data-report-preview]');
+        if (!link || link.getAttribute('aria-disabled') === 'true') return;
+        const url = validUrl(link.getAttribute('href'));
         if (!url || !root()) return;
-        sourceButton = group.querySelector('[data-report-menu-toggle]');
+        sourceButton = group.querySelector('[data-report-customize]');
         inactivePanel = group.closest('.rr-panel');
-        closeMenu(); reportUrl = url.href; form().reset(); root().hidden = false;
+        reportUrl = url.href; form().reset(); root().hidden = false;
         root().querySelector('[data-live-editing]').dataset.liveEditing = 'true';
         if (inactivePanel) inactivePanel.inert = true;
         updatePreview(); window.lucide?.createIcons();
@@ -114,23 +108,12 @@
     // Nested Alpine report panes stop bubbling clicks; capture keeps the same
     // delegated controls available in both standalone and nested reports.
     document.addEventListener('click', event => {
-        const toggle = event.target.closest('[data-report-menu-toggle]');
-        if (toggle) {
-            const group = toggle.closest('[data-report-actions]');
-            if (activeMenu === group) { closeMenu(true); return; }
-            closeMenu();
-            if (!validUrl(group.querySelector('[data-report-preview]').getAttribute('href'))) return;
-            activeMenu = group; group.querySelector('[data-report-menu]').hidden = false;
-            toggle.setAttribute('aria-expanded', 'true');
-            group.querySelector('[data-report-preview]').focus(); return;
-        }
         if (event.target.closest('[data-report-customize]')) { customize(event.target.closest('[data-report-actions]')); return; }
-        if (!event.target.closest('[data-report-actions]')) closeMenu();
         const exportLink = event.target.closest('[data-report-preview],[data-report-download],[data-report-custom-preview]');
         if (exportLink) {
             if (exportLink.hasAttribute('data-report-custom-preview') && !updatePreview()) { event.preventDefault(); return; }
             const url = validUrl(exportLink.getAttribute('href'));
-            closeMenu();
+            if (exportLink.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
             if (url) {
                 event.preventDefault(); exportPdf(url, exportLink.hasAttribute('data-report-download')); return;
             }
@@ -162,15 +145,14 @@
             }
             return;
         }
-        if (!activeMenu) return;
-        if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeMenu(true); }
-        if (['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
-            event.preventDefault(); const items = [...activeMenu.querySelectorAll('[role=menuitem]')];
-            const i = items.indexOf(document.activeElement);
-            const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length-1 : (i + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
-            items[next].focus();
-        }
-        if (event.key === 'Tab') closeMenu();
+        const panel = event.target.closest?.('.rr-panel');
+        if (!panel || event.key !== 'Tab') return;
+        const items = [...panel.querySelectorAll('a[href],button,input,select,[tabindex]')]
+            .filter(node => node.tabIndex >= 0 && !node.disabled && node.getClientRects().length);
+        if (!items.length) return;
+        const first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }, true);
     window.PerfectlumReportActions = {close:closeCustomizer, mount, remember};
     mount();

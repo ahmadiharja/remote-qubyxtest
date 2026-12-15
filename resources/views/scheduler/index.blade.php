@@ -1179,12 +1179,13 @@
     }
 
     .scheduler-table th:nth-child(1),
-    .scheduler-table td:nth-child(1) { width: 27%; }
+    .scheduler-table td:nth-child(1) { width: 21%; }
     .scheduler-table th:nth-child(2),
-    .scheduler-table td:nth-child(2) { width: 30%; }
-    .scheduler-table th:nth-child(3), .scheduler-table td:nth-child(3) { width: 20%; }
+    .scheduler-table td:nth-child(2) { width: 27%; }
+    .scheduler-table th:nth-child(3), .scheduler-table td:nth-child(3) { width: 13%; }
     .scheduler-table th:nth-child(4), .scheduler-table td:nth-child(4) { width: 16%; text-align: center; }
-    .scheduler-table th:nth-child(5), .scheduler-table td:nth-child(5) { width: 7%; text-align: center; }
+    .scheduler-table th:nth-child(5), .scheduler-table td:nth-child(5) { width: 16%; text-align: center; }
+    .scheduler-table th:nth-child(6), .scheduler-table td:nth-child(6) { width: 7%; text-align: center; }
     .scheduler-source-badge { display:inline-flex;padding:3px 9px;border:1px solid #d8e2ea;border-radius:999px;background:#f8fafc;font-size:var(--type-caption);font-weight:600 }
     .scheduler-source-badge[data-source="policy"] { color:#075985;background:#f0f9ff;border-color:#bae6fd }
     .scheduler-source-copy { display:block;font-size:var(--type-caption);color:#64748b;line-height:1.5;margin-top:5px;overflow-wrap:anywhere }
@@ -1443,7 +1444,8 @@
                                 <th><button type="button" data-scheduler-sort="task_name" class="scheduler-sort-btn"><span>{{ __('Task') }}</span><span class="scheduler-sort-indicator" data-scheduler-sort-indicator="task_name">↕</span></button></th>
                                 <th><button type="button" data-scheduler-sort="display_name" class="scheduler-sort-btn"><span>{{ __('Display') }}</span><span class="scheduler-sort-indicator" data-scheduler-sort-indicator="display_name">↕</span></button></th>
                                 <th>{{ __('Source') }}</th>
-                                <th><button type="button" data-scheduler-sort="due_at" class="scheduler-sort-btn"><span>{{ __('Due Date') }}</span><span class="scheduler-sort-indicator" data-scheduler-sort-indicator="due_at">↕</span></button></th>
+                                <th>{{ __('Last execution') }}</th>
+                                <th><button type="button" data-scheduler-sort="due_at" class="scheduler-sort-btn"><span>{{ __('Next run') }}</span><span class="scheduler-sort-indicator" data-scheduler-sort-indicator="due_at">↕</span></button></th>
                                 <th class="text-center">{{ __('Actions') }}</th>
                             </tr>
                         </thead>
@@ -1552,7 +1554,7 @@
                 </div>
             </div>
             <div class="flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
-                <button type="button" x-show="event?.displayCalibrationUrl" @click="openUrl(event?.displayCalibrationUrl)"
+                <button type="button" x-show="event?.displayUrl" @click="openUrl(event?.displayUrl)"
                     class="inline-flex h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50">
                     {{ __('Open Display') }}
                 </button>
@@ -2818,7 +2820,7 @@
 
             return `
                 <div class="scheduler-display-cell">
-                    <button type="button" data-scheduler-open="display" data-scheduler-id="${Number(row.displayId) || 0}" title="${Perfectlum.escapeHtml(row.displayName || '-')}" class="scheduler-display-title text-left transition hover:text-sky-600 hover:underline">${Perfectlum.displayIdentity(row.displayName)}</button>
+                    <a href="{{ url('displays') }}/${Number(row.displayId)}" title="${Perfectlum.escapeHtml(row.displayName || '-')}" class="scheduler-display-title text-left transition hover:text-sky-600 hover:underline">${Perfectlum.displayIdentity(row.displayName)}</a>
                     <div class="scheduler-display-meta">${meta}</div>
                 </div>
             `;
@@ -2909,17 +2911,17 @@
             if (!body) return;
 
             if (schedulerTableState.loading) {
-                body.innerHTML = `<tr><td colspan="5" class="scheduler-empty"><div data-pl-skeleton="table" role="status" aria-label="Loading...">Loading...</div></td></tr>`;
+                body.innerHTML = `<tr><td colspan="6" class="scheduler-empty"><div data-pl-skeleton="table" role="status" aria-label="Loading...">Loading...</div></td></tr>`;
                 return;
             }
 
             if (schedulerTableState.errorMessage) {
-                body.innerHTML = `<tr><td colspan="5" class="scheduler-empty">${Perfectlum.tableMessage('Unable to load records', schedulerTableState.errorMessage, { retry: true, error: true })}</td></tr>`;
+                body.innerHTML = `<tr><td colspan="6" class="scheduler-empty">${Perfectlum.tableMessage('Unable to load records', schedulerTableState.errorMessage, { retry: true, error: true })}</td></tr>`;
                 return;
             }
 
             if (!schedulerTableState.rows.length) {
-                body.innerHTML = `<tr><td colspan="5" class="scheduler-empty">${Perfectlum.tableMessage('No matching tasks', 'Adjust the search or filters to see other records.')}</td></tr>`;
+                body.innerHTML = `<tr><td colspan="6" class="scheduler-empty">${Perfectlum.tableMessage('No matching tasks', 'Adjust the search or filters to see other records.')}</td></tr>`;
                 return;
             }
 
@@ -2938,7 +2940,7 @@
                         <td>
                             <div class="scheduler-task-cell">
                                 <div class="scheduler-task-title-row">
-                                    <button type="button" class="scheduler-task-title sync-task-link ${taskTitleCls}" data-task-information="${Number(row.id)}" data-task-kind="${isQaTask ? 'qa_task' : 'task'}" aria-label="View task information: ${Perfectlum.escapeHtml(cleanTaskName)}">${Perfectlum.escapeHtml(cleanTaskName || '-')}</button>
+                                    <button type="button" class="scheduler-task-title sync-task-link ${taskTitleCls}" aria-haspopup="dialog" data-task-information="${Number(row.id)}" data-task-kind="${isQaTask ? 'qa_task' : 'task'}" aria-label="View task information: ${Perfectlum.escapeHtml(cleanTaskName)}">${Perfectlum.escapeHtml(cleanTaskName || '-')}</button>
                                     ${isQaTask ? renderSchedulerQaBadge() : ''}
                                 </div>
                                 <div class="scheduler-task-meta">${taskMeta}${syncStates}</div>
@@ -2946,6 +2948,7 @@
                         </td>
                         <td>${renderSchedulerDisplayCell(row)}</td>
                         <td><span class="scheduler-source-badge" data-source="${Perfectlum.escapeHtml(row.source?.key || 'manual')}" title="${Perfectlum.escapeHtml(row.source?.note || '')}">${Perfectlum.escapeHtml(row.source?.label || 'Origin not recorded')}</span>${row.source?.name ? `<span class="scheduler-source-copy">${Perfectlum.escapeHtml(row.source.name)} · r${Number(row.source.version) || 0}${row.source.historical ? ' · retained' : ''}</span>` : (row.source?.key === 'manual' ? '<span class="scheduler-source-copy">Manual</span>' : '')}</td>
+                        <td>${window.TaskInformation.renderExecution(row)}</td>
                         <td>${renderSchedulerDateTimeCell(row.dueAt || '-', `text-xs ${dueCls}`)}<span class="sync-help">${Perfectlum.escapeHtml(row.information?.timezone || '')}</span></td>
                         <td>${renderSchedulerTaskActions(row)}</td>
                     </tr>

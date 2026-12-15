@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 use App\Support\ViewerClock;
+use App\Services\Operations\ScopeAccess;
+use App\Services\Operations\ScopeSelection;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,7 +71,33 @@ class HistoriesController extends Controller
 
     public function histories(Request $request)
     {
-        return view('histories.index', ['title' => 'Histories & Reports']);
+        $scope = ScopeAccess::fromRequest($request);
+        $scope->authorizeRead();
+        foreach (['facility_id', 'workgroup_id', 'workstation_id', 'display_id'] as $key) {
+            abort_if($request->filled($key) && !is_scalar($request->input($key)), 404);
+        }
+        $location = ScopeSelection::fromRequest($request, $scope);
+        $displayId = $request->filled('display_id')
+            ? $scope->requireDisplay($request->input('display_id'), $location['facility_id'], $location['workgroup_id'], $location['workstation_id'])->id
+            : null;
+
+        // A single most-specific node scopes both the results and their exports.
+        // The location filter combines separate nodes with OR, not AND.
+        $nodes = [];
+        if (!$displayId) {
+            foreach (['workstation', 'workgroup', 'facility'] as $kind) {
+                if ($request->filled($kind.'_id')) {
+                    $nodes[] = $kind.':'.$location[$kind.'_id'];
+                    break;
+                }
+            }
+        }
+        return view('histories.index', [
+            'title' => 'History & Reports',
+            'initialDisplayId' => $displayId,
+            'initialLocationNodes' => $nodes,
+            'initialExport' => in_array($request->query('export'), ['pdf', 'excel'], true) ? $request->query('export') : null,
+        ]);
     }
     
     public function view_histories(Request $request, $id)

@@ -63,6 +63,8 @@ class ShellNavigation
                 'name' => 'Reports', 'icon' => 'files',
                 'items' => [
                     ['name' => 'History & Reports', 'icon' => 'files', 'url' => route('history.reports')],
+                    ['name' => 'PDF report', 'icon' => 'file-text', 'url' => route('history.reports', ['export' => 'pdf'])],
+                    ['name' => 'Export to Excel', 'icon' => 'sheet', 'url' => route('history.reports', ['export' => 'excel'])],
                 ],
             ],
         ];

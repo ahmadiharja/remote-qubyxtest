@@ -3883,7 +3883,11 @@ function renderDashboardWorkstationCard(item) {
                     const menu = taskDetailButton.closest('#dashboard-task-actions-menu');
                     const opener = menu?.opener || taskDetailButton;
                     dashboardCloseTaskMenu();
-                    dashboardTaskDetailModal.open(payload, opener);
+                    if (payload.id && ['task', 'qa_task'].includes(payload.type) && window.TaskInformation) {
+                        window.TaskInformation.open(payload.id, payload.type, opener);
+                    } else {
+                        dashboardTaskDetailModal.open(payload, opener);
+                    }
                 } catch (_e) {}
                 return;
             }

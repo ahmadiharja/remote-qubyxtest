@@ -1349,6 +1349,7 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertSame('14 Oct 2026, 14:07', $details['states']['lastRun']);
         $this->assertSame($execution, $details['states']['execution']['key']);
         $this->assertNull($details['states']['nextRun']);
+        $this->assertSame(route('lum.display.show', ['id' => 1111]), $details['displayUrl']);
         $this->assertSame('14 Oct 2026, 14:06', $details['history']['at']);
         $this->assertSame(url('history-reports?history_id='.$report->id), $details['history']['url']);
     }
@@ -1423,10 +1424,43 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertSame([82,83], $scheduler('completed')->keys()->sort()->values()->all());
         $this->assertSame([80,81,84], $scheduler('active')->keys()->sort()->values()->all());
         $cal = collect($controller->api_calibration_tasks($this->request([]))->getData(true)['data'])->keyBy('id');
-        foreach ([80,81,82,83] as $id) $this->assertSame($all[$id]['status'], $cal[$id]['statusLabel']);
+        foreach ([80,81,82,83] as $id) {
+            $this->assertSame($all[$id]['status'], $cal[$id]['statusLabel']);
+            $this->assertSame($all[$id]['lastExecutionAt'], $cal[$id]['lastExecutionAt']);
+            $this->assertSame($all[$id]['information']['execution'], $cal[$id]['information']['execution']);
+        }
         $due = $controller->api_calibration_tasks($this->request(['due_scope'=>'due']))->getData(true);
         $this->assertSame([80], array_column($due['data'], 'id'));
         $this->assertSame(5, DB::table('tasks')->count());
+    }
+
+    public function test_task_list_exports_keep_last_execution_and_next_run_separate(): void
+    {
+        $this->dueTaskFixtures();
+        DB::table('tasks')->insert([
+            'id'=>88, 'display_id'=>1111, 'type'=>'cal', 'schtype'=>1,
+            'lastrun'=>now()->subMinutes(30)->timestamp, 'nextrun'=>0, 'sync'=>1,
+        ]);
+        DB::table('tasks')->insert([
+            'id'=>89, 'display_id'=>1111, 'type'=>'cal', 'schtype'=>1,
+            'lastrun'=>0, 'nextrun'=>now()->addMinutes(30)->timestamp, 'sync'=>1,
+        ]);
+        $request = $this->request([]);
+        $request->query->replace(['columns'=>'c0,c3,c4', 'status_scope'=>'all', 'task_family'=>'caltasks', 'exclude_calibration'=>'0']);
+        $this->app->instance('request', $request);
+        $snapshot = app(\App\Services\TableWorkspaceSnapshot::class);
+        foreach (['scheduler','calibration'] as $table) {
+            $report = $snapshot->report($request, $table);
+            $this->assertSame(['Last execution', 'Next run'], array_slice($report['columns'], 1));
+            $this->assertCount(2, $report['rows']);
+            $upcoming = collect($report['rows'])->firstWhere(1, 'Not run');
+            $this->assertNotNull($upcoming);
+            $this->assertStringContainsString('14:30', $upcoming[2]);
+            $completed = collect($report['rows'])->first(fn ($row) => str_contains($row[1], 'Completed'));
+            $this->assertNotNull($completed);
+            $this->assertStringContainsString('13:30', $completed[1]);
+            $this->assertStringContainsString('No next run', $completed[2]);
+        }
     }
 
     public function test_calibration_list_keeps_inactive_records_but_due_filter_excludes_them(): void {
