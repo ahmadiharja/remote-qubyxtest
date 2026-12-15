@@ -30,11 +30,16 @@ final class TaskInformationController extends Controller
         abort_unless($row, 404);
         $receipt = $qa ? null : DB::table('native_task_deliveries')->where('task_id', $id)->where('display_id', $row->display_id)->first();
         $row->record_type = $kind;
+        if (!$qa) TaskSyncPresentation::markPerfectLum(collect([$row]));
         $row->delivery_sent_at = $receipt?->last_sent_at;
         $row->delivery_observed_at = $receipt?->observed_at;
         if ($qa) { $row->lastrun = $row->lastrundate; $row->nextrun = $row->nextdate; $row->status = $row->taskStatus; }
         $states = $presentation->states($row);
         $tz = $states['timezone'];
+        if (TaskSyncPresentation::isMeasurement($row) && $states['lastRun']) {
+            $states['lastRunExact'] = \Carbon\CarbonImmutable::createFromTimestampUTC((int) $row->lastrun)
+                ->setTimezone($tz)->format('d M Y, H:i:s');
+        }
         $history = $qa ? null : DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
             ->where('l.task_id', $id)->where('h.display_id', $row->display_id)->where('h.disabled', 0)->whereNull('h.deleted_at')
             ->orderByRaw('CAST(h.time AS UNSIGNED) DESC')->first(['h.id', 'h.name', 'h.time', 'h.header']);

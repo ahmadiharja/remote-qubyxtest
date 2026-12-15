@@ -54,7 +54,7 @@ async function load(options = {}) {
         const response = await fetch(`/api/task-information/${active.kind}/${active.id}`, {headers:{Accept:'application/json'},signal:request.signal});
         if (!response.ok) throw new Error(response.status === 404 ? 'This task is no longer available in your facility.' : 'Unable to load task information. Please try again.');
         const data = await response.json();
-        dialog.dataset.livePending = ['pending','sent'].includes(data.states?.delivery?.key) ? '1' : '0';
+        dialog.dataset.livePending = (['pending','sent'].includes(data.states?.delivery?.key) || data.states?.current?.key === 'awaiting') ? '1' : '0';
         if (request.signal.aborted) return;
         if (!silent) window.RemoteRefresh?.wake();
         dialog.querySelector('h2').textContent = data.name || 'Task information';
@@ -78,8 +78,8 @@ async function load(options = {}) {
         <section class="sync-detail-section"><h3>Schedule & execution</h3><dl class="sync-facts">
             ${fact('Schedule type', data.scheduleName)}${fact('Enabled state', data.states.activation?.label)}
             ${fact('Configured start', data.states.atStartup ? 'Not applicable' : data.startsAt)}
-            ${fact(data.states.activationKnown ? 'Next run' : 'Client-reported next run', data.states.atStartup ? 'At client start-up' : data.states.nextRun, 'No next run reported')}
-            ${fact('Last execution', data.states.lastRun, 'Never reported')}
+            ${fact(data.states.current?.key === 'awaiting' ? 'Due at' : (data.states.activationKnown ? 'Next run' : 'Client-reported next run'), data.states.atStartup ? 'At client start-up' : data.states.nextRun, 'No next run reported')}
+            ${fact('Last execution', data.states.lastRunExact || data.states.lastRun, 'Never reported')}
             <div><dt>Last result</dt><dd>${badge(execution)}</dd></div>
         </dl><p class="sync-help">Next run uses the latest task state received by the server. The client does not report a reason for reminder changes.</p></section>
         ${data.states.executionNote ? `<p class="sync-help" role="note">${escape(data.states.executionNote)}</p>` : ''}

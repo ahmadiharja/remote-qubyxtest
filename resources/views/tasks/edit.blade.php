@@ -118,6 +118,9 @@
     <input type="hidden" name="facility2" value="{{ $request->input('facility2') }}">
     <input type="hidden" name="disabletask" id="schedule-disable-task" value="{{ $isEnabled ? 0 : 1 }}">
     {{ Form::hidden('id', $task->id) }}
+    @if(!empty($disableVersion))
+        <input type="hidden" name="disable_version" value="{{ $disableVersion }}">
+    @endif
 
     @if($lockTaskType ?? false)
         <input type="hidden" name="tasktype" value="{{ $task->type ?: 'cal' }}">

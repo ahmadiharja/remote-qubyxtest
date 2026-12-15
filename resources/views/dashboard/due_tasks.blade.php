@@ -3,19 +3,19 @@
 <div class="flex flex-col gap-6 pb-8">
     <x-page-header
         title="Schedule Tasks"
-        description="Review upcoming calibration and QA tasks."
+        description="Review calibration and QA tasks that are due or awaiting results."
         icon="calendar-clock"
     />
 
     <section class="tw-section">
         <div class="space-y-4">
             <div class="tw-section-heading">
-                <h2 class="text-lg font-semibold text-slate-900">Upcoming Tasks</h2>
+                <h2 class="text-lg font-semibold text-slate-900">Due Tasks</h2>
                 <p class="text-sm text-slate-500">Schedules follow the selected facility timezone.</p>
             </div>
 
             <div id="due-tasks-grid">
-                <div id="due-table-toolbar" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><span id="due-table-count" class="text-xs text-slate-500" role="status"></span><input id="due-table-search" type="search" placeholder="Search upcoming tasks…" aria-label="Search upcoming tasks" class="h-9 rounded-lg border border-slate-200 px-3 text-sm"></div>
+                <div id="due-table-toolbar" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><span id="due-table-count" class="text-xs text-slate-500" role="status"></span><input id="due-table-search" type="search" placeholder="Search due tasks…" aria-label="Search due tasks" class="h-9 rounded-lg border border-slate-200 px-3 text-sm"></div>
                 <form id="due-filter-controls" class="space-y-3"><label>Due date<input name="due_date" type="date" value="{{ request('due_date') }}"></label><label>Frequency<select name="task_type"><option value="">All frequencies</option>@foreach(['start-up','once','daily','weekly','monthly','quarterly','semiannually','annually'] as $frequency)<option value="{{ $frequency }}" @selected(request('task_type')===$frequency)>{{ ucfirst($frequency) }}</option>@endforeach</select></label><button type="submit" class="tw-button primary">Apply filters</button></form>
                 <div><table class="due-tasks-table"><thead><tr><th>Display</th><th>Workstation</th><th>Workgroup</th><th>Task</th><th>Schedule</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead><tbody id="due-table-body"></tbody></table></div>
                 <div class="due-table-footer flex items-center justify-between"><span id="due-table-page" class="text-xs text-slate-500"></span><div class="flex gap-2"><button class="tw-button" type="button" id="due-table-prev">Previous</button><button class="tw-button" type="button" id="due-table-next">Next</button></div></div>
@@ -100,7 +100,7 @@
                 const payload=await Perfectlum.request(url.pathname+url.search);if(seq!==dueSeq)return;
                 window.TableWorkspace?.record('due-tasks',url.pathname+url.search,payload);
                 dueTotal=Number(payload.total||0);const rows=payload.data||[];
-                body.innerHTML=rows.map(item=>`<tr><td>${Perfectlum.displayIdentity(item.displayName)}</td><td>${escapeHtml(item.wsName)}</td><td>${escapeHtml(item.wgName)}</td><td>${escapeHtml(item.taskName)}</td><td>${escapeHtml(item.scheduleName)}</td><td>${renderBadge(item.dueAt,item.dueColor||'neutral')}</td><td>${renderBadge(item.status,item.statusColor||'neutral')}</td><td>${renderTaskActions(item)}</td></tr>`).join('')||'<tr><td colspan="8">No upcoming tasks match these filters.</td></tr>';
+                body.innerHTML=rows.map(item=>`<tr><td>${Perfectlum.displayIdentity(item.displayName)}</td><td>${escapeHtml(item.wsName)}</td><td>${escapeHtml(item.wgName)}</td><td>${escapeHtml(item.taskName)}</td><td>${escapeHtml(item.scheduleName)}</td><td>${renderBadge(item.dueAt,item.dueColor||'neutral')}</td><td>${renderBadge(item.status,item.statusColor||'neutral')}</td><td>${renderTaskActions(item)}</td></tr>`).join('')||'<tr><td colspan="8">No due tasks match these filters.</td></tr>';
                 document.getElementById('due-table-count').textContent=`${dueTotal} matching tasks`;
                 document.getElementById('due-table-page').textContent=`Page ${duePage} / ${Math.max(1,Math.ceil(dueTotal/dueLimit))}`;
                 document.getElementById('due-table-prev').disabled=duePage<=1;

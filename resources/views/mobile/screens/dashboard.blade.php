@@ -32,8 +32,8 @@
         : 'The latest ten completed test results in the current scope.';
 
     $dueSectionDescription = $isUserDashboard
-        ? 'The next ten due tasks in a read-only schedule overview.'
-        : 'The next ten due tasks across calibration and QA schedules.';
+        ? 'Up to ten due tasks in a read-only schedule overview.'
+        : 'Up to ten due tasks across calibration and QA schedules.';
 
     $scopePill = $isSuperDashboard
         ? ['label' => 'Super scope', 'class' => 'mobile-chip']
@@ -365,6 +365,7 @@
             background: linear-gradient(180deg, rgba(244, 63, 94, 0.92), rgba(225, 29, 72, 0.46));
         }
 
+        .mobile-dashboard-card.info::before,
         .mobile-dashboard-card.due::before,
         .mobile-dashboard-skeleton-card.due::before {
             background: linear-gradient(180deg, rgba(14, 165, 233, 0.9), rgba(2, 132, 199, 0.45));
@@ -441,6 +442,7 @@
             background: #f43f5e;
         }
 
+        .mobile-dashboard-card-dot.info,
         .mobile-dashboard-card-dot.due {
             background: #0ea5e9;
         }
@@ -1956,7 +1958,9 @@
         }
 
         .mobile-dashboard-card.run::after { background: var(--native-green); }
+        .mobile-dashboard-card.info::after,
         .mobile-dashboard-card.due::after { background: var(--native-blue); }
+        .mobile-dashboard-card-state.info { background: var(--native-blue-dim); color: var(--native-blue); }
         .mobile-dashboard-card.sync::after { background: var(--native-amber); }
 
         .mobile-dashboard-card-kicker {
@@ -4270,7 +4274,7 @@
         <section class="mobile-section-gap mobile-dashboard-module mobile-panel" id="mobile-dashboard-due-section" data-dashboard-section="due">
             <div class="mobile-dashboard-section-bar">
                 <div class="min-w-0">
-                    <h2 class="mobile-dashboard-section-title">Upcoming maintenance pipeline</h2>
+                    <h2 class="mobile-dashboard-section-title">Due maintenance tasks</h2>
                     <p class="mobile-dashboard-section-copy">{{ $dueSectionDescription }}</p>
                 </div>
                 <div class="mobile-dashboard-section-tools">
@@ -4332,7 +4336,7 @@
                 </div>
                 <div class="rounded-[1rem] border border-slate-200 bg-slate-50/80 px-3 py-2.5">
                     <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Due Tasks</p>
-                    <p class="mt-2 text-[12px] font-semibold leading-5 text-slate-800">{{ $summary['dueTasks'] }} upcoming</p>
+                    <p class="mt-2 text-[12px] font-semibold leading-5 text-slate-800">{{ $summary['dueTasks'] }} due</p>
                 </div>
             </div>
         </section>
@@ -4586,7 +4590,7 @@
                     const renderDueTasks = (rows) => {
                         dueRoot.innerHTML = rows.length
                             ? rows.map((item) => compactCard({
-                                tone: 'due',
+                                tone: item.dueColor === 'info' ? 'info' : 'due',
                                 label: 'Task',
                                 title: item.taskName,
                                 context: item.displayName,
@@ -4740,7 +4744,7 @@
                         },
                         due: {
                             kicker: 'Home / maintenance',
-                            title: 'All upcoming maintenance',
+                            title: 'All due maintenance',
                             copy: 'Work through the full due-task pipeline from the dashboard surface.',
                             countLabel: 'Tasks',
                             tone: 'due',
@@ -4753,7 +4757,7 @@
                                 hasMore: (payload.total ?? 0) > ((state?.page || 1) * (state?.pageSize || 20)),
                             }),
                             renderRows: (rows) => rows.map((item) => compactCard({
-                                tone: 'due',
+                                tone: item.dueColor === 'info' ? 'info' : 'due',
                                 label: 'Task',
                                 title: item.taskName,
                                 context: item.displayName,

@@ -8,6 +8,8 @@ use App\Models\QATask;
 use App\Models\History;
 use App\Models\ScheduleType;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\TaskSyncPresentation;
@@ -237,6 +239,59 @@ class CalendarController extends Controller
         ];
     }
 
+    /** Keep a display's other runs separate from the scheduled task's evidence. */
+    protected function perfectLumCalendarDetails(Collection $tasks): Collection
+    {
+        $candidates = $tasks->filter(fn (Task $task) => in_array($task->type, ['cal', 'con', 'awl', 'vwl'], true));
+        if ($candidates->isEmpty()) return collect();
+        foreach ($candidates as $task) $task->ws_id = $task->display->workstation_id;
+        TaskSyncPresentation::markPerfectLum($candidates);
+        $verified = $candidates->where('perfectlum', true)->keyBy('id');
+        if ($verified->isEmpty()) return collect();
+
+        // Read only the most recent linked report per task, regardless of the number of projected dates.
+        $evidence = DB::table('tasks as t')->whereIntegerInRaw('t.id', $verified->keys())
+            ->leftJoin('native_task_deliveries as d', fn ($join) => $join
+                ->on('d.task_id', '=', 't.id')->on('d.display_id', '=', 't.display_id')->where('d.deleted', 0))
+            ->select('t.id', 'd.workstation_id', 'd.observed_at')
+            ->selectSub(DB::table('native_history_task_links as l')->join('histories as h', 'h.id', '=', 'l.history_id')
+                ->whereColumn('l.task_id', 't.id')->whereColumn('l.display_id', 't.display_id')
+                ->whereColumn('h.display_id', 't.display_id')
+                ->where('h.disabled', 0)->whereNull('h.deleted_at')
+                ->orderByDesc('h.time')->orderByDesc('h.id')->limit(1)->select('h.id'), 'history_id')
+            ->get()->keyBy('id');
+        $reports = History::query()->whereIntegerInRaw('id', $evidence->pluck('history_id')->filter())
+            ->get(['id', 'display_id', 'name', 'time', 'header', 'result', 'regulation', 'classification'])->keyBy('id');
+        $presentation = app(TaskSyncPresentation::class);
+
+        return $verified->map(function (Task $task) use ($evidence, $reports, $presentation) {
+            $task->fac_timezone = $task->display->workstation->workgroup->facility->timezone ?: 'UTC';
+            $receipt = $evidence->get($task->id);
+            $task->delivery_observed_at = (int) $receipt?->workstation_id === (int) $task->ws_id ? $receipt?->observed_at : null;
+            $states = $presentation->states($task);
+            $report = $reports->get($receipt?->history_id);
+            $summary = null;
+            if ($states['lastRun'] && $report && (int) $report->display_id === (int) $task->display_id) {
+                $report->time = \App\Support\ViewerClock::historyTimestamp($report, $task->fac_timezone);
+                $summary = $this->buildHistorySummaryPayload($report, $states['timezone']);
+            }
+
+            return ['current'=>$states['current'], 'lastRun'=>$states['lastRun'], 'history'=>$summary,
+                'note'=>$states['executionNote']];
+        });
+    }
+
+    protected function perfectLumOccurrence(array $details, int $nextRun, int $occurrence): array
+    {
+        // Only the actual client reminder can be awaiting a result. Later dates are projections.
+        $state = $occurrence === $nextRun ? $details['current']
+            : ['key'=>'scheduled', 'label'=>'Scheduled', 'tone'=>'neutral'];
+
+        return ['statusKey'=>$state['key'], 'status'=>$state['label'], 'statusLabel'=>$state['label'],
+            'statusTone'=>$state['tone'], 'statusNote'=>$state['key'] === 'awaiting' ? $details['note'] : null,
+            'lastRunLabel'=>$details['lastRun'] ?? 'Not recorded'];
+    }
+
     public function index()
     {
         return view("calendar.index");
@@ -281,10 +336,14 @@ class CalendarController extends Controller
         $tasksNextrun = $tasksNextrun->filter(function($task) {
             return (int) $task->display->preference('exclude') === 0;
         });
+        $perfectLum = $this->perfectLumCalendarDetails($tasksNextrun);
         foreach ($tasksNextrun as $task) {
             if($task->taskType==NULL) Log::info('TaskType NULL for Task ID: '.$task->id);
             $displayTimezone = $task->display->workstation->workgroup->facility->timezone ?: $timezone;
-            $latestHistory = $this->latestDisplayHistorySummary((int) $task->display->id, $displayTimezone, $historySummaryCache);
+            $details = $perfectLum[$task->id] ?? null;
+            $lastRun = $details && !$details['lastRun'] ? null : $task->lastrun;
+            $latestHistory = $details ? $details['history']
+                : $this->latestDisplayHistorySummary((int) $task->display->id, $displayTimezone, $historySummaryCache);
             $data = [
                 'display' => $task->display->serial,
                 'workstation' => $task->display->workstation->name,
@@ -294,7 +353,7 @@ class CalendarController extends Controller
                 'testpattern' => $task->testPattern?->title ?? '',
                 'schtype' => $task->scheduleType?->title ?? 'Unknown schedule',
                 'startdate' => $task->startdate,
-                'lastrun' => $task->lastrun,
+                'lastrun' => $lastRun,
                 'nextrun' => $task->getNextrunString(),
                 'disabled' => $task->disabledText,
                 'status' => $task->statusText,
@@ -303,20 +362,22 @@ class CalendarController extends Controller
                 'eventKind' => 'scheduled',
                 'eventKindLabel' => 'Scheduled Task',
                 'scheduleLabel' => $task->scheduleType->title ?? 'Manual',
-                'lastRunTs' => (int) ($task->lastrun ?? 0),
-                'lastRunIso' => $this->formatAbsoluteIso((int) ($task->lastrun ?? 0)),
+                'lastRunTs' => (int) ($lastRun ?? 0),
+                'lastRunIso' => $this->formatAbsoluteIso((int) ($lastRun ?? 0)),
                 'nextRunTs' => (int) ($task->nextrun ?? 0),
                 'nextRunIso' => $this->formatAbsoluteIso((int) ($task->nextrun ?? 0)),
-                'lastRunLabel' => (int) ($task->lastrun ?? 0) > 0
-                    ? Carbon::createFromTimestampUTC((int) $task->lastrun)->setTimezone($displayTimezone)->format('d M Y H:i')
+                'lastRunLabel' => (int) $lastRun > 0
+                    ? Carbon::createFromTimestampUTC((int) $lastRun)->setTimezone($displayTimezone)->format('d M Y H:i')
                     : 'Not recorded',
                 'nextRunLabel' => $task->getNextrunString(),
                 'statusLabel' => strip_tags((string) $task->statusText) ?: 'Unknown',
                 'statusTone' => $this->resultTone((int) ($task->status ?? 0) === 0 ? 2 : 3),
                 'historySummary' => $latestHistory,
-                'historyReportsUrl' => url('histories-reports?display_id=' . $task->display->id),
+                'historyReportsUrl' => $details ? route('history.reports', ['display_id'=>$task->display_id])
+                    : url('histories-reports?display_id=' . $task->display->id),
                 'schedulerUrl' => url('scheduler?display_id=' . $task->display->id),
-                'displayCalibrationUrl' => url('display-calibration?display_id=' . $task->display->id),
+                'displayCalibrationUrl' => $details ? route('displays.calibration', ['display_id'=>$task->display_id])
+                    : url('display-calibration?display_id=' . $task->display->id),
 
             ];
             if ($task->display && $task->display->preference('exclude') ) continue;
@@ -324,7 +385,9 @@ class CalendarController extends Controller
             $occurrenceTimestamps = $this->scheduledTaskOccurrenceTimestamps($task, $start, $end, $displayTimezone);
 
             foreach ($occurrenceTimestamps as $occurrenceTimestamp) {
-                $occurrenceData = $data;
+                $occurrenceData = $details
+                    ? $this->perfectLumOccurrence($details, (int) $task->nextrun, $occurrenceTimestamp) + $data
+                    : $data;
                 $occurrenceData['nextRunTs'] = $occurrenceTimestamp;
                 $occurrenceData['nextRunIso'] = $this->formatAbsoluteIso($occurrenceTimestamp);
                 $occurrenceData['nextRunLabel'] = Carbon::createFromTimestampUTC($occurrenceTimestamp)
@@ -337,7 +400,7 @@ class CalendarController extends Controller
                     'start' => $this->formatAbsoluteIso($occurrenceTimestamp),
                     'allDay' => false,
                     'editable' => false,
-                    'className'=> $task->statusEventColor,
+                    'className'=> $details ? ($occurrenceData['statusKey'] === 'due' ? 'event-red' : 'event-blue') : $task->statusEventColor,
                     'data' => $occurrenceData,
                 ];
             }

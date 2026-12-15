@@ -31,7 +31,7 @@
             }
             if (kind === 'due') {
                 const task = dashboardEscapeHtml(JSON.stringify(item));
-                return `<li class="dashboard-feed-row dashboard-feed-due-row"><button type="button" class="dashboard-feed-task" data-dashboard-task-detail="${task}"><strong title="${dashboardEscapeHtml(item.taskName || '-')}">${dashboardEscapeHtml(item.taskName || '-')}</strong><time>${dashboardEscapeHtml(dashboardDisplayTimestamp(item.dueAt))}</time></button>${dashboardOverviewIdentity(item)}<button type="button" class="dashboard-feed-due-status" data-dashboard-task-detail="${task}">${dashboardDueBadgeNative(item.dueColor)}</button></li>`;
+                return `<li class="dashboard-feed-row dashboard-feed-due-row"><button type="button" class="dashboard-feed-task" data-dashboard-task-detail="${task}"><strong title="${dashboardEscapeHtml(item.taskName || '-')}">${dashboardEscapeHtml(item.taskName || '-')}</strong><time>${dashboardEscapeHtml(dashboardDisplayTimestamp(item.dueAt))}</time></button>${dashboardOverviewIdentity(item)}<button type="button" class="dashboard-feed-due-status" data-dashboard-task-detail="${task}">${dashboardDueBadgeNative(item.dueColor || item.statusColor)}</button></li>`;
             }
             const past = kind === 'past';
             const summary = past

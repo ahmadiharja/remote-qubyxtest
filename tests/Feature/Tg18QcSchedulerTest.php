@@ -581,16 +581,16 @@ class Tg18QcSchedulerTest extends TestCase
             $this->assertStringEndsWith('history-reports?history_id='.$linkedIds[$day], $info['history']['url']);
         }
 
-        // The web editor requires a non-past start date even when disabling an existing task.
-        $edit = $this->manualTaskFormFields(['id' => $id, 'manual_task_group' => 'calibration']);
-        $this->assertSame('0', $edit['disabletask']);
-        $edit['disabletask'] = '1';
-        $edit += ['tasktype' => 'con', 'scheduletype' => '2', 'dailytask' => '1', 'startdate' => '2026-10-15', 'starttime' => '14:05'];
-        $saved = (new TasksController)->update_task($this->request($edit));
+        // Turn off Enable Task on day two without resubmitting yesterday's schedule.
+        $saved = (new TasksController)->update_task($this->request($this->disableOnlyFields($id)));
         $this->assertSame(200, $saved->getStatusCode(), $saved->getContent());
         $this->assertSame(1, $saved->getData(true)['success']);
         $disabled = collect($this->sync('CALTASKS', [])['tasks'])->sole();
         $this->assertSame(7701, $disabled['taskId']);
+        $this->assertSame('2026-10-14', $disabled['startdate']);
+        $this->assertSame('14:05', $disabled['starttime']);
+        $this->assertSame('1;2;3;4;5;6;7', $disabled['daysofweek']);
+        $this->assertTrue($disabled['nthflag']);
         $this->assertTrue($disabled['disabled']);
         $this->assertSame(0, $disabled['nextrun']);
         $this->assertSame([], $this->sync('CALTASKS', ['tasks' => [$disabled]])['tasks'] ?? []);
@@ -606,6 +606,71 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertDatabaseHas('tasks', ['id' => $id, 'disabled' => 1, 'sync' => 1, 'lastrun' => $receipt['lastrun'], 'nextrun' => 0]);
         $this->assertSame($linkedIds, DB::table('histories')->orderBy('id')->pluck('id')->all());
         $this->assertSame($linkedIds, DB::table('native_history_task_links')->where('task_id', $id)->orderBy('history_id')->pluck('history_id')->all());
+    }
+
+    private function disableOnlyFields(int $id): array
+    {
+        $edit = $this->manualTaskFormFields(['id' => $id, 'manual_task_group' => 'calibration']);
+        $this->assertSame('0', $edit['disabletask']);
+        return ['id' => $edit['id'], 'task_action' => 'disable', 'disable_version' => $edit['disable_version']];
+    }
+
+    public function test_disable_only_preserves_a_new_execution_but_rejects_a_changed_schedule(): void
+    {
+        $receipt = $this->deliverDailyConformance();
+        $id = $receipt['serverTaskId'];
+        $action = $this->disableOnlyFields($id);
+        $controller = new TasksController;
+        DB::table('tasks')->where('id', $id)->update(['daysofweek' => '1;2;3;4;5']);
+        $this->assertSame(409, $controller->update_task($this->request($action))->getStatusCode());
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'disabled' => 0, 'daysofweek' => '1;2;3;4;5']);
+
+        $action = $this->disableOnlyFields($id);
+        DB::table('tasks')->where('id', $id)->update(['lastrun' => now()->timestamp, 'status' => 1, 'nextrun' => now()->addDay()->timestamp]);
+        $this->assertSame(1, $controller->update_task($this->request($action))->getData(true)['success']);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'disabled' => 1, 'sync' => 0, 'nextrun' => 0,
+            'daysofweek' => '1;2;3;4;5', 'status' => 1, 'lastrun' => now()->timestamp]);
+    }
+
+    public function test_disable_only_cannot_bypass_creation_edit_or_reactivation_date_validation(): void
+    {
+        $id = $this->deliverDailyConformance()['serverTaskId'];
+        Carbon::setTestNow('2026-10-15 07:00:00 UTC');
+        $action = $this->disableOnlyFields($id);
+        $save = fn (array $fields) => (new TasksController)->update_task($this->request($fields))->getStatusCode();
+        $this->assertSame(422, $save(array_replace($action, ['id' => 0])));
+        $this->assertSame(422, $save($action + ['startdate' => '2026-10-10', 'dailytask' => 2]));
+        $fields = ['tasktype' => 'con', 'scheduletype' => '2', 'manual_task_group' => 'calibration', 'displays' => '1111',
+            'startdate' => '2026-10-14', 'starttime' => '11:00', 'dailytask' => '2'];
+        $this->assertSame(422, $save(['id' => 0, 'disabletask' => 1] + $fields));
+        $this->assertSame(422, $save(['id' => $id, 'disabletask' => 1] + $fields));
+        $this->assertSame(200, $save($action));
+        $this->assertSame(422, $save(['id' => $id, 'disabletask' => 0] + $fields));
+        $this->assertDatabaseCount('tasks', 1);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'disabled' => 1, 'starttime' => '14:05', 'daysofweek' => '1;2;3;4;5;6;7']);
+    }
+
+    public function test_disable_only_rechecks_access_product_and_policy_after_the_editor_opens(): void
+    {
+        $id = $this->deliverDailyConformance()['serverTaskId'];
+        $action = $this->disableOnlyFields($id);
+        $controller = new TasksController;
+        foreach ([2, 4] as $unauthorizedUser) {
+            $request = $this->request($action);
+            $request->session()->put('id', $unauthorizedUser);
+            $this->assertSame(403, $controller->update_task($request)->getStatusCode());
+        }
+        DB::table('workstations')->where('id', 111)->update(['app' => 'PerfectChroma']);
+        $this->assertArrayNotHasKey('disable_version', $this->manualTaskFormFields(['id' => $id]));
+        $this->assertSame(403, $controller->update_task($this->request($action))->getStatusCode());
+        DB::table('workstations')->where('id', 111)->update(['app' => 'PerfectLum']);
+        Schema::table('operations_native_schedule_targets', function (Blueprint $table) {
+            foreach (['display_id', 'workstation_id', 'facility_id', 'policy_id', 'policy_version'] as $field) $table->integer($field);
+        });
+        DB::table('operations_native_schedule_targets')->insert(['task_id' => $id, 'state' => 'observed',
+            'display_id' => 1111, 'workstation_id' => 111, 'facility_id' => 1, 'policy_id' => 12, 'policy_version' => 1]);
+        $this->assertSame(409, $controller->update_task($this->request($action))->getStatusCode());
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'disabled' => 0, 'sync' => 1]);
     }
 
     public function test_history_retry_is_bound_to_one_task_and_updates_only_its_result(): void {
@@ -724,6 +789,58 @@ class Tg18QcSchedulerTest extends TestCase
         $this->sync('CALTASKS',['tasks'=>[$echo]]);
         $this->assertSame($echo['lastrun'],(int)$task->fresh()->lastrun);
         $this->assertSame(0,(int)$task->fresh()->nextrun);
+    }
+
+    public function test_legacy_lum_first_receipt_and_measurement_are_distinct_on_every_task_surface(): void
+    {
+        Schema::table('workstations', fn (Blueprint $table) => $table->string('app')->default('PerfectLum'));
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value'=>'4.0']);
+        $this->dueTaskFixtures();
+        $this->catalog(111, '{"cal":"Calibration"}');
+        $this->assertSame(1, $this->saveTask(['tasktype'=>'cal', 'starttime'=>'14:05'])->getData(true)['success']);
+        $wire = collect($this->sync('CALTASKS', [])['tasks'])->sole();
+        $id = $wire['serverTaskId'];
+        $old = ['displayId'=>7001, 'serverTaskId'=>$id, 'taskId'=>7701, 'status'=>1,
+            'lastrun'=>now()->subHour()->timestamp, 'nextrun'=>$wire['nextrun']+60];
+        $change = collect($this->sync('CALTASKS', ['tasks'=>[$old]])['tasks'] ?? [])->sole();
+        $this->assertSame(7701, $change['taskId']);
+        $this->assertArrayNotHasKey('serverTaskId', $change);
+        $this->assertSame(0, $change['lastrun']);
+        $this->assertSame($old['nextrun'], $change['nextrun']);
+        $this->assertEmpty($this->sync('CALTASKS', ['tasks'=>[$old]])['tasks'] ?? []);
+        $this->assertNull(DB::table('native_task_deliveries')->sole()->execution_observed_at);
+        $this->assertSame(0, (int) DB::table('tasks')->sole()->lastrun);
+        $controller = new \App\Http\Controllers\DashboardController;
+        $scheduler = function () use ($controller) {
+            $r = $this->request([]);
+            $r->query->replace(['status_scope'=>'all', 'task_family'=>'caltasks', 'exclude_calibration'=>'0']);
+            return collect($controller->api_tasks($r)->getData(true)['data'])->sole();
+        };
+        $details = fn () => (new \App\Http\Controllers\TaskInformationController)->show($this->request([]), 'task', $id,
+            app(\App\Services\Operations\TaskSyncPresentation::class))->getData(true)['states'];
+        $this->assertSame('Scheduled', $scheduler()['status']);
+        Carbon::setTestNow(now()->addMinutes(6));
+        $this->assertSame('awaiting', $details()['current']['key']);
+        $this->assertNull($details()['lastRun']);
+        $this->assertSame('Awaiting result', $scheduler()['status']);
+        $this->assertFalse($scheduler()['isOverdue']);
+        $this->assertSame('Awaiting result', $controller->api_calibration_tasks($this->request([]))->getData(true)['data'][0]['statusLabel']);
+        $due = $controller->api_due_tasks($this->request([]))->getData(true)['data'][0];
+        $this->assertSame('Awaiting result', $due['status']);
+        $this->assertFalse($due['isPast']);
+        DB::table('workstations')->where('id', 111)->update(['app'=>'PerfectChroma']);
+        $this->assertSame('Overdue', $scheduler()['status']);
+        $this->assertSame('due', $details()['current']['key']);
+        DB::table('workstations')->where('id', 111)->update(['app'=>'PerfectLum']);
+        Carbon::setTestNow(now()->addSeconds(1199));
+        $this->assertSame('Awaiting result', $scheduler()['status']);
+        Carbon::setTestNow(now()->addSecond());
+        $this->assertSame('Overdue', $scheduler()['status']);
+        $run = ['lastrun'=>now()->subSeconds(7)->timestamp, 'nextrun'=>0, 'status'=>0] + $old;
+        $this->sync('CALTASKS', ['tasks'=>[$run]]);
+        $this->assertSame('Completed', $scheduler()['status']);
+        $this->assertSame('14 Oct 2026, 14:25:53', $details()['lastRunExact']);
+        $this->assertSame($run['lastrun'], (int) DB::table('tasks')->sole()->lastrun);
     }
 
     public function test_replayed_client_tombstone_cannot_delete_a_new_server_task_reusing_its_local_id(): void {
