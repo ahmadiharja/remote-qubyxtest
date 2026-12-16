@@ -42,8 +42,8 @@ printf '%s\n' '[77.37.37.6]:65002 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEleuLwueX
 ssh -i "$key" \
     -o BatchMode=yes \
     -o IdentitiesOnly=yes \
-    -o ConnectTimeout=15 \
-    -o ConnectionAttempts=3 \
+    -o ConnectTimeout=12 \
+    -o ConnectionAttempts=2 \
     -o ServerAliveInterval=15 \
     -o ServerAliveCountMax=4 \
     -o HostKeyAlgorithms=ssh-ed25519 \

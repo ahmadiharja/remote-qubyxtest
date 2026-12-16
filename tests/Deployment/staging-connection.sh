@@ -91,11 +91,13 @@ deliver() {
     ALLOW_FRESH_RUNNER=$1 SSH_TEST_ERROR=$2 bash deploy/staging/deliver.sh > "$sandbox/log" 2>&1 || result=$?
 }
 timeout='ssh: connect to host 77.37.37.6 port 65002: Connection timed out'
+deliver true "$timeout"$'\r'
+[[ $result == 0 && "$(cat "$GITHUB_OUTPUT")" == retry_connection=true ]] || fail "OpenSSH CRLF timeout was missed"
 deliver true "$timeout"
 [[ $result == 0 && "$(cat "$GITHUB_OUTPUT")" == retry_connection=true ]] || fail "timeout did not request a fresh runner"
 deliver false "$timeout"
 [[ $result == 255 && ! -s "$GITHUB_OUTPUT" ]] || fail "unbounded retry"
-for message in 'Host key verification failed.' 'Permission denied (publickey).' 'Broken pipe'; do
+for message in 'Host key verification failed.' 'Permission denied (publickey).' 'Broken pipe' "$timeout"$'\r\nBroken pipe'; do
     deliver true "$message"
     [[ $result == 255 && ! -s "$GITHUB_OUTPUT" ]] || fail "unsafe retry after $message"
 done

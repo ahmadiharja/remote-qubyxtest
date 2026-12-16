@@ -113,7 +113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
-          ALLOW_FRESH_RUNNER: ${{ github.job == 'deploy' }}
+          ALLOW_FRESH_RUNNER: ${{ github.job == 'deploy' || github.job == 'deploy_retry' }}
         run: |
           latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           if [[ "$latest" != "$GITHUB_SHA" ]]; then
@@ -125,6 +125,17 @@ jobs:
   deploy_retry:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.deploy.outputs.retry_connection == 'true'
     needs: deploy
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 20
+    outputs:
+      retry_connection: ${{ steps.deliver.outputs.retry_connection }}
+    concurrency: *staging-lock
+    steps: *staging-delivery
+
+  deploy_final:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.deploy_retry.outputs.retry_connection == 'true'
+    needs: deploy_retry
     runs-on: ubuntu-24.04
     environment: staging
     timeout-minutes: 20

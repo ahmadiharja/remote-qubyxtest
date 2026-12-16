@@ -13,8 +13,12 @@ else
     status=$?
 fi
 cat "$log" >&2
+# OpenSSH writes CRLF even on Linux. Match the entire diagnostic so a second
+# error or a message from a running remote command cannot trigger a retry.
+diagnostic=$(tr -d '\r' < "$log")
+unreachable='^ssh: connect to host 77\.37\.37\.6 port 65002: (Connection timed out|Network is unreachable|No route to host|Connection refused)$'
 if [[ "$status" == 255 && "${ALLOW_FRESH_RUNNER:-false}" == true ]] &&
-   grep -Eq '^ssh: connect to host [^ ]+ port [0-9]+: (Connection timed out|Network is unreachable|No route to host|Connection refused)$' "$log"; then
+   [[ "$diagnostic" =~ $unreachable ]]; then
     echo '::warning::Staging was unreachable before transfer. Retrying on a fresh runner.'
     echo 'retry_connection=true' >> "$GITHUB_OUTPUT"
     exit 0
