@@ -2035,6 +2035,9 @@
     async function openEditModal(id) {
         if (!canManageWorkstations) return;
         closeActionMenu();
+        const navigation = window.PerfectlumModalNavigation;
+        const settings = { type: 'workstation', id: Number(id), tab: 'edit' };
+        if (navigation?.isSettings?.(settings)) return navigation.open(settings);
         return window.PerfectlumWorkstationEditor?.open(Number(id));
     }
 

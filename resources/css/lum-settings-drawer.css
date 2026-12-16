@@ -1,0 +1,100 @@
+/* Shared display and workstation settings. Kept in the desktop shell across SPA navigation. */
+body [data-hierarchy-modal-root] .hierarchy-display-detail-panel, body [data-workstation-editor] .ws-settings-panel { position:fixed !important; inset:12px 12px 12px auto !important; width:min(738px,calc(100vw - 24px)) !important; max-width:none !important; height:calc(100dvh - 24px) !important; border-radius:8px !important; background:#f5fcff; border:0 !important; }
+@media(min-width:1024px) { body[data-compact-desktop] :is(.hierarchy-display-detail-panel,.ws-settings-panel) { zoom:1.111111111; } }
+.dd-layout { --type-body:10.8px; --type-small:10.8px; --type-caption:9.9px; --type-card:11px; --type-section:11px; display:flex; flex-direction:column; height:100%; min-height:0; color:#19233a; background:linear-gradient(180deg,#f5fcff 0%,#dfe8ee 100%); font-family:"DM Sans Variable","DM Sans",sans-serif; font-size:10.8px; line-height:16.2px; }
+.dd-layout :is(button,a,input,select):focus-visible { outline:2px solid #0084d1; outline-offset:2px; }
+.dd-layout button:disabled { opacity:.45; cursor:not-allowed; }
+.dd-layout :is(h2,h3,h4,p,dl,dd,ol) { margin:0; }
+body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout h3 { color:#19233a !important; font-size:11px !important; font-weight:600 !important; line-height:16.5px !important; letter-spacing:0 !important; }
+.dd-header { position:relative; height:100px; flex:none; padding:15px 15px 0; display:flex; flex-direction:column; justify-content:space-between; }
+.dd-identity { display:flex; align-items:center; gap:16px; min-width:0; max-width:calc(100% - 115px); }
+.dd-identity > div { width:228px; max-width:100%; min-width:0; }
+.dd-symbol { display:block; flex:none; width:50.689px; height:41.215px; object-fit:contain; }
+.dd-identity p { color:#6b7e9e; font-size:10.8px; font-weight:500; line-height:15.12px; letter-spacing:.65px; text-transform:uppercase; }
+.dd-identity h2 { margin:0; color:#111a31; font-size:18px; font-weight:600; line-height:23.4px; letter-spacing:-.36px; overflow-wrap:anywhere; }
+.dd-tabs { display:flex; gap:16px; width:100%; height:25px; flex:none; border-bottom:.5px solid #d7e2ef; }
+.dd-tabs button { height:25px; padding:3px 2px 6px; border-bottom:3px solid transparent; color:#6a7282; font-size:10.8px; line-height:16.2px; font-weight:400; }
+.dd-tabs button:is([aria-pressed=true],[aria-selected=true]) { border-color:#00a6f4; color:#0084d1; }
+.dd-body { display:flex; flex:1; flex-direction:column; min-height:0; }
+.dd-header,.dd-body { width:calc(100% - 2px); }
+.dd-layout :is(button,input,select,a) { font-family:inherit; }
+.dd-header-top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; min-height:41.215px; }
+.dd-header-actions { display:flex; align-items:flex-start; gap:12px; flex:none; }
+.dd-close,.dd-map { display:inline-flex; align-items:center; justify-content:center; flex:none; gap:6px; height:27px; padding:5px 9px; border:1px solid #d9e2eb; border-radius:7.2px; background:#fff; color:#405a73; font-size:10.8px; line-height:16.2px; font-weight:500; }
+.dd-close { width:27px; padding:5.3px; }
+.dd-close svg { width:14.391px; height:14.391px; flex:none; stroke-width:1.5; }
+.dd-map svg { width:14px; height:14px; flex:none; }
+.dd-settings { flex:1; min-height:0; padding:18px 16px 18px 22px; overflow:auto; }
+.dd-settings .dd-form-section,.dd-alert { padding:11px; border:0; border-radius:4px; background:#e3e4e7; margin-bottom:16px; box-shadow:none; }
+.dd-settings .dd-form-heading { display:block; margin:0 0 10px; font-size:11px; line-height:16px; font-weight:600; letter-spacing:0; color:#19233a; text-transform:none; }
+.dd-settings .dd-label,.dd-settings .dd-check { font-size:10.8px !important; font-weight:400; line-height:16px; color:#52627e; text-transform:none; letter-spacing:0; }
+.dd-settings .dd-label { display:block; margin:0 0 4px; }
+.dd-settings .dd-control,.dd-alert :is(input,select) { width:100%; min-width:0; height:30px; min-height:30px; padding:5px 10px; border:1px solid #d7e2ef; border-radius:5px; background:#fff; color:#182943; font-size:11px !important; line-height:18px; box-shadow:none; }
+body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout .dd-settings :is(.dd-control,.enterprise-select-trigger,.dd-alert input,.dd-alert select) { height:30px !important; min-height:30px !important; padding:5px 10px !important; border-radius:5px !important; font-size:11px !important; line-height:18px !important; }
+body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout .dd-settings .dd-label { font-size:10.8px !important; font-weight:400 !important; letter-spacing:0 !important; text-transform:none !important; line-height:16px !important; }
+body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout .dd-settings .dd-check { min-height:0 !important; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important; }
+.dd-settings .dd-field { display:block; min-width:0; }
+.dd-settings .dd-form-grid { display:grid; gap:10px; }
+body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout .dd-settings .enterprise-select-shell { height:30px !important; min-height:30px !important; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important; }
+body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout .dd-settings .enterprise-select-trigger { height:30px !important; min-height:30px !important; padding:5px 10px !important; font-size:10.8px !important; line-height:18px !important; border:1px solid #d7e2ef !important; border-radius:5px !important; font-weight:400 !important; }
+.dd-settings .dd-checks { display:grid; gap:11px; margin:0; padding:0; border:0; }
+.dd-settings .dd-check { display:flex; align-items:center; gap:10px; padding:0; border:0; background:none; }
+.dd-settings .dd-check input { width:15px; height:15px; border:1px solid #9baec8; border-radius:3px; }
+.dd-settings-footer { display:flex; flex:none; align-items:center; justify-content:space-between; gap:12px; min-height:53px; padding:10px 22px; border-top:.5px solid #d7e2ef; color:#52627e; font-size:10.8px; background:#fff; }
+.dd-settings-footer>div { display:flex; gap:8px; }
+.dd-settings-footer button { padding:7px 12px; height:32px; min-height:32px; border:1px solid #d7e2ef; border-radius:5px; color:#314158; font-size:10.8px; font-weight:500; line-height:16.2px; }
+.dd-settings-footer button[type=submit] { color:#fff; background:#087bff; border-color:#087bff; }
+.dd-settings .dd-control,.dd-settings .enterprise-select-trigger,.dd-alert :is(input,select) { font-size:10.8px !important; }
+@media(max-width:650px) {
+ .dd-identity { max-width:calc(100% - 130px); }
+ .dd-identity h2 { font-size:14px; }
+}
+@media(max-width:500px) {
+ .dd-header { height:100px; }
+ .dd-tabs { position:static; }
+ .dd-header-top { gap:8px; }
+ .dd-identity { max-width:calc(100% - 42px); gap:10px; }
+ .dd-identity h2 { font-size:15px; line-height:19px; }
+ .dd-identity p { font-size:9px; }
+ .dd-symbol { width:43px; height:35px; }
+ .dd-header-actions { gap:6px; }
+ .dd-header-actions .dd-map { width:27px; padding:5px; font-size:0; gap:0; }
+ .dd-layout[data-display-tab=settings] .dd-identity { max-width:calc(100% - 70px); }
+}
+.theme-lum .dd-layout .dd-identity > div { width:auto; flex:1 }
+.theme-lum .dd-layout .dd-identity h2 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.theme-lum .dd-settings { overscroll-behavior:contain; scrollbar-width:thin }
+.theme-lum .dd-tabs button:hover:not(:disabled) { color:#006c9f }
+.theme-lum .dd-settings-footer button:not(:disabled):hover { filter:brightness(.94) }
+.theme-lum .dd-settings-footer button:disabled { opacity:.48 }
+.theme-lum .dd-settings-footer button:disabled[type=submit] { background:#087bff }
+.theme-lum [data-workstation-editor] { position:fixed; inset:0; z-index:40100; background:#14243866 }
+.theme-lum [data-workstation-editor].hidden { display:none }
+.ws-settings-panel { overflow:hidden; box-shadow:0 16px 48px #0f172a26 }
+.ws-settings-panel .dd-identity { max-width:calc(100% - 48px) }
+.ws-settings-panel .dd-tabs { overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:none }
+.ws-settings-panel .dd-tabs button { flex:none }
+.ws-settings-panel .ws-editor-grid, .ws-settings-panel .ws-editor-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.ws-settings-panel .ws-editor-field { display:block; min-width:0 }
+.ws-settings-panel .ws-editor-help, .ws-settings-panel .ws-editor-footnote,
+.ws-settings-panel .ws-editor-auto-update strong + span { display:block; font-size:10.8px; line-height:16px; color:#52627e; margin-top:4px }
+.ws-settings-panel .ws-editor-checks { display:grid; gap:11px }
+.ws-settings-panel .ws-editor-auto-update { margin-top:14px; align-items:flex-start }
+.ws-settings-panel .ws-editor-auto-update strong { font-weight:500; color:#19233a }
+.ws-settings-panel .ws-editor-energy-times { display:flex; flex-wrap:wrap; gap:10px; margin:10px 0 0 25px }
+.ws-settings-panel .ws-editor-energy-times label { flex:1; min-width:92px }
+.ws-settings-panel .ws-editor-field-error { color:#b0193b; display:block; margin-top:4px }
+.ws-settings-panel #workstation-edit-error:not(.hidden) { background:#fff1f2; color:#a32828; border-radius:5px; padding:10px; margin-bottom:12px }
+.ws-settings-panel .dd-settings :is(input,select):disabled { opacity:.65 }
+.ws-settings-panel .dd-settings input[type=checkbox] { flex:none; accent-color:#087bff }
+.ws-settings-panel [data-ws-dirty=true] { color:#955205 }
+@media (max-width:520px) {
+ .ws-settings-panel .ws-editor-grid, .ws-settings-panel .ws-editor-detail { grid-template-columns:1fr }
+ .theme-lum .dd-settings-footer { padding:10px 12px; flex-wrap:wrap; gap:6px }
+ .theme-lum .dd-settings-footer>div { margin-left:auto }
+ .theme-lum .dd-settings { padding:14px }
+}
+@media(prefers-reduced-motion:no-preference) {
+ .theme-lum [data-workstation-editor]:not(.hidden) .ws-settings-panel { animation:ws-settings-enter .18s cubic-bezier(.22,1,.36,1) }
+ @keyframes ws-settings-enter { from { opacity:0; transform:translateX(18px) } }
+}

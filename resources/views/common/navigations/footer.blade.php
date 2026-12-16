@@ -2,6 +2,15 @@
     $footerRole = $role ?? null;
     $canManageDesktop = in_array($footerRole, ['super', 'admin'], true);
     $canManageUsersDesktop = $canManageDesktop;
+    $lumDesktop = session('platform', 'perfectlum') === 'perfectlum';
+    $modalNavigationAsset = $lumDesktop
+        ? Vite::asset('public/assets/modal-navigation.js')
+        : asset('assets/modal-navigation.js').'?v=' . @filemtime(public_path('assets/modal-navigation.js'));
+    $hierarchyModalEndpoint = url('partials/hierarchy-modal');
+    if ($lumDesktop) {
+        // The markup loads release-specific JS and CSS. Don't reuse an older cached partial.
+        $hierarchyModalEndpoint .= '?v='.substr(hash('sha256', $modalNavigationAsset), 0, 16);
+    }
     $menuLabels = array_filter([
         'Overview' => __('Overview'),
         'My Dashboard' => __('My Dashboard'),
@@ -102,7 +111,7 @@
     @include('common.modals.action-confirm-modal')
     <script>
         window.PerfectlumHierarchyModalLoader = window.PerfectlumHierarchyModalLoader || {
-            endpoint: @json(url('partials/hierarchy-modal')),
+            endpoint: @json($hierarchyModalEndpoint),
             promise: null,
             loadingShell: null,
             hasModal() {
@@ -132,22 +141,23 @@
                             template.innerHTML = html.trim();
                             const scripts = Array.from(template.content.querySelectorAll('script'));
                             scripts.forEach((script) => script.remove());
+                            const lum = document.body.classList.contains('theme-lum');
+                            const editorScripts = [];
                             document.body.appendChild(template.content);
                             scripts.forEach((script) => {
                                 const executable = document.createElement('script');
                                 Array.from(script.attributes).forEach((attr) => executable.setAttribute(attr.name, attr.value));
-                                if (document.body.classList.contains('theme-lum') && script.src && /workstation-(editor|settings-patch)\.js$/.test(new URL(script.src).pathname)) {
+                                if (lum && script.src && (script.hasAttribute('data-workstation-editor-script')
+                                    || new URL(script.src).pathname.endsWith('/workstation-settings-patch.js'))) {
                                     executable.async = false;
-                                    if (script.src.includes('workstation-editor.js')) {
-                                        this.editorReady = new Promise(resolve => {
-                                            executable.onload = () => resolve(true);
-                                            executable.onerror = () => resolve(false);
-                                        });
-                                    }
+                                    editorScripts.push(new Promise(resolve => {
+                                        executable.onload = executable.onerror = () => resolve();
+                                    }));
                                 }
                                 executable.textContent = script.textContent;
                                 document.body.appendChild(executable);
                             });
+                            this.editorReady = Promise.all(editorScripts);
 
                             const root = document.querySelector('[data-hierarchy-modal-root]');
                             if (root && window.Alpine?.initTree) {
@@ -188,6 +198,7 @@
 
         window.addEventListener('open-hierarchy', (event) => {
             // Display identities open the operator page. Explicit settings links still open the editor.
+            if (window.PerfectlumModalNavigation?.routeSettings?.(event)) return;
             const target = event.detail;
             if (target?.type === 'workstation' && (!target.tab || target.tab === 'overview')
                 && !target.inspect && !target.settingsTab && Number.isSafeInteger(Number(target.id)) && Number(target.id) > 0
@@ -291,7 +302,7 @@
     </div>
     @include('operations.partials.quality-compatibility')
     <script src="{{ asset('assets/security-policy-ui.js') }}?v=20261113-nav-1" defer></script>
-<script defer src="{{ asset('assets/modal-navigation.js') }}?v={{ @filemtime(public_path('assets/modal-navigation.js')) }}"></script>
+    <script defer src="{{ $modalNavigationAsset }}"></script>
 </body>
 </html>
 

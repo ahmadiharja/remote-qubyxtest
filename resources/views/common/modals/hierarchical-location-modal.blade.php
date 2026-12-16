@@ -235,6 +235,9 @@
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">{{ __('Display') }}</p>
                         <p class="mt-3 text-base font-bold text-slate-900" x-text="displayDetail?.name || '-'"></p>
+                        <p x-show="displayFirmwareFile" class="mt-2 break-words text-sm text-slate-600">
+                            {{ __('Firmware for all displays of this model:') }} <span x-text="displayFirmwareFile?.name"></span>
+                        </p>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -478,6 +481,7 @@
                 workstationId: '',
             },
             displaySettingsSnapshot: '',
+            displayFirmwareFile: null,
             displayForm: {
                 exclude: false,
                 graphicboardOnly: false,
@@ -1454,11 +1458,30 @@
                 this.loadDisplayDetail(this.current.id, { preserveView: true, syncForms: false });
             },
 
+            async loadDisplayFirmware(section) {
+                if (section.loading || section.firmware || !this.displayDetail?.permissions?.edit) return;
+                const id = this.current.id;
+                section.loading = true;
+                section.failed = false;
+                try {
+                    const { fields } = await Perfectlum.request(`/api/display-modal/${id}/edit`);
+                    if (this.current.type !== 'display' || this.current.id !== id) return;
+                    section.firmware = { name: fields.firmware_name, url: fields.firmware_url };
+                } catch {
+                    section.failed = true;
+                } finally {
+                    section.loading = false;
+                }
+            },
+
             syncDisplayForms() {
                 if (!this.displayDetail) {
                     return;
                 }
 
+                this.displayFirmwareFile = null;
+                const firmwareInput = this.$root.querySelector('#display-setting-firmware');
+                if (firmwareInput) firmwareInput.value = '';
                 const resolutionParts = (this.displayDetail.resolution || '').split(' x ');
 
                 this.displayForm = {
@@ -1480,14 +1503,16 @@
                     resolutionVertical: resolutionParts[1] && resolutionParts[1] !== '-' ? resolutionParts[1] : '',
                 };
 
+                // Match the list editor's input values, including zero amounts and legacy dotted dates.
+                const inputValue = value => value === '-' ? '' : String(value ?? '');
                 this.financialForm = {
-                    purchaseDate: this.displayDetail.purchaseDate === '-' ? '' : (this.displayDetail.purchaseDate || ''),
-                    initialValue: this.displayDetail.initialValue === '-' ? '' : (this.displayDetail.initialValue || ''),
-                    expectedValue: this.displayDetail.expectedValue === '-' ? '' : (this.displayDetail.expectedValue || ''),
-                    annualStraightLine: this.displayDetail.annualStraightLine === '-' ? '' : (this.displayDetail.annualStraightLine || ''),
-                    monthlyStraightLine: this.displayDetail.monthlyStraightLine === '-' ? '' : (this.displayDetail.monthlyStraightLine || ''),
-                    currentValue: this.displayDetail.currentValue === '-' ? '' : (this.displayDetail.currentValue || ''),
-                    expectedReplacementDate: this.displayDetail.expectedReplacementDate === '-' ? '' : (this.displayDetail.expectedReplacementDate || ''),
+                    purchaseDate: inputValue(this.displayDetail.purchaseDate).replaceAll('.', '-'),
+                    initialValue: inputValue(this.displayDetail.initialValue),
+                    expectedValue: inputValue(this.displayDetail.expectedValue),
+                    annualStraightLine: inputValue(this.displayDetail.annualStraightLine),
+                    monthlyStraightLine: inputValue(this.displayDetail.monthlyStraightLine),
+                    currentValue: inputValue(this.displayDetail.currentValue),
+                    expectedReplacementDate: inputValue(this.displayDetail.expectedReplacementDate).replaceAll('.', '-'),
                 };
                 this.displaySettingsSnapshot = JSON.stringify({ display: this.displayForm, financial: this.financialForm });
             },
@@ -1509,7 +1534,7 @@
             },
 
             hasUnsavedDisplayFields() {
-                return this.displaySettingsSnapshot !== JSON.stringify({ display: this.displayForm, financial: this.financialForm });
+                return !!this.displayFirmwareFile || this.displaySettingsSnapshot !== JSON.stringify({ display: this.displayForm, financial: this.financialForm });
             },
 
             hasUnsavedDisplaySettings() {
@@ -2021,10 +2046,9 @@
             },
 
             async saveDisplayModal() {
-                if (!this.displayDetail?.permissions?.edit) {
-                    return;
-                }
-                if (!this.current.id) {
+                const displayId = Number(this.current.id);
+                if (!this.displayDetail?.permissions?.edit || this.savingDisplaySettings ||
+                    this.current.type !== 'display' || !displayId || displayId !== Number(this.displayDetail.id)) {
                     return;
                 }
 
@@ -2044,7 +2068,7 @@
                     formData.append('CommunicationType', mode);
                 }
                 formData.append('InternalSensor', this.displayForm.internalSensor ? '1' : '0');
-                formData.append('CurrentLUTIndex', this.displayForm.currentLut || '');
+                formData.append('CurrentLUTIndex', this.displayForm.currentLut === 'N/A' ? '' : this.displayForm.currentLut || '');
                 formData.append('BacklightStabilization', this.displayForm.backlightStabilization || '');
                 formData.append('InstalationDate', this.displayForm.installationDate || '');
                 formData.append('Manufacturer', this.displayForm.manufacturer || '');
@@ -2064,6 +2088,7 @@
                 formData.append('monthly_straight_line', this.financialForm.monthlyStraightLine || '');
                 formData.append('current_value', this.financialForm.currentValue || '');
                 formData.append('expected_replacement_date', this.financialForm.expectedReplacementDate || '');
+                if (this.displayFirmwareFile) formData.append('firmware_package', this.displayFirmwareFile);
                 if (this.hasUnsavedLuminanceAlert()) {
                     if (Number(this.luminanceAlertId) !== Number(this.current.id)) {
                         this.savingDisplaySettings = false;
@@ -2075,10 +2100,12 @@
                 }
 
                 try {
-                    await Perfectlum.postForm(`/api/display-modal/${this.current.id}/save`, formData);
+                    const payload = await Perfectlum.postForm(`/api/display-modal/${displayId}/save`, formData);
+                    if (!payload?.success) throw new Error(payload?.message || 'Failed to update display settings.');
                     notify('success', 'Display settings updated.');
-                    window.dispatchEvent(new CustomEvent('display-record-saved',{detail:{id:Number(this.current.id)}}));
-                    await this.loadDisplayDetail(this.current.id);
+                    window.dispatchEvent(new CustomEvent('display-record-saved',{detail:{id:displayId}}));
+                    if (!this.isOpen || this.current.type !== 'display' || Number(this.current.id) !== displayId) return;
+                    await this.loadDisplayDetail(displayId);
                     this.isEditingDisplaySettings = false;
                 } catch (error) {
                     notify('failed', error.message || 'Failed to update display settings.');
@@ -2210,6 +2237,7 @@
                     this.savingFacility = false;
                     this.facilityForm = { name: '', description: '', location: '', timezone: '' };
                     this.displayDetail = null;
+                    this.displayFirmwareFile = null;
                     this.displayError = '';
                     this.displayLoading = false;
                     this.historyLoading = false;

@@ -153,4 +153,27 @@
                         <span class="dd-label">{{ __('Monthly amount') }} <span class="dd-unit">/ {{ __('month') }}</span></span>
                         <input id="display-setting-monthly-value" type="text" inputmode="decimal" class="dd-control" x-model="financialForm.monthlyStraightLine" aria-describedby="display-settings-currency-help">
                     </label></div></section>
-</section></fieldset></form>
+</section>
+@if(session('platform', 'perfectlum') === 'perfectlum' && in_array(session('role'), ['super', 'admin'], true))
+<details class="dd-form-section" x-show="displayDetail.permissions.edit"
+         x-data="{ firmware: null, loading: false, failed: false }"
+         @toggle="if ($el.open) loadDisplayFirmware($data)">
+    <summary class="cursor-pointer font-semibold">{{ __('Firmware updates') }}</summary>
+    <div class="dd-form-grid mt-2">
+        <span x-show="loading" role="status">{{ __('Checking for firmware…') }}</span>
+        <span x-show="failed" role="alert">{{ __('Unable to check firmware. Reopen this section to retry.') }}</span>
+        <span x-show="firmware && !firmware.url">{{ __('No firmware available for this model.') }}</span>
+        <a x-show="firmware?.url" :href="firmware?.url" target="_blank" rel="noopener" download class="underline">
+            {{ __('Download') }} <span x-text="firmware?.name"></span>
+        </a>
+        @if(session('role') === 'super')
+            <label class="dd-field">
+                <span class="dd-label">{{ __('Firmware package for this model') }}</span>
+                <input id="display-setting-firmware" class="dd-control" type="file" accept=".bin,.hex,.fw,.zip,.pkg,.rom,.img"
+                       @change="displayFirmwareFile = $event.target.files[0] || null">
+            </label>
+        @endif
+    </div>
+</details>
+@endif
+</fieldset></form>

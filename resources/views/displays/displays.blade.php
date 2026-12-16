@@ -2178,7 +2178,7 @@
                         <th class="text-center">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
-                <tbody id="displays-table-body"></tbody>
+                <tbody id="displays-table-body" @display-record-saved.window="window.displaysPage?.refreshSavedDisplay($event.detail.id)"></tbody>
             </table>
         </div>
 
@@ -2498,7 +2498,7 @@
         updateSearchClearButton();
         updateExportUrls();
         loadDisplays().then(restorePosition);
-        window.displaysPage = { toggleActionMenu, openEditModal, openDeleteModal };
+        window.displaysPage = { toggleActionMenu, openEditModal, openDeleteModal, refreshSavedDisplay };
         window.openDisplayModal = function (displayId, options = {}) {
             window.dispatchEvent(new CustomEvent('open-hierarchy', {
                 detail: { type: 'display', id: displayId, ...options }
@@ -3567,6 +3567,12 @@
 
     window.RemoteRefresh?.register('table-display', {root: () => els.tableBody, clock: true, blocked: () => Boolean(state.actionTarget), refresh: () => loadDisplays({silent:true})});
 
+    function refreshSavedDisplay(id) {
+        if (!document.body.classList.contains('theme-lum') || !els.tableBody?.isConnected ||
+            !state.displayRows.some(row => Number(row.id) === Number(id))) return;
+        loadDisplays({ silent: true }).catch(() => window.notify?.('failed', text.unableToLoadData));
+    }
+
     async function loadDisplays(options = {}) {
         const silent = Boolean(options.silent);
         if (silent && state.displayLoading) return false;
@@ -3694,8 +3700,16 @@
     }
 
     async function openEditModal(id, name) {
-        if (!canManageDisplays) return;
+        if (!canManageDisplays || !els.tableBody?.isConnected) return;
         closeActionMenu();
+        const navigation = window.PerfectlumModalNavigation;
+        const settings = { type: 'display', id: Number(id), tab: 'settings' };
+        if (navigation?.isSettings?.(settings) && window.PerfectlumHierarchyModalLoader) {
+            state.actionTarget = null;
+            return navigation.open(settings);
+        }
+
+        // Keep the original editor available to shells without the desktop Lum drawer.
         state.editTarget = { id, name };
         els.editSubtitle.textContent = name || '';
         els.editModal.classList.remove('hidden');
