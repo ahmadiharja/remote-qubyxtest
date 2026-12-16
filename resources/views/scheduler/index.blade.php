@@ -1642,11 +1642,18 @@
                 this.event = event || null;
                 this.open = true;
             },
+            destroy() {
+                if (this.open) this.toggleShellScroll(false);
+            },
             close() {
                 this.open = false;
             },
             openUrl(url) {
                 if (!url) return;
+                if (window.Perfectlum?.openDesktopLink) {
+                    this.close();
+                    return window.Perfectlum.openDesktopLink(url);
+                }
                 window.location.href = url;
             },
             resultToneClass(tone) {
@@ -1703,6 +1710,11 @@
                 window.addEventListener('resize', this._repositionHandler, { passive: true });
                 window.addEventListener('scroll', this._repositionHandler, { passive: true, capture: true });
                 document.addEventListener('pointerdown', this._pointerDownHandler, true);
+            },
+            destroy() {
+                window.removeEventListener('resize', this._repositionHandler);
+                window.removeEventListener('scroll', this._repositionHandler, true);
+                document.removeEventListener('pointerdown', this._pointerDownHandler, true);
             },
             openFromDay(detail) {
                 this.label = detail?.label || '-';
@@ -3027,6 +3039,11 @@
 
         window.schedulerPageCleanup = function () {
             schedulerTableState.disposed = true;
+            // The calendar moves its panels outside the replaceable SPA content.
+            document.querySelectorAll('body > [x-data="schedulerCalendarEventModal()"], body > [x-data="schedulerCalendarDayModal()"]').forEach(panel => {
+                window.Alpine?.destroyTree(panel);
+                panel.remove();
+            });
             if (schedulerTableState.autoRefreshTimer) {
                 clearTimeout(schedulerTableState.autoRefreshTimer);
                 schedulerTableState.autoRefreshTimer = null;
@@ -3517,6 +3534,7 @@
 </script>
 
 
-@include('tasks.schedule_task_modal')
+{{-- PerfectLum keeps a single editor in the persistent shell footer. --}}
+@includeUnless(session('platform', 'perfectlum') === 'perfectlum', 'tasks.schedule_task_modal')
 @include('tasks.delete_task_confirm_modal')
 @include('common.navigations.footer')

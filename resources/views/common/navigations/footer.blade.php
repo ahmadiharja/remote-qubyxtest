@@ -95,6 +95,7 @@
                 },
                 navigate(name) {
                     if (this.routes[name]) {
+                        if (window.Perfectlum?.openDesktopLink) return window.Perfectlum.openDesktopLink(this.routes[name]);
                         window.location.href = this.routes[name];
                     }
                 },

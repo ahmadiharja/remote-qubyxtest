@@ -413,6 +413,7 @@ if (!window.notificationsPage) {
                 }
 
                 if (item.url) {
+                    if (window.Perfectlum?.openDesktopLink) return window.Perfectlum.openDesktopLink(item.url);
                     if (!window.PerfectlumModalNavigation?.openUrl(item.url)) window.location.href = item.url;
                     return;
                 }

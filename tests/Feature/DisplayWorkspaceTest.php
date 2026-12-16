@@ -115,7 +115,7 @@ final class DisplayWorkspaceTest extends TestCase
         return app(DisplayWorkspace::class)->forDisplay(ScopeAccess::fromRequest(request()), 4, $tab);
     }
 
-    public function test_map_startup_is_only_installed_before_perfectlum_detail_controls(): void
+    public function test_only_perfectlum_details_install_map_startup_and_opt_out_of_document_transitions(): void
     {
         $this->withoutVite();
         config(['live_refresh.enabled' => false]);
@@ -127,11 +127,31 @@ final class DisplayWorkspaceTest extends TestCase
                 : app(WorkstationWorkspaceController::class)->show(request(), 3, app(WorkstationWorkspace::class))->getContent();
             request()->session()->put('platform', 'perfectlum');
             $html = $render();
+            $this->assertStringContainsString('@view-transition { navigation: none; }', $html);
             $this->assertStringContainsString('window.takePendingLumMap =', $html);
             $this->assertStringContainsString('data-pl-map="'.$type.'"', $html);
             $this->assertLessThan(strpos($html, 'data-pl-map="'.$type.'"'), strpos($html, 'window.takePendingLumMap ='));
             request()->session()->put('platform', 'perfectchroma');
-            $this->assertStringNotContainsString('window.takePendingLumMap =', $render());
+            $otherPlatform = $render();
+            $this->assertStringNotContainsString('window.takePendingLumMap =', $otherPlatform);
+            $this->assertStringNotContainsString('data-lum-spa-navigation', $otherPlatform);
+        }
+    }
+
+    public function test_lum_task_pages_share_one_editor_outside_the_spa_content(): void
+    {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        request()->session()->put('platform', 'perfectlum');
+        foreach (['dashboard.due_tasks', 'dashboard.search', 'scheduler.index', 'display_callibration.display_calibration'] as $view) {
+            $html = view($view, [
+                'title' => 'Scheduler', 'facilities' => collect(), 'role' => 'super', 'user' => User::findOrFail(1),
+            ])->render();
+            $document = new \DOMDocument();
+            $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new \DOMXPath($document);
+            $this->assertCount(1, $xpath->query('//*[@id="task-editor-panel"]'), $view);
+            $this->assertCount(0, $xpath->query('//*[@id="desktop-main-content"]//*[@id="task-editor-panel"]'), $view);
         }
     }
 
