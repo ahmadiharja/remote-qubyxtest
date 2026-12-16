@@ -85,6 +85,31 @@ final class DisplayWorkspaceTest extends TestCase
         request()->session()->put(['id' => 1, 'role' => 'super']);
     }
 
+    public function test_report_summary_preserves_real_zeroes_and_skips_missing_measurements(): void
+    {
+        Schema::create('history_sync_resolutions', function (Blueprint $table) {
+            $table->id();
+            $table->integer('history_id');
+        });
+        $graph = [
+            'name' => 'luminance', 'type' => 'line',
+            'lines' => [['name' => 'After', 'points' => [
+                ['x' => 0, 'y' => 0], ['x' => 15], ['y' => 30], ['x' => 45, 'y' => 'invalid'],
+                ['x' => '255', 'y' => '119.587'],
+            ]]],
+            'horizontals' => [['level' => 0], ['level' => null], ['level' => 5]],
+        ];
+        DB::table('histories')->insert([
+            'id' => 10, 'display_id' => 4, 'type' => 3, 'name' => 'Conformance', 'result' => 2,
+            'time' => now()->timestamp, 'header' => json_encode(['elements' => []]),
+            'steps' => json_encode([['name' => 'luminance', 'graphs' => [$graph]]]),
+        ]);
+        $response = app(\App\Http\Controllers\HistoriesController::class)->api_history_modal(request(), 10);
+        $plot = $response->getData(true)['sections'][0]['graphs'][0];
+        $this->assertSame([['x' => 0, 'y' => 0], ['x' => 255, 'y' => 119.587]], $plot['lines'][0]['points']);
+        $this->assertSame([0, 5], array_column($plot['horizontals'], 'level'));
+    }
+
     private function page(string $tab = 'overview'): array
     {
         return app(DisplayWorkspace::class)->forDisplay(ScopeAccess::fromRequest(request()), 4, $tab);

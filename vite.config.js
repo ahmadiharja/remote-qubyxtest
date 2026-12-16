@@ -16,6 +16,8 @@ export default defineConfig({
                 'public/assets/modal-navigation.js',
                 'public/assets/workstation-editor.js',
                 'resources/css/lum-settings-drawer.css',
+                'resources/js/lib/lum-report-preview.js',
+                'resources/css/lum-report-preview.css',
             ],
             refresh: true,
         }),

@@ -56,6 +56,9 @@
                     <a class="ld-btn" href="{{ $canManage ? \App\Support\ModalNavigation::url('display', $displayId, 'settings') : $pageUrl('cal') }}">
                         <i data-lucide="sliders-horizontal"></i>{{ __('Display settings') }}
                     </a>
+                    <button type="button" class="ld-btn" data-pl-map="display" aria-haspopup="dialog" title="{{ __('Open structure map') }}">
+                        <i data-lucide="workflow" aria-hidden="true"></i>{{ __('Map') }}
+                    </button>
                     <a class="ld-btn" href="{{ $historyCount ? $exportUrl : $reportsUrl }}" title="{{ $historyCount ? __('Create a PDF report for this display') : __('Reports') }}">
                         <i data-lucide="file-text"></i>{{ __('Report') }}
                     </a>

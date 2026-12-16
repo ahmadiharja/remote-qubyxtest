@@ -72,6 +72,8 @@
     <link rel="stylesheet" href="{{ asset('assets/desktop-refinements.css') }}?v=20261104-9">
 @if($currentPlatform === 'perfectlum')
 <link rel="stylesheet" href="{{ Vite::asset('public/assets/lum-qa-status.css') }}">
+<script type="module" src="{{ Vite::asset('resources/js/lib/lum-report-preview.js') }}"></script>
+<link rel="stylesheet" href="{{ Vite::asset('resources/css/lum-report-preview.css') }}">
 <link rel="stylesheet" data-workstation-editor-style href="{{ Vite::asset('resources/css/lum-settings-drawer.css') }}">
 @endif
 <link rel="stylesheet" href="{{ asset('assets/table-workspace.css') }}?v=20261104-4">

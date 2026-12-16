@@ -9,7 +9,11 @@
     $hierarchyModalEndpoint = url('partials/hierarchy-modal');
     if ($lumDesktop) {
         // The markup loads release-specific JS and CSS. Don't reuse an older cached partial.
-        $hierarchyModalEndpoint .= '?v='.substr(hash('sha256', $modalNavigationAsset), 0, 16);
+        $modalVersion = implode('|', [
+            $modalNavigationAsset, Vite::asset('resources/css/lum-settings-drawer.css'),
+            Vite::asset('resources/js/lib/lum-report-preview.js'),
+        ]);
+        $hierarchyModalEndpoint .= '?v='.substr(hash('sha256', $modalVersion), 0, 16);
     }
     $menuLabels = array_filter([
         'Overview' => __('Overview'),

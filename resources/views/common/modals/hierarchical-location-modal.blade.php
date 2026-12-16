@@ -274,6 +274,8 @@
         <div x-cloak x-show="displayStructureMapOpen || workstationStructureMapOpen || workgroupStructureMapOpen"
              class="structure-map-overlay fixed inset-0 flex items-center justify-center bg-slate-950/55 p-4"
              style="z-index: 2147483180;"
+             :data-live-editing="pageStructureMap && (displayStructureMapOpen || workstationStructureMapOpen) ? 'true' : null"
+             @keydown="handlePageMapKey($event)"
              x-transition:enter.opacity.duration.200ms
              x-transition:leave.opacity.duration.200ms
              @click.self="closeDisplayStructureMap()">
@@ -285,6 +287,7 @@
                  x-transition:leave-start="translate-y-0 scale-100 opacity-100"
                  x-transition:leave-end="translate-y-2 scale-[0.98] opacity-0"
                   class="structure-map-modal flex h-[92vh] w-[92vw] max-w-none flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-[#F4F6F9] shadow-[0_24px_80px_rgba(15,23,42,0.23)]"
+                 role="dialog" aria-modal="true" :aria-label="structureMapTitle()"
                  style="z-index: 2147483181;">
                 <div class="structure-map-header flex shrink-0 items-center justify-between gap-5 border-b border-blue-700/20 px-6 py-3.5">
                     <div class="min-w-0">
@@ -292,14 +295,14 @@
                         <h3 class="mt-0.5 truncate text-lg font-bold tracking-tight text-white" x-text="structureMapTitle()">{{ __('Display Hierarchy Map') }}</h3>
                     </div>
                     <div class="flex shrink-0 items-center gap-3">
-                            <template x-if="current.type === 'workstation' || current.type === 'workgroup'">
+                            <template x-if="structureMapType === 'workstation' || structureMapType === 'workgroup'">
                                 <div class="structure-map-filters inline-flex items-center rounded-lg border border-white/20 bg-white/10 p-1">
                                     <button type="button" class="rounded-md px-3 py-1.5 text-xs font-semibold transition" :class="structureMapFilter === 'all' ? 'bg-white text-blue-700 shadow-sm' : 'text-white/90 hover:bg-white/15'" @click="setStructureMapFilter('all')"><span x-text="`All (${workstationStructureMapStats().all})`"></span></button>
                                     <button type="button" class="rounded-md px-3 py-1.5 text-xs font-semibold transition" :class="structureMapFilter === 'attention' ? 'bg-white text-rose-700 shadow-sm' : 'text-white/90 hover:bg-white/15'" @click="setStructureMapFilter('attention')"><span x-text="structureMapAttentionLabel()"></span></button>
                                     <button type="button" class="rounded-md px-3 py-1.5 text-xs font-semibold transition" :class="structureMapFilter === 'healthy' ? 'bg-white text-emerald-700 shadow-sm' : 'text-white/90 hover:bg-white/15'" @click="setStructureMapFilter('healthy')"><span x-text="structureMapHealthyLabel()"></span></button>
                                 </div>
                             </template>
-                        <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition hover:bg-white/25" @click="closeDisplayStructureMap()" aria-label="{{ __('Close map') }}">
+                        <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition hover:bg-white/25" x-ref="structureMapDismiss" @click="closeDisplayStructureMap()" aria-label="{{ __('Close map') }}">
                             <i data-lucide="x" class="h-4 w-4"></i>
                         </button>
                     </div>
@@ -307,10 +310,10 @@
 
                 <div class="structure-map-canvas relative min-h-0 flex-1 overflow-hidden">
                     <div x-ref="structureGraphContainer" class="h-full w-full"></div>
-                    <div x-cloak x-show="(current.type === 'workstation' || current.type === 'workgroup') && structureMapFilter !== 'all' && workstationStructureMapStats()[structureMapFilter] === 0"
+                    <div x-cloak x-show="(structureMapType === 'workstation' || structureMapType === 'workgroup') && structureMapFilter !== 'all' && workstationStructureMapStats()[structureMapFilter] === 0"
                          class="pointer-events-none absolute left-[78%] top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white/95 px-6 py-5 text-center shadow-[0_12px_35px_rgba(30,60,90,0.1)] backdrop-blur-md">
                         <i data-lucide="scan-search" class="mx-auto mb-2 h-5 w-5 text-blue-500"></i>
-                        <p class="text-sm font-semibold text-slate-700" x-text="current.type === 'workgroup' ? @js(__('No workgroups match this filter')) : @js(__('No workstations match this filter'))"></p>
+                        <p class="text-sm font-semibold text-slate-700" x-text="structureMapType === 'workgroup' ? @js(__('No workgroups match this filter')) : @js(__('No workstations match this filter'))"></p>
                     </div>
                     <div class="structure-map-toolbar absolute right-5 top-5 z-10 flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-[0_6px_22px_rgba(30,60,90,0.09)] backdrop-blur-md">
                         <button type="button" class="structure-map-tool inline-flex items-center gap-2 px-3" @click="autoLayoutStructureMap()" aria-label="{{ __('Focus selected branch') }}" title="{{ __('Focus selected branch') }}">
@@ -443,6 +446,7 @@
                 qa: {},
                 location: {},
             },
+            historyReportRequest: 0,
             historyReportOpen: false,
             historyReportLoading: false,
             historyReportError: '',
@@ -453,6 +457,7 @@
             isEditingDisplaySettings: false,
             savingDisplaySettings: false,
             settingsConfirmOpen: false,
+            pageStructureMap: null,
             displayStructureMapOpen: false,
             workgroupStructureMapOpen: false,
             workstationStructureMapOpen: false,
@@ -510,6 +515,10 @@
                 expectedReplacementDate: '',
             },
             
+            get displaySettingsOnly() {
+                return this.current.type === 'display' && window.PerfectlumModalNavigation?.isSettings?.(this.current) === true;
+            },
+
             get current() {
                 return this.viewStack.length ? this.viewStack[this.viewStack.length - 1] : { type: null, id: null };
             },
@@ -944,9 +953,9 @@
             },
 
             workstationStructureMapStats() {
-                const items = this.current.type === 'workgroup'
-                    ? (this.workgroupDetail?.structure?.workgroups || [])
-                    : (this.workstationDetail?.structure?.workstations || []);
+                const items = this.structureMapType === 'workgroup'
+                    ? (this.structureMapData?.workgroups || [])
+                    : (this.structureMapData?.workstations || []);
                 return {
                     all: items.length,
                     attention: items.filter((item) => Number(item.currentIssueCount || item.attentionCount || 0) > 0).length,
@@ -1579,7 +1588,61 @@
                 this.$nextTick(() => lucide.createIcons());
             },
 
+            // A page map owns only its graph. Keep current, viewStack and the
+            // detail editor untouched, even when they are still leaving.
+            get structureMapType() {
+                return this.pageStructureMap?.type ?? this.current.type;
+            },
+
+            get structureMapData() {
+                if (this.pageStructureMap) return this.pageStructureMap.structure;
+                if (this.current.type === 'workstation') return this.workstationDetail?.structure;
+                if (this.current.type === 'workgroup') return this.workgroupDetail?.structure;
+                return this.displayDetail?.structure;
+            },
+
+            async openPageStructureMap({ type, id, structure, button }) {
+                clearTimeout(this.structureMapCloseTimer);
+                this.structureMapCloseTimer = null;
+                this.pageStructureMap = { type, structure, button };
+                this.displayStructureMapOpen = type === 'display';
+                this.workstationStructureMapOpen = type === 'workstation';
+                this.workgroupStructureMapOpen = false;
+                this.structureMapFilter = 'all';
+                this.structureMapExpandedWorkgroupId = null;
+                this.structureMapExpandedWorkstationId = type === 'workstation' ? id : null;
+                await this.$nextTick();
+                if (!this.displayStructureMapOpen && !this.workstationStructureMapOpen) return;
+                this.$refs.structureMapDismiss?.focus({ preventScroll: true });
+                lucide.createIcons();
+                try {
+                    await this.renderStructureMapGraph();
+                } catch (error) {
+                    if (this.pageStructureMap?.button !== button) return;
+                    this.closeDisplayStructureMap();
+                    throw error;
+                }
+            },
+
+            handlePageMapKey(event) {
+                if (!this.pageStructureMap) return;
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.closeDisplayStructureMap();
+                } else if (event.key === 'Tab') {
+                    const items = [...event.currentTarget.querySelectorAll('button:not(:disabled), [tabindex="0"]')]
+                        .filter(el => el.getClientRects().length);
+                    const [first, last] = [items[0], items.at(-1)];
+                    if (event.target === (event.shiftKey ? first : last)) {
+                        event.preventDefault();
+                        (event.shiftKey ? last : first)?.focus();
+                    }
+                }
+            },
+
             async openDisplayStructureMap() {
+                this.pageStructureMap = null;
                 clearTimeout(this.structureMapCloseTimer);
                 this.structureMapCloseTimer = null;
                 this.displayStructureMapOpen = true;
@@ -1593,6 +1656,7 @@
             },
 
             async openWorkstationStructureMap() {
+                this.pageStructureMap = null;
                 clearTimeout(this.structureMapCloseTimer);
                 this.structureMapCloseTimer = null;
                 this.workstationStructureMapOpen = true;
@@ -1607,6 +1671,7 @@
             },
 
             async openWorkgroupStructureMap() {
+                this.pageStructureMap = null;
                 clearTimeout(this.structureMapCloseTimer);
                 this.structureMapCloseTimer = null;
                 this.workgroupStructureMapOpen = true;
@@ -1625,7 +1690,7 @@
             },
 
             setStructureMapFilter(filter) {
-                if (!['workstation', 'workgroup'].includes(this.current.type) || this.structureMapFilter === filter) {
+                if (!['workstation', 'workgroup'].includes(this.structureMapType) || this.structureMapFilter === filter) {
                     return;
                 }
 
@@ -1637,11 +1702,11 @@
             },
 
             structureMapTitle() {
-                if (this.current.type === 'workstation') {
+                if (this.structureMapType === 'workstation') {
                     return @js(__('Workstation Hierarchy Map'));
                 }
 
-                if (this.current.type === 'workgroup') {
+                if (this.structureMapType === 'workgroup') {
                     return @js(__('Workgroup Hierarchy Map'));
                 }
 
@@ -1661,6 +1726,8 @@
                     return;
                 }
                 this.structureMapRenderGeneration += 1;
+                const opener = this.pageStructureMap?.button;
+                if (opener?.isConnected) opener.focus({ preventScroll: true });
                 this.displayStructureMapOpen = false;
                 this.workgroupStructureMapOpen = false;
                 this.workstationStructureMapOpen = false;
@@ -1672,19 +1739,16 @@
                     this.structureMapCloseTimer = null;
                     if (!this.displayStructureMapOpen && !this.workgroupStructureMapOpen && !this.workstationStructureMapOpen) {
                         this.destroyStructureMapGraph();
+                        this.pageStructureMap = null;
                     }
                 }, 220);
             },
 
             async renderStructureMapGraph(preserveViewport = false) {
                 const generation = ++this.structureMapRenderGeneration;
-                let structure = this.current.type === 'workstation'
-                    ? this.workstationDetail?.structure
-                    : (this.current.type === 'workgroup'
-                        ? this.workgroupDetail?.structure
-                        : this.displayDetail?.structure);
+                let structure = this.structureMapData;
 
-                if (this.current.type === 'workstation' && structure) {
+                if (this.structureMapType === 'workstation' && structure) {
                     structure = {
                         ...structure,
                         workstations: (structure.workstations || []).filter((workstation) => {
@@ -1699,7 +1763,7 @@
                     };
                 }
 
-                if (this.current.type === 'workgroup' && structure) {
+                if (this.structureMapType === 'workgroup' && structure) {
                     const filterWorkstations = (workstations = []) => workstations.filter((workstation) => {
                         if (this.structureMapFilter === 'attention') {
                             return Number(workstation.currentIssueCount || workstation.attentionCount || 0) > 0;
@@ -1774,10 +1838,10 @@
                 const mountPromise = Perfectlum.createStructureMapGraph({
                     container: this.$refs.structureGraphContainer,
                     structure,
-                    expandedWorkstationId: this.current.type === 'display'
+                    expandedWorkstationId: this.structureMapType === 'display'
                         ? null
                         : this.structureMapExpandedWorkstationId,
-                    expandedWorkgroupId: this.current.type === 'workgroup'
+                    expandedWorkgroupId: this.structureMapType === 'workgroup'
                         ? this.structureMapExpandedWorkgroupId
                         : null,
                     onExpandedWorkstationChange: (workstationId) => {
@@ -1985,6 +2049,7 @@
                     return;
                 }
 
+                const request = ++this.historyReportRequest;
                 this.historyReportTitle = item.name || @js(__('History Report'));
                 this.historyReportOpen = true;
                 this.historyReportLoading = true;
@@ -1993,19 +2058,23 @@
 
                 Perfectlum.request(`/api/history-modal/${item.id}`)
                     .then((response) => {
+                        if (request !== this.historyReportRequest || !this.historyReportOpen) return;
                         this.historyReportDetail = response;
                         this.historyReportTitle = response.name || this.historyReportTitle;
                     })
                     .catch((error) => {
-                    this.historyReportError = error.message || @js(__('Failed to load history report.'));
+                        if (request !== this.historyReportRequest || !this.historyReportOpen) return;
+                        this.historyReportError = error.message || @js(__('Failed to load history report.'));
                     })
                     .finally(() => {
+                        if (request !== this.historyReportRequest || !this.historyReportOpen) return;
                         this.historyReportLoading = false;
                         this.$nextTick(() => lucide.createIcons());
                     });
             },
 
             closeHistoryReport() {
+                ++this.historyReportRequest;
                 this.historyReportOpen = false;
                 window.dispatchEvent(new CustomEvent('hierarchy-closed',{detail:{type:'history'}}));
                 this.historyReportLoading = false;
@@ -2280,13 +2349,15 @@
                     this.isEditingDisplaySettings = false;
                     this.savingDisplaySettings = false;
                     this.settingsConfirmOpen = false;
-                    this.displayStructureMapOpen = false;
-                    this.workgroupStructureMapOpen = false;
-                    this.workstationStructureMapOpen = false;
-                    this.structureMapFilter = 'all';
-                    this.structureMapExpandedWorkstationId = null;
-                    this.structureMapExpandedWorkgroupId = null;
-                    this.structureMap = { zoom: 1 };
+                    if (!this.pageStructureMap) {
+                        this.displayStructureMapOpen = false;
+                        this.workgroupStructureMapOpen = false;
+                        this.workstationStructureMapOpen = false;
+                        this.structureMapFilter = 'all';
+                        this.structureMapExpandedWorkstationId = null;
+                        this.structureMapExpandedWorkgroupId = null;
+                        this.structureMap = { zoom: 1 };
+                    }
                     this.showDisplayMovePanel = false;
                     this.moveLoading = false;
                     this.selectedPerformanceTrendBucket = null;

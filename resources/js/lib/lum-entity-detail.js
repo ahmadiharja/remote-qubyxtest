@@ -1,3 +1,5 @@
+import { openEntityMap } from './lum-entity-map';
+
 // One persistent desktop shell serves both detail pages, including Back and Forward.
 function observeDetail() {
     const main = document.getElementById('desktop-main-content');
@@ -45,6 +47,12 @@ function filterTimeline(dialog, filter) {
 document.addEventListener('click', event => {
     const root = event.target.closest('.pl-entity-detail');
     if (!root || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const map = event.target.closest('[data-pl-map]');
+    if (map) {
+        event.preventDefault();
+        void openEntityMap(root, map);
+        return;
+    }
     const trigger = root.querySelector('[data-pl-all-tasks]');
     const dialog = root.querySelector('.pl-task-drawer');
     if (!trigger || !dialog) return;
