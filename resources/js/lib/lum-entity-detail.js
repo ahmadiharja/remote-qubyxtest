@@ -75,3 +75,6 @@ document.addEventListener('click', event => {
         dialog.close();
     }
 }, true);
+
+// The regular delegated listener is now responsible for all subsequent clicks.
+if (document.body.classList.contains('theme-lum')) window.takePendingLumMap?.(openEntityMap);

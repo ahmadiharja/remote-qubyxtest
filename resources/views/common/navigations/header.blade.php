@@ -66,6 +66,9 @@
     @if(session('platform', 'perfectlum') === 'perfectlum')
     <link rel="stylesheet" href="{{ asset('assets/perfectlum-loading.css') }}?v=20261113-1">
     <script defer src="{{ asset('assets/perfectlum-loading.js') }}?v=20261113-1"></script>
+    @if(request()->routeIs('lum.display.show', 'lum.workstation.show'))
+        @include('common.partials.lum-map-startup')
+    @endif
     @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>[x-cloak] { display: none !important; }</style>
