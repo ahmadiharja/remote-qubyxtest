@@ -80,7 +80,7 @@
              x-transition:leave-start="translate-x-0"
              x-transition:leave-end="translate-x-full"
              @click.stop
-             role="dialog" aria-modal="true" :aria-label="current.type + ' details'" class="hierarchy-drawer-panel h-full rounded-none bg-[#F4F6F9] shadow-[-20px_0_60px_-15px_rgba(0,0,0,0.3)] pointer-events-auto flex flex-col relative overflow-hidden"
+             role="dialog" aria-modal="true" :aria-label="displaySettingsOnly ? @js(__('Display Settings')) : current.type + ' details'" class="hierarchy-drawer-panel h-full rounded-none bg-[#F4F6F9] shadow-[-20px_0_60px_-15px_rgba(0,0,0,0.3)] pointer-events-auto flex flex-col relative overflow-hidden"
              :class="current.type === 'display' ? 'hierarchy-display-detail-panel' : (current.type === 'workgroup' ? 'entity-detail-panel ed-workgroup-panel' : (current.type === 'workstation' ? 'entity-detail-panel ed-workstation-panel' : ''))"
              style="width: min(1080px, 100vw);">
             
@@ -297,7 +297,7 @@
                     <div class="flex shrink-0 items-center gap-3">
                             <template x-if="structureMapType === 'workstation' || structureMapType === 'workgroup'">
                                 <div class="structure-map-filters inline-flex items-center rounded-lg border border-white/20 bg-white/10 p-1">
-                                    <button type="button" class="rounded-md px-3 py-1.5 text-xs font-semibold transition" :class="structureMapFilter === 'all' ? 'bg-white text-blue-700 shadow-sm' : 'text-white/90 hover:bg-white/15'" @click="setStructureMapFilter('all')"><span x-text="`All (${workstationStructureMapStats().all})`"></span></button>
+                                    <button type="button" class="rounded-md px-3 py-1.5 text-xs font-semibold transition" :class="structureMapFilter === 'all' ? 'bg-white text-blue-700 shadow-sm' : 'text-white/90 hover:bg-white/15'" @click="setStructureMapFilter('all')"><span x-text="(pageStructureMap ? @js(__('All workstations')) : @js(__('All'))) + ' (' + workstationStructureMapStats().all + ')'"></span></button>
                                     <button type="button" class="rounded-md px-3 py-1.5 text-xs font-semibold transition" :class="structureMapFilter === 'attention' ? 'bg-white text-rose-700 shadow-sm' : 'text-white/90 hover:bg-white/15'" @click="setStructureMapFilter('attention')"><span x-text="structureMapAttentionLabel()"></span></button>
                                     <button type="button" class="rounded-md px-3 py-1.5 text-xs font-semibold transition" :class="structureMapFilter === 'healthy' ? 'bg-white text-emerald-700 shadow-sm' : 'text-white/90 hover:bg-white/15'" @click="setStructureMapFilter('healthy')"><span x-text="structureMapHealthyLabel()"></span></button>
                                 </div>

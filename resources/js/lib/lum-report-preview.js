@@ -103,6 +103,60 @@ function measurements(rows) {
         <p class="rr-reading-note">DDL = digital driving level. — = no reading or comparison available.${columns.some(([id]) => id==='deviation') ? ' Deviation is the difference from target luminance as a percentage of the target.' : ''}</p>`;
 }
 
+// For a single client sweep the horizontal scale is the actual DDL, including
+// gaps. A category chart would substitute array indices for the recorded levels.
+export function ddlPlot(graph) {
+    const kind = kindOf(graph);
+    if (!['delta','temperature'].includes(kind) || graph.lines?.length !== 1) return '';
+    const points = [...(graph.lines[0].points || [])].sort((a,b) => a.x - b.x);
+    if (points.length < 2 || points.length > 512 || points.some(p => !Number.isSafeInteger(p.x) || p.x < 0 || !isNumber(p.y) || p.y < 0)) return '';
+    const gaps = points.slice(1).map((p,i) => p.x - points[i].x);
+    if (Math.min(...gaps) <= 0) return '';
+    const refs = (graph.horizontals || []).map(h => h.level).filter(isNumber);
+    const delta = kind === 'delta';
+    const values = [...points.map(p => p.y),...refs];
+    const min = delta ? 0 : Math.floor(Math.min(4000,...values)/1000)*1000;
+    const max = delta ? Math.ceil(Math.max(1,...values)*1.08/2)*2 : Math.ceil(Math.max(8000,...values)/1000)*1000;
+    const left = 48, right = 504, top = 17, bottom = 168;
+    const padding = delta ? Math.min(...gaps)/2 : 0;
+    const first = points[0].x - padding;
+    const scale = (right-left) / (points.at(-1).x + padding - first);
+    const x = value => left + (value-first)*scale;
+    const y = value => bottom - (value-min)/(max-min)*(bottom-top);
+    const bar = Math.min(22,scale*Math.min(...gaps)*0.68);
+    const parts = [];
+    const round = n => Number(n.toFixed(3));
+    for (let tick = 0; tick <= 4; tick++) {
+        const level = min + (max-min)*tick/4, pos = round(y(level));
+        parts.push(`<path d="M${left} ${pos}H${right}" stroke="#e0e9ef"/><text x="${left-9}" y="${pos+4}" text-anchor="end">${level}</text>`);
+    }
+    refs.forEach((level,i) => {
+        const color = !delta ? '#168369' : i ? '#ca4349' : '#b57000';
+        parts.push(`<path d="M${left} ${round(y(level))}H${right}" stroke="${color}" stroke-width="1.4" stroke-dasharray="5 4"/>`);
+    });
+    if (!delta) {
+        const coords = points.map(p => round(x(p.x))+','+round(y(p.y))).join(' ');
+        parts.push(`<polyline points="${coords}" fill="none" stroke="#137eb5" stroke-width="1.8"/>`);
+    }
+    let previous = -Infinity;
+    points.forEach((point,index) => {
+        const px = round(x(point.x)), py = round(y(point.y));
+        const label = 'DDL ' + point.x + ' · ' + (delta ? 'ΔE ' + point.y.toFixed(2) : point.y.toFixed(0) + ' K');
+        if (index === points.length-1 || (px-previous >= 29 && x(points.at(-1).x)-px >= 29)) {
+            parts.push(`<text x="${px}" y="189">${point.x}</text>`);
+            previous = px;
+        }
+        const mark = delta
+            ? `<rect x="${round(px-bar/2)}" y="${py}" width="${round(bar)}" height="${round(bottom-py)}" rx="1.5"/>`
+            : `<circle cx="${px}" cy="${py}" r="${Math.min(4,scale*Math.min(...gaps)/3)}" stroke="white" stroke-width="1"/>`;
+        parts.push(`<g class="rr-mark"><title>${label}</title>${mark}${delta && bar > 17 ? `<text x="${px}" y="${py-5}">${point.y.toFixed(1)}</text>` : ''}</g>`);
+    });
+    const title = delta ? 'ΔE 2000' : 'Colour temperature';
+    return `<figure class="rr-graph rr-ddl-graph"><svg viewBox="0 0 528 204" role="img" aria-label="${title} by DDL">
+        <desc>${points.map(p => 'DDL ' + p.x + ': ' + p.y.toFixed(delta ? 2 : 0)).join(', ')}</desc>
+        <g text-anchor="middle" fill="#107ab4">${parts.join('')}</g></svg></figure>`;
+}
+
 function chartMarkup(graph, graphHtml, text) {
     const kind = kindOf(graph);
     const [title, axes] = Object.hasOwn(chartKinds,kind) ? chartKinds[kind] : [graph.name,''];
@@ -114,21 +168,7 @@ function chartMarkup(graph, graphHtml, text) {
     const plot = {...graph, name:title, lines:(graph.lines || []).map(line => ({
         ...line, name:({after:'Measured', before:'Before', target:'Target', measured:'Measured', jnd:'JND'})[key(line.name)] || line.name || (graph.lines.length === 1 ? title : ''),
     }))};
-    if (kind === 'delta' || kind === 'temperature') {
-        plot.horizontals = (graph.horizontals || []).map((h,i) => ({
-            ...h, color: kind === 'temperature' ? '#128361' : i === 0 ? '#bd7200' : '#d14349'
-        }));
-        if (kind === 'delta' && plot.lines.length === 1) {
-            plot.lines[0].color = '#0877b5';
-            plot.yMin = 0;
-            plot.yMax = Math.max(0,...levels, ...plot.lines[0].points.map(p=>p.y)) * 1.08 || 1;
-        }
-        if (kind === 'temperature') {
-            plot.yMin = 4000;
-            plot.yMax = 8000;
-        }
-    }
-    const figure = graphHtml(plot);
+    const figure = ddlPlot(graph) || graphHtml(plot);
     if (!figure) return '';
     const wide = graph.type === 'chhist' ? ' rr-wide-plot' : '';
     return `<section class="rr-plot${wide}">

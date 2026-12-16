@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { build, headlineMetrics, readingRows } from '../../resources/js/lib/lum-report-preview.js';
+import { build, ddlPlot, headlineMetrics, readingRows } from '../../resources/js/lib/lum-report-preview.js';
 
 const line = (name, pairs) => ({name, points:pairs.map(([x,y]) => ({x,y}))});
 const luminance = {
@@ -51,6 +51,19 @@ test('Measurements align sparse readings by DDL, keep Before and omit unrelated 
     assert.equal(rows[2].deviation.toFixed(1),'0.4');
 });
 
+test('The preview marks actual DDLs instead of category indices, includes client limits and exact values', () => {
+    const svg=ddlPlot(delta);
+    assert.match(svg,/>45<\/text>/);
+    assert.match(svg,/>255<\/text>/);
+    assert.match(svg,/DDL 45 · ΔE 0.57/);
+    assert.equal((svg.match(/stroke-dasharray/g)||[]).length,2);
+    const kelvin=ddlPlot(temperature);
+    assert.match(kelvin,/DDL 255 · 6514 K/);
+    assert.match(kelvin,/<polyline /);
+    assert.equal(ddlPlot(luminance),'');
+    assert.equal(ddlPlot({...delta,lines:[line('',[[45,1],[45,2]])]}),'');
+});
+
 test('Zero, missing and inconsistent samples never create artificial comparisons', () => {
     const readings={name:'luminance',lines:[line('target',[[0,0],[1,5],[2,15]]),line('Measured',[[0,1],[1,0],[2,null]])]};
     const rows=readingRows([readings]);
@@ -69,7 +82,7 @@ test('Chart views retain the original PDF series and list delta and temperature 
     assert.match(result.panels,/Target 6502 K/);
     assert.match(result.panels,/Limits 5 \/ 7/);
     assert.match(result.panels,/<td>\+0.4<\/td>/);
-    assert.ok(result.panels.indexOf('ΔE 2000</figure>') < result.panels.indexOf('Luminance</figure>'));
+    assert.ok(result.panels.indexOf('ΔE 2000 by DDL') < result.panels.indexOf('Luminance</figure>'));
     assert.notEqual(result.overviewAttributes,render().overviewAttributes);
 });
 
