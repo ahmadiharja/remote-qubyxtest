@@ -118,7 +118,7 @@ body.app-body #desktop-main-content :is(.native-policy-landing, .native-policy-w
     #dashboard-investigate-title, #dashboard-task-title, #task-editor-title,
     #action-confirm-title, .native-policy-dialog-header h3, .md-dialog-head h2,
     #facility-edit-title, #facility-alert-title, #facility-attention-title,
-    #workgroup-edit-title, #workgroup-attention-title, #workstation-edit-title,
+    #workgroup-edit-title, #workgroup-attention-title, #workstation-edit-title:where(h3),
     #workstation-attention-title, #display-attention-title, #user-edit-title, #user-view-title
 ) {
     font-size: var(--type-modal) !important;
