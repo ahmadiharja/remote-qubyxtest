@@ -69,7 +69,7 @@
     <!-- 2. WORKGROUP / WORKSTATION / DISPLAY: SIDE PANEL DRAWER -->
     <div x-cloak x-show="isOpen && current.type !== 'facility'" 
          class="fixed inset-0 z-[9030] flex justify-end pointer-events-none"
-         :class="current.type === 'display' ? 'hierarchy-display-detail-overlay' : ''">
+         :class="{ 'hierarchy-display-detail-overlay': current.type === 'display', 'hierarchy-drawer-empty': !current.type }">
          
         <!-- Drawer Panel -->
         <div x-cloak x-show="isOpen && current.type !== 'facility'"

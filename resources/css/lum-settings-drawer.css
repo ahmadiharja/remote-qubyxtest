@@ -94,7 +94,14 @@ body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout .dd-s
  .theme-lum .dd-settings-footer>div { margin-left:auto }
  .theme-lum .dd-settings { padding:14px }
 }
+/* Alpine can finish its nested leave transition after the view stack clears. */
+.theme-lum [data-hierarchy-modal-root] .hierarchy-drawer-empty { display:none !important }
+.theme-lum .hierarchy-display-detail-panel.translate-x-full { translate:18px 0; opacity:0 }
+@media(prefers-reduced-motion:reduce) {
+ .theme-lum .hierarchy-display-detail-panel { transition:none !important; translate:none !important }
+}
 @media(prefers-reduced-motion:no-preference) {
+ .theme-lum .hierarchy-display-detail-panel { transition-duration:180ms; transition-property:translate,opacity }
  .theme-lum [data-workstation-editor]:not(.hidden) .ws-settings-panel { animation:ws-settings-enter .18s cubic-bezier(.22,1,.36,1) }
  @keyframes ws-settings-enter { from { opacity:0; transform:translateX(18px) } }
 }
