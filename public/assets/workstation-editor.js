@@ -10,7 +10,8 @@
     let active = false, generation = 0, returnFocus = null, text = {}, els = {};
     let state = {edit:{}};
     const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
-    const tabs = ['workstation-detail', 'application', 'location', 'other'];
+    const legacyTabs = ['workstation-detail', 'application', 'location', 'other'];
+    let tabs = legacyTabs;
     const tokenCurrent = token => active && token === generation;
     const visible = element => element.getClientRects().length > 0;
 
@@ -157,6 +158,7 @@
     function renderApplicationTab() {
         return `
             <div class="ws-editor-fields ws-editor-application">
+                ${els.status ? `<section class="dd-form-section"><h3 class="dd-form-heading">${Perfectlum.escapeHtml(text.applicationPreferences)}</h3>` : ''}
                 <div class="ws-editor-grid">
                     <label class="ws-editor-field">
                         <span>${Perfectlum.escapeHtml(text.language)}</span>
@@ -185,6 +187,7 @@
                         <select name="AmbientStable">${selectOptionsHtml('AmbientStable', text.selectValue, ['no', 'yes', '0', '1'])}</select>
                     </label>
                 </div>
+                ${els.status ? `</section><section class="dd-form-section"><h3 class="dd-form-heading">${Perfectlum.escapeHtml(text.automation)}</h3>` : ''}
                 <div class="ws-editor-checks">
                     <label class="ws-editor-check">
                         <input name="UseScheduler" type="checkbox" ${checkedAttr('UseScheduler')}>
@@ -207,7 +210,8 @@
                         ` : ''}
                     </div>
                 </div>
-                <p class="ws-editor-footnote">*${Perfectlum.escapeHtml(text.schedulerAppliedOnNextSync)}</p>
+                <p class="ws-editor-footnote">* ${Perfectlum.escapeHtml(text.schedulerAppliedOnNextSync)}</p>
+                ${els.status ? '</section>' : ''}
             </div>
         `;
     }
@@ -280,12 +284,49 @@
         });
     }
 
+    function renderTabs() {
+        const labels = [els.status ? text.general : text.workstationDetail, text.application, text.location, text.other];
+        els.tabs.innerHTML = tabs.map((key,index) => `<button type="button" role="tab" id="ws-tab-${key}" aria-controls="workstation-editor-section" aria-selected="${state.edit.tab === key}" tabindex="${state.edit.tab === key ? 0 : -1}" data-ws-tab="${key}" ${state.edit.meta ? '' : 'disabled'}>${Perfectlum.escapeHtml(labels[index])}</button>`).join('');
+    }
+
+    function settingsSection(label, content) {
+        return `<section class="dd-form-section"><h3 class="dd-form-heading">${Perfectlum.escapeHtml(label)}</h3>${content}</section>`;
+    }
+
+    function settingsContent() {
+        const views = {'workstation-detail':renderWorkstationDetailTab, application:renderApplicationTab, location:renderLocationTab, other:renderOtherTab};
+        if (!els.status) return views[state.edit.tab]();
+        if (state.edit.tab === 'workstation-detail') {
+            return settingsSection(text.identity, renderWorkstationDetailTab())
+                + settingsSection(text.syncAndUpdates, renderOtherTab());
+        }
+        if (state.edit.tab === 'location') return settingsSection(text.locationAndContact, renderLocationTab());
+        return renderApplicationTab();
+    }
+
+    function pendingChanges() {
+        return window.PerfectlumWorkstationPatch.build(state.edit.settings, state.edit.baseline,
+            state.edit.touched, !!state.edit.meta?.permissions?.changeWorkgroup);
+    }
+
+    function updateSaveState() {
+        if (!els.status) return;
+        const dirty = Object.keys(pendingChanges()).length > 0;
+        els.save.disabled = state.edit.saving || !state.edit.meta || !dirty;
+        els.status.dataset.wsDirty = String(dirty);
+        els.status.textContent = !state.edit.meta ? '' : state.edit.saving ? text.saving : dirty ? text.unsaved : text.saved;
+    }
+
     function render() {
-        const labels = [text.workstationDetail, text.application, text.location, text.other];
-        els.modal.querySelector('.ws-editor-frame').dataset.wsActive = state.edit.tab;
-        els.tabs.innerHTML = tabs.map((key,index) => `<button type="button" role="tab" id="ws-tab-${key}" aria-controls="workstation-editor-section" aria-selected="${state.edit.tab === key}" tabindex="${state.edit.tab === key ? 0 : -1}" data-ws-tab="${key}">${Perfectlum.escapeHtml(labels[index])}</button>`).join('');
-        const renderers = {'workstation-detail':renderWorkstationDetailTab, application:renderApplicationTab, location:renderLocationTab, other:renderOtherTab};
-        els.form.innerHTML = `<form id="workstation-quick-edit-form"><section id="workstation-editor-section" role="tabpanel" aria-labelledby="ws-tab-${state.edit.tab}">${renderers[state.edit.tab]()}</section></form>`;
+        if (!els.status) els.modal.querySelector('.ws-editor-frame').dataset.wsActive = state.edit.tab;
+        renderTabs();
+        els.form.innerHTML = `<form id="workstation-quick-edit-form"><section id="workstation-editor-section" role="tabpanel" aria-labelledby="ws-tab-${state.edit.tab}">${settingsContent()}</section></form>`;
+        if (els.status) {
+            els.form.querySelectorAll('.ws-editor-field').forEach(field => field.classList.add('dd-field'));
+            els.form.querySelectorAll('.ws-editor-field > span:first-child,.ws-editor-energy-times label > span').forEach(label => label.classList.add('dd-label'));
+            els.form.querySelectorAll('input:not([type=checkbox]),select').forEach(control => control.classList.add('dd-control'));
+            els.form.querySelectorAll('label.ws-editor-check,.ws-editor-energy-label').forEach(label => label.classList.add('dd-check'));
+        }
         els.form.classList.remove('hidden');
         els.form.querySelectorAll('input[name],select[name],textarea[name]').forEach((input,index) => {
             input.id ||= `ws-field-${input.name}-${index}`;
@@ -293,6 +334,7 @@
                 if (input.name === 'ResponsiblePersonPhoneNumber') input.value = input.value.replace(/\D/g,'').slice(0,15);
                 state.edit.settings[input.name] = input.type === 'checkbox' ? input.checked : input.value;
                 state.edit.touched.add(input.name);
+                updateSaveState();
                 if (['UseScheduler','PutDisplaysToEnergySaveMode'].includes(input.name)) { captureEditFormState(); render(); els.form.querySelector(`[name="${input.name}"]`)?.focus(); }
             });
         });
@@ -300,24 +342,37 @@
         window.lucide?.createIcons();
     }
 
-    async function open(id, options = {}) {
+    async function open(id, options = {}, reload = false) {
         if (!Number.isInteger(Number(id)) || Number(id) <= 0 || state.edit.saving) return;
+        if (active && state.edit.id === Number(id) && !reload) return;
         mount();
         const modal = document.querySelector('[data-workstation-editor]');
         if (!modal) return;
         const token = ++generation;
+        if (!active) returnFocus = document.activeElement;
         active = true;
         window.closeWorkstationPanel = close;
-        returnFocus = document.activeElement;
         els = {modal, tabs:modal.querySelector('#workstation-edit-tabs'), form:modal.querySelector('#workstation-edit-form'), error:modal.querySelector('#workstation-edit-error'), loading:modal.querySelector('#workstation-edit-loading'), save:modal.querySelector('#workstation-edit-save'), title:modal.querySelector('#workstation-edit-title'), review:modal.querySelector('#workstation-conflict-review')};
+        els.status = modal.querySelector('[data-ws-save-state]');
+        tabs = els.status ? legacyTabs.slice(0,3) : legacyTabs;
         text = JSON.parse(modal.dataset.editorText);
         state.edit = {id:Number(id),tab:'workstation-detail',meta:null,settings:{},options:{},baseline:{},touched:new Set(),saving:false,optionsForOpen:options};
         els.title.textContent = text.updateWorkstationDetails;
-        els.tabs.replaceChildren(); els.form.replaceChildren(); els.form.classList.add('hidden');
+        if (els.status) {
+            const page = document.querySelector('.lum-workstation-workspace');
+            const name = Number(page?.dataset.workstation) === Number(id) && page.querySelector('h1')?.textContent;
+            els.title.textContent = name || text.loading;
+            els.title.title = name || '';
+            els.status.textContent = '';
+            els.form.parentElement.scrollTop = 0;
+            renderTabs();
+            window.lucide?.createIcons();
+        } else els.tabs.replaceChildren();
+        els.form.replaceChildren(); els.form.classList.add('hidden');
         els.error.textContent = ''; els.error.classList.add('hidden'); els.loading.classList.remove('hidden'); els.save.disabled = true;
         window.PreferenceConflictReview?.clear(els.review);
         modal.classList.remove('hidden');
-        modal.querySelector('[data-workstation-editor-close]').focus();
+        modal.querySelector('[data-workstation-editor-close]').focus({preventScroll:true});
         try {
             const [meta,payload] = await Promise.all([Perfectlum.request(`/api/workstation-modal/${id}`),Perfectlum.request(`/app-settings/ws-${id}`)]);
             if (!tokenCurrent(token)) return;
@@ -327,10 +382,18 @@
             for (const key of ['UseScheduler','UpdateSoftwareAutomaticaly','PutDisplaysToEnergySaveMode','AutoSwitchOffDisplay']) state.edit.settings[key] = boolValue(payload.data?.[key]);
             state.edit.options = payload.options || {};
             state.edit.baseline = {...state.edit.settings};
+            if (els.status) {
+                els.title.textContent = els.title.title = meta.name || text.updateWorkstationDetails;
+                if (tabs.includes(options.settingsTab)) state.edit.tab = options.settingsTab;
+            }
             render(); els.save.disabled = false;
-            window.PreferenceConflictReview?.mount(els.review, Number(id), {hasUnsaved:()=>!!state.edit.touched.size,resolved:async()=>{if (tokenCurrent(token)) await open(Number(id),options);}});
+            updateSaveState();
+            window.PreferenceConflictReview?.mount(els.review, Number(id), {hasUnsaved:()=>Object.keys(pendingChanges()).length > 0,resolved:async()=>{if (tokenCurrent(token)) await open(Number(id),options,true);}});
         } catch (error) {
-            if (tokenCurrent(token)) showError(error.message || text.unableToLoadWorkstationSettings);
+            if (tokenCurrent(token)) {
+                if (els.status && !els.title.title) els.title.textContent = text.updateWorkstationDetails;
+                showError(error.message || text.unableToLoadWorkstationSettings);
+            }
         } finally { if (tokenCurrent(token)) els.loading.classList.add('hidden'); }
     }
 
@@ -349,10 +412,11 @@
         if (!form.reportValidity()) return;
         const token = generation;
         state.edit.saving = true; els.save.disabled = true; els.save.textContent = text.saving;
+        updateSaveState();
         els.modal.querySelectorAll('[data-workstation-editor-close]').forEach(button=>button.disabled=true);
         els.error.classList.add('hidden');
         try {
-            const patches = window.PerfectlumWorkstationPatch.build(state.edit.settings,state.edit.baseline,state.edit.touched,!!state.edit.meta.permissions.changeWorkgroup);
+            const patches = pendingChanges();
             for (const [section,patch] of Object.entries(patches)) {
                 const data = new FormData(); data.append('_token',csrfToken());
                 for (const [key,value] of Object.entries(patch)) data.append(key,value);
@@ -371,6 +435,7 @@
         } finally {
             state.edit.saving=false;
             els.save.disabled=false; els.save.textContent=text.saveChanges;
+            updateSaveState();
             els.modal.querySelectorAll('[data-workstation-editor-close]').forEach(button=>button.disabled=false);
         }
     }
@@ -380,7 +445,8 @@
         active=false; generation++;
         window.PreferenceConflictReview?.clear(els.review);
         els.modal.classList.add('hidden'); els.form.replaceChildren();
-        returnFocus?.isConnected && returnFocus.focus();
+        returnFocus?.isConnected && returnFocus.focus({preventScroll:true});
+        if (els.status) window.dispatchEvent(new CustomEvent('workstation-editor-closed',{detail:{id:state.edit.id}}));
     }
 
     document.addEventListener('click', event=>{
@@ -388,7 +454,10 @@
         if (event.target === els.modal || event.target.closest('[data-workstation-editor-close]')?.closest('[data-workstation-editor]') === els.modal) { close(); return; }
         const button = event.target.closest('[data-ws-tab]');
         if (!button || !els.modal.contains(button) || state.edit.saving) return;
+        if (button.dataset.wsTab === state.edit.tab) return;
         captureEditFormState(); state.edit.tab=button.dataset.wsTab; render();
+        els.tabs.querySelector('[aria-selected=true]')?.focus({preventScroll:true});
+        if (els.status) els.form.parentElement.scrollTop = 0;
     });
     document.addEventListener('keydown',event=>{
         if (!active) return;
@@ -397,11 +466,12 @@
             const select = els.modal.querySelector('.enterprise-select-trigger[aria-expanded="true"]');
             if (select) select.click();
             else close();
-        } else if (event.target.matches('[data-ws-tab]') && ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+        } else if (!state.edit.saving && event.target.matches('[data-ws-tab]') && ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
             event.preventDefault();
             const current = tabs.indexOf(state.edit.tab);
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
             captureEditFormState(); state.edit.tab=tabs[next]; render();
+            if (els.status) els.form.parentElement.scrollTop = 0;
             els.tabs.querySelector(`[data-ws-tab="${state.edit.tab}"]`)?.focus();
         } else if (event.key === 'Tab') {
             const controls=[...els.modal.querySelectorAll('button:not(:disabled),input:not([type=hidden]):not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')].filter(visible);
