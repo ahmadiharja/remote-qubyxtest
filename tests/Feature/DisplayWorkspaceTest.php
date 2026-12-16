@@ -115,6 +115,26 @@ final class DisplayWorkspaceTest extends TestCase
         return app(DisplayWorkspace::class)->forDisplay(ScopeAccess::fromRequest(request()), 4, $tab);
     }
 
+    public function test_map_startup_is_only_installed_before_perfectlum_detail_controls(): void
+    {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        foreach (['display', 'workstation'] as $type) {
+            $route = app('router')->getRoutes()->getByName("lum.$type.show");
+            request()->setRouteResolver(fn () => $route);
+            $render = fn () => $type === 'display'
+                ? app(DisplayWorkspaceController::class)->show(request(), 4, app(DisplayWorkspace::class))->getContent()
+                : app(WorkstationWorkspaceController::class)->show(request(), 3, app(WorkstationWorkspace::class))->getContent();
+            request()->session()->put('platform', 'perfectlum');
+            $html = $render();
+            $this->assertStringContainsString('window.takePendingLumMap =', $html);
+            $this->assertStringContainsString('data-pl-map="'.$type.'"', $html);
+            $this->assertLessThan(strpos($html, 'data-pl-map="'.$type.'"'), strpos($html, 'window.takePendingLumMap ='));
+            request()->session()->put('platform', 'perfectchroma');
+            $this->assertStringNotContainsString('window.takePendingLumMap =', $render());
+        }
+    }
+
     private function assertWorkspaceTabs(string $html, string $active, string $fourth): void
     {
         $document = new \DOMDocument();
