@@ -766,6 +766,10 @@ if (!window.notificationBell) {
                 }
 
                 if (item.url) {
+                    if (window.Perfectlum?.openDesktopLink) {
+                        this.close();
+                        return window.Perfectlum.openDesktopLink(item.url);
+                    }
                     if (!window.PerfectlumModalNavigation?.openUrl(item.url)) window.location.href = item.url;
                 }
             },
@@ -912,6 +916,7 @@ if (!window.globalWorkspaceSearch) {
                 }
 
                 if (item.url) {
+                    if (window.Perfectlum?.openDesktopLink) return window.Perfectlum.openDesktopLink(item.url);
                     if (!window.PerfectlumModalNavigation?.openUrl(item.url)) window.location.href = item.url;
                 }
             },

@@ -4,7 +4,6 @@
     padding:0 clamp(16px,2.25vw,40px) 30px!important;
     scroll-padding-top:var(--pl-sticky-height,180px);
 }
-.theme-lum #desktop-main-content.opacity-80:has(.pl-entity-detail) { opacity:1 }
 .lum-display-workspace.pl-entity-detail { max-width:1580px; width:100% }
 .pl-entity-detail .pl-entity-header { position:sticky; top:0; z-index:8; background:var(--pl-entity-surface,#f4f6f8) }
 .pl-entity-detail .pl-entity-body { isolation:isolate; padding-top:16px }

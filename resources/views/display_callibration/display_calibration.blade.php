@@ -2138,6 +2138,7 @@
     })();
 </script>
 
-@include('tasks.schedule_task_modal')
+{{-- PerfectLum keeps a single editor in the persistent shell footer. --}}
+@includeUnless(session('platform', 'perfectlum') === 'perfectlum', 'tasks.schedule_task_modal')
 @include('tasks.delete_task_confirm_modal')
 @include('common.navigations.footer')

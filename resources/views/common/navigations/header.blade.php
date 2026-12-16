@@ -74,6 +74,8 @@
     <style>[x-cloak] { display: none !important; }</style>
     <link rel="stylesheet" href="{{ asset('assets/desktop-refinements.css') }}?v=20261104-9">
 @if($currentPlatform === 'perfectlum')
+{{-- The desktop router owns page changes. Opt out of app.css document snapshots, including on reload. --}}
+<style data-lum-spa-navigation>@view-transition { navigation: none; }</style>
 <link rel="stylesheet" href="{{ Vite::asset('public/assets/lum-qa-status.css') }}">
 <script type="module" src="{{ Vite::asset('resources/js/lib/lum-report-preview.js') }}"></script>
 <link rel="stylesheet" href="{{ Vite::asset('resources/css/lum-report-preview.css') }}">

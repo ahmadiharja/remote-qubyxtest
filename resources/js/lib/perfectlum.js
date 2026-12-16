@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { Grid, html } from 'gridjs';
 import 'gridjs/dist/theme/mermaid.css';
+import { openDesktopLink, revealDesktopContent } from './lum-desktop-navigation';
 
 window.Alpine = Alpine;
 window.gridjs = { Grid, html };
@@ -1441,7 +1442,8 @@ function shouldHandleDesktopSpaUrl(url) {
     return shouldHandleDesktopUrl(url)
         && (
             desktopSpaRoutes.has(url.pathname)
-            || (document.body.classList.contains('theme-lum') && url.pathname.startsWith('/workstations/'))
+            || (document.body.classList.contains('theme-lum')
+                && (url.pathname.startsWith('/workstations/') || url.pathname === '/due-tasks' || url.pathname === '/search'))
             || desktopSpaRoutePrefixes.some((prefix) => url.pathname.startsWith(prefix))
         );
 }
@@ -1989,12 +1991,10 @@ function syncDesktopShell(doc) {
 function setDesktopLoadingState(isLoading) {
     const stage = document.getElementById('desktop-page-stage');
     const scrollArea = document.getElementById('desktop-scroll-area');
-    const content = document.getElementById('desktop-main-content');
     if (!stage || !scrollArea) {
         return;
     }
 
-    content?.classList.toggle('opacity-80', !!isLoading);
     scrollArea.classList.toggle('cursor-progress', !!isLoading);
     stage.setAttribute('aria-busy', isLoading ? 'true' : 'false');
 }
@@ -2183,6 +2183,7 @@ function bootDesktopShell() {
     let committedIndex = Number.isInteger(currentState.desktopShellIndex) ? currentState.desktopShellIndex : 0;
     let committedUrl = window.location.href;
     let restoringIndex = null;
+    let contentReveal = null;
     const scrollPositions = new Map();
     history.replaceState({ ...currentState, desktopShell: true, desktopShellIndex: committedIndex }, '', committedUrl);
 
@@ -2194,6 +2195,7 @@ function bootDesktopShell() {
     });
 
     const cancelPendingNavigation = () => {
+        contentReveal?.cancel();
         desktopNavigateInFlight?.stopSkeleton?.();
         desktopNavigateInFlight?.controller.abort();
         desktopNavigateInFlight = null;
@@ -2251,6 +2253,7 @@ function bootDesktopShell() {
             return;
         }
 
+        contentReveal?.cancel();
         desktopNavigateInFlight?.stopSkeleton?.();
         desktopNavigateInFlight?.controller.abort();
         const navigation = { href: target.href, controller: new AbortController() };
@@ -2294,6 +2297,7 @@ function bootDesktopShell() {
             navigation.stopSkeleton?.();
             closeDesktopGlobalActionMenu();
             cleanupDesktopPageRuntime();
+            if (!preserveScroll) window.closeTaskEditor?.();
             closeDesktopPersistentOverlays();
 
             if (window.Alpine?.destroyTree) window.Alpine.destroyTree(content);
@@ -2346,6 +2350,7 @@ function bootDesktopShell() {
             if (position || !scrollToDesktopFragment(resolvedUrl)) {
                 scrollArea.scrollTo({ top: position?.top || 0, left: position?.left || 0, behavior: 'auto' });
             }
+            contentReveal = revealDesktopContent(content, { preserveScroll, fromHistory });
         } catch (error) {
             if (!navigation.controller.signal.aborted) throw error;
         } finally {
@@ -2359,6 +2364,8 @@ function bootDesktopShell() {
     };
 
     window.PerfectlumDesktopNavigate = navigateDesktop;
+    // Programmatic links have no anchor click for the desktop router to intercept.
+    window.Perfectlum.openDesktopLink = href => openDesktopLink(href, navigateDesktop);
 
     document.addEventListener('click', (event) => {
         const link = event.target.closest('a[href]');
@@ -2391,7 +2398,7 @@ function bootDesktopShell() {
         event.preventDefault();
         const sameUrl = url.href === window.location.href;
         if (!desktopNavigateInFlight && restoringIndex === null) committedUrl = window.location.href;
-        if (sameUrl && url.href === committedUrl && link.closest('#desktop-top-header, #desktop-sidebar-shell')) {
+        if (sameUrl && url.href === committedUrl && link.closest('#desktop-top-header, #desktop-sidebar-shell, .pl-folder-tabs')) {
             // Selecting the current menu must not fall through to a full reload.
             cancelPendingNavigation();
             return;

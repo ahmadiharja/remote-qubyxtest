@@ -90,7 +90,8 @@
     </section>
 </div>
 
-@include('tasks.schedule_task_modal')
+{{-- PerfectLum keeps a single editor in the persistent shell footer. --}}
+@includeUnless(session('platform', 'perfectlum') === 'perfectlum', 'tasks.schedule_task_modal')
 
 
 <script>
@@ -434,7 +435,7 @@
             formData.append('_token', @json(csrf_token()));
             formData.append('id', el.value || '');
             const data = await Perfectlum.postForm(@json(url('fetch-groups')), formData);
-            if (!data.success) return;
+            if (!el.isConnected || !data.success) return;
 
             const wgField = document.getElementById('workgroups_field');
             const wsField = document.getElementById('workstations_field');
@@ -451,7 +452,7 @@
             formData.append('_token', @json(csrf_token()));
             formData.append('id', el.value || '');
             const data = await Perfectlum.postForm(@json(url('fetch-workstations')), formData);
-            if (!data.success) return;
+            if (!el.isConnected || !data.success) return;
 
             const wsField = document.getElementById('workstations_field');
             const displayField = document.getElementById('displays_field');
@@ -466,7 +467,7 @@
             formData.append('_token', @json(csrf_token()));
             formData.append('id', el.value || '');
             const data = await Perfectlum.postForm(@json(url('fetch-displays-checklist')), formData);
-            if (!data.success) return;
+            if (!el.isConnected || !data.success) return;
 
             const displayField = document.getElementById('displays_field');
             if (displayField) {
@@ -476,18 +477,27 @@
             refreshAllGrids();
         };
 
-        document.addEventListener('change', function (event) {
+        function onDisplayChange(event) {
             if (event.target.closest('#displays_field')) {
                 syncDisplayLabel();
                 refreshAllGrids();
             }
-        });
+        }
+        document.addEventListener('change', onDisplayChange);
 
         window.searchGrids = { displays: null, tasks: null, calibration: null };
         window.deleteSearchTask = deleteSearchTask;
         window.deleteSearchDisplay = deleteSearchDisplay;
         window.refreshSearchGrid = refreshSearchGrid;
         window.addEventListener('task-saved', refreshAllGrids);
+        window.dashboardPageCleanup = () => {
+            window.removeEventListener('task-saved', refreshAllGrids);
+            document.removeEventListener('change', onDisplayChange);
+            Object.values(window.searchGrids).forEach(grid => grid?.destroy?.());
+            delete window.deleteSearchTask;
+            delete window.deleteSearchDisplay;
+            delete window.refreshSearchGrid;
+        };
 
         function initializeSearch() {
             syncDisplayLabel();

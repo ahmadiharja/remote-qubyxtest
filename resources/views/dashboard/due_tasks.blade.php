@@ -24,7 +24,8 @@
     </section>
 </div>
 
-@include('tasks.schedule_task_modal')
+{{-- PerfectLum keeps a single editor in the persistent shell footer. --}}
+@includeUnless(session('platform', 'perfectlum') === 'perfectlum', 'tasks.schedule_task_modal')
 
 
 <script>
@@ -108,7 +109,7 @@
                 window.lucide?.createIcons();
             }catch(error){if(silent)throw error;if(seq===dueSeq)body.innerHTML=`<tr><td colspan="8">${escapeHtml(error.message||'Unable to load tasks.')}</td></tr>`;}
         }
-        window.RemoteRefresh?.register('due-tasks',{root:'#due-table-body',clock:true,refresh:()=>loadDueTasks(true)});
+        const unregisterDueTasks = window.RemoteRefresh?.register('due-tasks',{root:'#due-table-body',clock:true,refresh:()=>loadDueTasks(true)});
 
         function initDueTasksGrid() {
             if(!document.getElementById('due-table-body'))return;
@@ -131,6 +132,13 @@
 
         window.deleteDueTask = deleteDueTask;
         window.addEventListener('task-saved', reloadDueTasksGrid);
+        window.dashboardPageCleanup = () => {
+            ++dueSeq;
+            clearTimeout(dueTimer);
+            unregisterDueTasks?.();
+            window.removeEventListener('task-saved', reloadDueTasksGrid);
+            delete window.deleteDueTask;
+        };
         document.readyState === 'loading'
             ? document.addEventListener('DOMContentLoaded', initDueTasksGrid)
             : initDueTasksGrid();
