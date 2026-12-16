@@ -55,6 +55,10 @@ jobs:
           node-version: '22'
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Test the staging transport and PerfectLum UI
+        run: |
+          bash tests/Deployment/staging-connection.sh
+          node --test tests/JavaScript/*.test.js
       - name: Build web assets
         run: |
           npm ci
@@ -92,10 +96,12 @@ jobs:
     runs-on: ubuntu-24.04
     environment: staging
     timeout-minutes: 20
-    concurrency:
+    outputs:
+      retry_connection: ${{ steps.deliver.outputs.retry_connection }}
+    concurrency: &staging-lock
       group: remoteqa-staging
       cancel-in-progress: false
-    steps:
+    steps: &staging-delivery
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
@@ -103,16 +109,27 @@ jobs:
         with:
           name: remoteqa-release
       - name: Deploy the tested main commit
+        id: deliver
         env:
           GH_TOKEN: ${{ github.token }}
           STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          ALLOW_FRESH_RUNNER: ${{ github.job == 'deploy' }}
         run: |
           latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           if [[ "$latest" != "$GITHUB_SHA" ]]; then
             echo 'A newer main commit supersedes this build.'
             exit 0
           fi
-          bash deploy/staging/connect.sh deploy "$GITHUB_SHA" < remoteqa-release.tar.gz
+          bash deploy/staging/deliver.sh
+
+  deploy_retry:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.deploy.outputs.retry_connection == 'true'
+    needs: deploy
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 20
+    concurrency: *staging-lock
+    steps: *staging-delivery
 
   rollback:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.operation == 'rollback'
