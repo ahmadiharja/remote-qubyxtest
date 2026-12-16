@@ -1688,7 +1688,9 @@ function closeDesktopPersistentOverlays() {
     if (hierarchy?.isOpen && typeof hierarchy.close === 'function') {
         hierarchy.close();
     }
-    if (hierarchy) {
+    if (typeof hierarchy?.closeDisplayStructureMap === 'function') {
+        hierarchy.closeDisplayStructureMap();
+    } else if (hierarchy) {
         hierarchy.displayStructureMapOpen = false;
         hierarchy.workgroupStructureMapOpen = false;
         hierarchy.workstationStructureMapOpen = false;

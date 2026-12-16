@@ -43,6 +43,9 @@
                             <i data-lucide="sliders-horizontal"></i>{{ __('Configure') }}
                         </a>
                     @endif
+                    <button type="button" class="ld-btn" data-pl-map="workstation" aria-haspopup="dialog" title="{{ __('Open structure map') }}">
+                        <i data-lucide="workflow" aria-hidden="true"></i>{{ __('Map') }}
+                    </button>
                     <a class="ld-btn" href="{{ $reportsUrl }}">{{ __('Reports') }} <i data-lucide="files"></i></a>
                 </div>
                 @if($canSchedule && !$previewScreens)

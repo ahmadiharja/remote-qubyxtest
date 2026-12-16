@@ -64,7 +64,12 @@
         const checks=sections.flatMap(section=>[...(section.scores || []).map(score=>score.statusTone),...(section.questions || []).map(question=>question.tone)]);
         const failed=checks.filter(value=>value==='danger').length, passed=checks.filter(value=>value==='success').length;
         const resolution=payload.syncResolution;
-        return `<div class="rr-report">
+        const preview = document.body.classList.contains('theme-lum')
+            ? window.PerfectlumReportPreview?.build(sections, graphHtml, text, displayTitle)
+            : null;
+        const overview = preview ? sections.filter(section => section.scores?.length || section.questions?.length || section.comment)
+            .map(section => ({...section, graphs:[]})) : sections;
+        return `<div class="rr-report${preview ? ' rr-with-preview' : ''}">
             <div class="rr-titlebar">
                 <div>
                     <h3 class="rr-title">${text(payload.name)}</h3>
@@ -72,7 +77,8 @@
                 </div>
                 <span class="rr-result rr-tone-${tone(payload.resultTone)}">${text(payload.resultLabel)}</span>
             </div>
-            <div class="rr-layout">
+            ${preview?.header || ''}
+            <div class="rr-layout" ${preview?.overviewAttributes || ''}>
                 <section class="rr-summary">
                     <div class="rr-display-heading">
                         <img src="{{ asset('images/modal-consistency/report-display.svg') }}" alt="">
@@ -86,9 +92,10 @@
                 <div class="rr-sections">
                     ${resolution && resolution.method!=='exact'?`<aside class="rr-resolution">${text(resolution.method)}${resolution.confidence?` · ${text(resolution.confidence)}`:''}${resolution.notes?`<br>${text(resolution.notes)}`:''}${resolution.requestedClientId?`<br>Client display id: ${text(resolution.requestedClientId)}`:''}</aside>`:''}
                     ${checks.length?`<div class="rr-checks"><span>${passed} passed · ${failed} failed${checks.length-failed-passed?` · ${checks.length-failed-passed} unscored`:''}</span><label><input type="checkbox" data-failed-checks-only ${failed?'':'disabled'}>Failed only</label></div>`:''}
-                    ${sections.length?sections.map(sectionHtml).join(''):`<p>${text(labels.empty)}</p>`}
+                    ${overview.length?overview.map(sectionHtml).join(''):preview ? '' :`<p>${text(labels.empty)}</p>`}
                 </div>
             </div>
+            ${preview?.panels || ''}
         </div>`;
     }
     document.addEventListener('change',event=> {

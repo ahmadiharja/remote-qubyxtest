@@ -1,4 +1,4 @@
-<div class="dd-layout" :data-display-tab="activeDisplayTab">
+<div class="dd-layout" :class="{'dd-settings-only': displaySettingsOnly}" :data-display-tab="activeDisplayTab">
     <header class="dd-header">
         <div class="dd-header-top">
         <div class="dd-identity"><img class="dd-symbol" src="{{ asset('images/display-details/display-monitor-glass.webp') }}" width="50.689" height="41.215" alt=""><div>
@@ -6,20 +6,26 @@
             <h2 :title="displayDetail?.name || ''" x-text="[displayDetail?.manufacturer,displayDetail?.model].filter(v=>v && v!=='-').join(' ') || displayDetail?.name || @js(__('Loading display…'))"></h2>
         </div></div>
         <div class="dd-header-actions">
-            <button x-show="activeDisplayTab==='settings'" type="button" class="dd-map" @click="openDisplayStructureMap()" title="{{ __('Open structure map') }}"><i data-lucide="workflow" aria-hidden="true"></i>{{ __('Map') }}</button>
+            <template x-if="!displaySettingsOnly">
+                <button x-show="activeDisplayTab==='settings'" type="button" class="dd-map" @click="openDisplayStructureMap()" title="{{ __('Open structure map') }}"><i data-lucide="workflow" aria-hidden="true"></i>{{ __('Map') }}</button>
+            </template>
             <button type="button" class="dd-close" @click="close()" aria-label="{{ __('Close') }}"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         </div>
-        <nav class="dd-tabs" aria-label="{{ __('Display detail sections') }}">
-            <button type="button" @click="setDisplayTab('overview')" :aria-pressed="activeDisplayTab==='overview'">{{ __('Overview') }}</button>
-            <button type="button" @click="setDisplayTab('history')" :aria-pressed="activeDisplayTab==='history'">{{ __('History') }}</button>
-            <button type="button" @click="setDisplayTab('settings')" :aria-pressed="activeDisplayTab==='settings'">{{ __('Settings') }}</button>
-        </nav>
+        <template x-if="!displaySettingsOnly">
+            <nav class="dd-tabs" aria-label="{{ __('Display detail sections') }}">
+                <button type="button" @click="setDisplayTab('overview')" :aria-pressed="activeDisplayTab==='overview'">{{ __('Overview') }}</button>
+                <button type="button" @click="setDisplayTab('history')" :aria-pressed="activeDisplayTab==='history'">{{ __('History') }}</button>
+                <button type="button" @click="setDisplayTab('settings')" :aria-pressed="activeDisplayTab==='settings'">{{ __('Settings') }}</button>
+            </nav>
+        </template>
     </header>
     <div data-pl-skeleton="detail" role="status" aria-label="{{ __('Loading display…') }}" x-show="displayLoading" x-cloak class="dd-message">{{ __('Loading display…') }}</div>
     <div x-show="!displayLoading && displayError" class="dd-message" role="alert" x-text="displayError"></div>
     <template x-if="!displayLoading && !displayError && displayDetail">
         <div class="dd-body">
+            {{-- A direct settings request should never mount the old detail charts or navigation. --}}
+            <template x-if="!displaySettingsOnly">
             <div x-show="activeDisplayTab==='overview'" class="dd-columns dd-overview">
                 <aside class="dd-rail">
                     <p x-show="displayDetail.exclude" class="dd-message">{{ __('Excluded from testing and calibration') }}</p>
@@ -63,6 +69,8 @@
                     </section>
                 </div>
             </div>
+            </template>
+            <template x-if="!displaySettingsOnly">
             <div x-show="activeDisplayTab==='history'" class="dd-history">
                 <div class="dd-history-range"><div><h3>{{ __('History Range') }}</h3><p>{{ __('Applies to results, recent runs, measurement trends and daily display usage.') }}</p></div>@include('common.modals.partials.display-detail-periods')</div>
                 <div class="dd-columns">
@@ -100,6 +108,7 @@
                     </div>
                 </div>
             </div>
+            </template>
             <div x-show="activeDisplayTab==='settings'" class="dd-settings hierarchy-display-scroll">
                 @include('common.modals.partials.display-detail-settings')
             </div>

@@ -71,6 +71,21 @@ body.theme-lum #desktop-main-content .lum-display-workspace.pl-entity-detail .ld
 .lum-display-workspace.pl-entity-detail .ld-badge > svg { width:14px; height:14px }
 .lum-display-workspace.pl-entity-detail .ld-identity > .ld-actions { gap:9px 14px }
 .lum-display-workspace.pl-entity-detail .ld-group { display:inline-flex; max-width:100% }
+.lum-display-workspace.pl-entity-detail .ld-group .ld-btn { flex-wrap:nowrap }
+.lum-display-workspace.pl-entity-detail [data-pl-map][aria-busy=true] { cursor:progress; background:#eff7ff }
+.lum-display-workspace.pl-entity-detail [data-pl-map][aria-busy=true] svg { display:none }
+.lum-display-workspace.pl-entity-detail [data-pl-map][aria-busy=true]::before {
+    content:'';
+    width:16px;
+    height:16px;
+    border:2px solid #c7d9e4;
+    border-top-color:var(--blue);
+    border-radius:50%;
+}
+@media (prefers-reduced-motion:no-preference) {
+    .lum-display-workspace.pl-entity-detail [data-pl-map][aria-busy=true]::before { animation:pl-map-busy .7s linear infinite }
+    @keyframes pl-map-busy { to { transform:rotate(360deg) } }
+}
 .lum-display-workspace.pl-entity-detail .ld-btn {
     min-height:36px;
     padding:7px 12px;
@@ -175,6 +190,10 @@ body.theme-lum #desktop-main-content .lum-display-workspace .ld-health h2 {
     .ld-reading { flex-direction:column; align-items:flex-start; gap:4px }
     .ld-reading > div:last-child { text-align:left }
 }
+@container lum-detail (max-width:1160px) {
+    .lum-display-workspace.pl-entity-detail .ld-identity > .ld-actions { gap:8px }
+    .lum-display-workspace.pl-entity-detail .ld-identity .ld-btn { padding-inline:9px; gap:6px }
+}
 @container lum-detail (max-width:1060px) {
     .lum-display-workspace.pl-entity-detail[data-display-id] .ld-identity { gap:10px 15px }
     .lum-display-workspace.pl-entity-detail[data-display-id] .ld-identity > .ld-actions { grid-column:2 / -1 }
@@ -201,4 +220,8 @@ body.theme-lum #desktop-main-content .lum-display-workspace .ld-health h2 {
     .lum-display-workspace.pl-entity-detail[data-display-id] .ld-identity { grid-template-columns:minmax(0,1fr) }
     .lum-display-workspace.pl-entity-detail[data-display-id] .ld-identity .pl-monitor { display:none }
     .lum-display-workspace.pl-entity-detail .ld-group .ld-btn { font-size:12px; padding:6px 9px }
+}
+@container lum-detail (max-width:315px) {
+    .lum-display-workspace.pl-entity-detail .ld-identity .ld-group .ld-btn { padding-inline:7px }
+    .lum-display-workspace.pl-entity-detail .ld-identity .ld-group .ld-btn svg { display:none }
 }

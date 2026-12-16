@@ -61,6 +61,9 @@ body :is([data-hierarchy-modal-root],[data-workstation-editor]) .dd-layout .dd-s
  .dd-header-actions .dd-map { width:27px; padding:5px; font-size:0; gap:0; }
  .dd-layout[data-display-tab=settings] .dd-identity { max-width:calc(100% - 70px); }
 }
+.theme-lum .dd-settings-only .dd-header { height:auto; padding:15px 16px 14px; border-bottom:1px solid #d7e2ef }
+.theme-lum .dd-settings-only .dd-header-top { align-items:center }
+.theme-lum .dd-settings-only .dd-identity { max-width:calc(100% - 43px) }
 .theme-lum .dd-layout .dd-identity > div { width:auto; flex:1 }
 .theme-lum .dd-layout .dd-identity h2 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .theme-lum .dd-settings { overscroll-behavior:contain; scrollbar-width:thin }

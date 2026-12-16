@@ -437,12 +437,12 @@ public function print_preview(Request $request, $id)
                         'name' => $line['name'] ?? '',
                         'color' => $line['color'] ?? '#0ea5e9',
                         'type' => $line['type'] ?? 'line',
-                        'points' => collect($line['points'] ?? [])->map(function ($point) {
-                            return [
-                                'x' => (float) ($point['x'] ?? 0),
-                                'y' => (float) ($point['y'] ?? 0),
-                            ];
-                        })->values(),
+                        // Missing readings must not appear as measured zeros.
+                        'points' => collect($line['points'] ?? [])
+                            ->filter(fn ($point) => is_numeric($point['x'] ?? null) && is_finite((float) $point['x'])
+                                && is_numeric($point['y'] ?? null) && is_finite((float) $point['y']))
+                            ->map(fn ($point) => ['x' => (float) $point['x'], 'y' => (float) $point['y']])
+                            ->values(),
                     ];
                 })->values();
 
@@ -454,19 +454,20 @@ public function print_preview(Request $request, $id)
                         : null,
                     'chart' => in_array($type, ['line', 'hist', 'chhist'], true) && $lines->isNotEmpty(),
                     'lines' => $lines,
-                    'horizontals' => collect($graph['horizontals'] ?? [])->map(function ($horizontal) {
-                        return [
+                    'horizontals' => collect($graph['horizontals'] ?? [])
+                        ->filter(fn ($horizontal) => is_numeric($horizontal['level'] ?? null) && is_finite((float) $horizontal['level']))
+                        ->map(fn ($horizontal) => [
                             'color' => $horizontal['color'] ?? '#ef4444',
-                            'level' => (float) ($horizontal['level'] ?? 0),
-                        ];
-                    })->values(),
+                            'level' => (float) $horizontal['level'],
+                        ])->values(),
                     'xMin' => $lines->flatMap(fn($line) => $line['points'])->min('x') ?? 0,
                     'xMax' => $lines->flatMap(fn($line) => $line['points'])->max('x') ?? 100,
                     'yMin' => isset($graph['ymin']) ? (float) $graph['ymin'] : ($lines->flatMap(fn($line) => $line['points'])->min('y') ?? 0),
                     'yMax' => isset($graph['ymax']) ? (float) $graph['ymax'] : ($lines->flatMap(fn($line) => $line['points'])->max('y') ?? 100),
                 ];
 
-                $normalizedGraph['svg'] = $type === 'spect' ? null : $this->renderHistoryGraphSvg($normalizedGraph);
+                $normalizedGraph['svg'] = $type === 'spect' || !$lines->contains(fn ($line) => $line['points']->isNotEmpty())
+                    ? null : $this->renderHistoryGraphSvg($normalizedGraph);
 
                 return $normalizedGraph;
             })->values();
