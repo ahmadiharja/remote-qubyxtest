@@ -1998,7 +1998,7 @@
                 bindPatternPreview(form);
                 enhanceMobileSelects(form);
                 // Keep the floating picker attached to its field while the form scrolls independently.
-                ['.schedule-task-main', '.task-creation-layout'].forEach((selector) => {
+                ['.schedule-task-main', '.task-creation-layout', '.task-creation-body'].forEach((selector) => {
                     const scroller = form.querySelector(selector);
                     scroller?.addEventListener('scroll', () => {
                         if (!mobilePickerOverlay?.classList.contains('is-desktop') || !mobilePickerOverlay.classList.contains('is-open') || !activeSelectTrigger) return;

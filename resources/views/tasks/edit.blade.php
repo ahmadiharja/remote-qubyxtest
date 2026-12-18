@@ -149,6 +149,7 @@
         @endforeach
     @endif
 
+    <div class="task-creation-body contents">
     @if($isCalibrationGroup)
         <div class="manual-calibration-task-strip">
             <section class="task-creation-fieldset manual-task-types-section" aria-labelledby="task-creation-type-label">
@@ -450,6 +451,7 @@
             </div>
             <div class="schedule-preview sr-only" role="status" aria-live="polite"><p id="schedule-preview-text">{{ __('Choose a schedule type to see when this task will run.') }}</p></div>
         </aside>
+    </div>
     </div>
 
     <div class="schedule-task-footer">
