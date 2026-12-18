@@ -179,4 +179,9 @@ body.theme-lum .history-export-dialog p {
     font-size:var(--type-body);
     line-height:var(--type-leading-body);
 }
+/* The compact desktop table stylesheet sets a fixed font on inline controls. */
+body.theme-lum[data-compact-desktop] #desktop-main-content #history-table-workspace .history-inline-panel .history-panel-action {
+    font-size:var(--type-small) !important;
+    line-height:var(--type-leading-compact) !important;
+}
 </style>

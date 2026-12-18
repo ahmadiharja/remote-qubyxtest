@@ -42,7 +42,7 @@ body.theme-lum #desktop-main-content .lum-display-workspace h1 {
 .ld-overview { display:grid; grid-template-columns:minmax(0,1.28fr) minmax(0,1fr); gap:18px; margin-bottom:18px }
 .ld-panel { min-width:0; background:#fff; border:1px solid var(--edge); border-radius:11px; box-shadow:0 2px 4px #0c274104; overflow:hidden }
 .lum-display-workspace .ld-panel-head { padding:16px 21px; min-height:57px }
-body.theme-lum #desktop-main-content .lum-display-workspace h2 { margin:0!important; font-size:17px!important; line-height:24px!important; font-weight:600!important; letter-spacing:-.25px; color:var(--ink) }
+body.theme-lum #desktop-main-content .lum-display-workspace h2:not(:where(.pl-task-drawer h2)) { margin:0!important; font-size:17px!important; line-height:24px!important; font-weight:600!important; letter-spacing:-.25px; color:var(--ink) }
 .ld-total { font-size:13px; color:var(--muted); margin-left:5px }
 .ld-legend { color:var(--muted); font-size:12px }
 .ld-legend span:first-child::before,.ld-pass { background:#18a181 }
