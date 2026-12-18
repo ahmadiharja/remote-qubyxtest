@@ -11,7 +11,10 @@
     color: #1d3044;
     background: white;
     border-radius: 12px;
-    font: 14px/1.45 'DM Sans Variable', sans-serif;
+    font-family: var(--font-sans);
+    font-size: var(--type-body);
+    font-weight: var(--type-weight-regular);
+    line-height: var(--type-leading-body);
     box-shadow: 0 18px 72px #071a3738;
     transform: translateY(6px);
     opacity: 0;
@@ -26,11 +29,33 @@
 }
 #task-information-dialog header > button { display: grid; place-items: center; padding: 0; height: 32px; width: 32px; flex-shrink: 0; }
 #task-information-dialog header > button img { width: 15px; height: 15px; }
-#task-information-dialog .sync-eyebrow { margin: 0 0 3px; color: var(--task-muted); }
-#task-information-dialog h2 { font-size: 23px; font-weight: 650; letter-spacing: -.02em; }
-#task-information-dialog [data-task-subtitle] { display: flex; align-items: center; gap: 7px; margin: 5px 0 0; }
+#task-information-dialog .sync-eyebrow {
+    margin: 0 0 3px;
+    color: var(--task-muted);
+    font-size: var(--type-caption);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-compact);
+    letter-spacing: .04em;
+}
+#task-information-dialog h2 {
+    font-size: var(--type-modal);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-heading);
+    letter-spacing: -.02em;
+}
+#task-information-dialog [data-task-subtitle] {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 5px 0 0;
+    font-size: var(--type-small);
+}
 #task-information-dialog [data-task-subtitle] img { width: 18px; }
-#task-information-dialog a { font-weight: 600; font-size: 13px; color: var(--task-accent); }
+#task-information-dialog a {
+    color: var(--task-accent);
+    font-size: var(--type-small);
+    font-weight: var(--type-weight-medium);
+}
 #task-information-dialog a:hover { text-decoration: underline; text-underline-offset: 3px; }
 #task-information-dialog .sync-drawer-body {
     padding: 0 26px;
@@ -43,28 +68,32 @@
     flex-wrap: wrap;
     gap: 6px 12px;
     margin: 0;
-    font-size: 15px;
-    font-weight: 650;
-    line-height: 22px;
+    font-size: var(--type-section);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-heading);
 }
 #task-information-dialog dl { margin: 0; }
-#task-information-dialog dt { font-size: 12.5px; color: var(--task-muted); }
-#task-information-dialog dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
-#task-information-dialog .sync-state { font-size: 12.5px; font-weight: 600; }
+#task-information-dialog dt { font-size: var(--type-small); color: var(--task-muted); }
+#task-information-dialog dd { margin: 0; font-weight: var(--type-weight-medium); font-variant-numeric: tabular-nums; }
+#task-information-dialog .sync-state {
+    font-size: var(--type-caption);
+    font-weight: var(--type-weight-medium);
+    line-height: var(--type-leading-compact);
+}
 #task-information-dialog .lum-run {
     display: grid;
     grid-template-columns: 1fr 1.35fr .9fr 1.15fr;
     gap: 16px;
     padding: 20px 0;
 }
-#task-information-dialog .lum-run dd { margin-top: 4px; font-weight: 600; font-size: 15px; line-height: 24px; }
+#task-information-dialog .lum-run dd { margin-top: 4px; font-weight: var(--type-weight-strong); }
 #task-information-dialog .lum-note {
     margin: 0 0 12px;
     padding: 9px 13px;
     border-left: 3px solid #3286a7;
     color: #34556c;
     background: #f1f7fa;
-    font-size: 13px;
+    font-size: var(--type-small);
 }
 #task-information-dialog .lum-report {
     display: flex;
@@ -76,7 +105,7 @@
     border: 1px solid #d0e5ed;
     border-radius: 8px;
 }
-#task-information-dialog .lum-report p { margin: 2px 0 0; font-size: 13px; color: #3d5a70; }
+#task-information-dialog .lum-report p { margin: 2px 0 0; font-size: var(--type-small); color: #3d5a70; }
 #task-information-dialog .lum-task-links { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: flex-end; }
 #task-information-dialog .lum-task-links a { white-space: nowrap; }
 #task-information-dialog [data-task-report] {
@@ -105,7 +134,12 @@
     gap: 10px;
     margin-top: 6px;
 }
-#task-information-dialog .lum-caption { margin: 8px 0 4px; color: var(--task-muted); font-size: 12.5px; }
+#task-information-dialog .lum-caption {
+    margin: 8px 0 4px;
+    color: var(--task-muted);
+    font-size: var(--type-caption);
+    line-height: var(--type-leading-compact);
+}
 #task-information-dialog .lum-task-location {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -114,8 +148,13 @@
     padding: 14px 0 18px;
 }
 #task-information-dialog footer { padding: 12px 26px; border-color: var(--task-border); background: #f8fafb; }
-#task-information-dialog footer > span { color: var(--task-muted); }
-#task-information-dialog footer button { font-weight: 500; }
+#task-information-dialog footer > span { color: var(--task-muted); font-size: var(--type-caption); }
+#task-information-dialog :is(footer, .sync-message) button {
+    font-size: var(--type-small);
+    font-weight: var(--type-weight-medium);
+    line-height: var(--type-leading-compact);
+}
+#task-information-dialog .sync-message { font-size: var(--type-body); }
 
 @media (min-width: 1024px) {
     body[data-compact-desktop] #task-information-dialog { zoom: 1.111111111; }
@@ -132,8 +171,6 @@
 @media (max-width: 590px) {
     #task-information-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
     #task-information-dialog header { padding-block: 13px; }
-    #task-information-dialog h2 { font-size: 19px; }
-    #task-information-dialog .lum-run dd { font-size: 13px; line-height: 20px; }
     #task-information-dialog .lum-report { align-items: flex-start; flex-direction: column; }
     #task-information-dialog .lum-task-links { justify-content: flex-start; }
     #task-information-dialog footer { flex-wrap: wrap; padding-block: 10px; }
@@ -161,8 +198,8 @@ body.theme-lum #desktop-main-content :is(.scheduler-table,.calibration-table) [d
 #task-information-dialog .lum-delivery { margin-top: 12px; }
 #task-information-dialog .lum-delivery summary {
     color: var(--task-accent);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--type-small);
+    font-weight: var(--type-weight-medium);
     cursor: pointer;
 }
 #task-information-dialog .lum-delivery summary:hover { text-decoration: underline; }

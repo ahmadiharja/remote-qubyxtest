@@ -1,3 +1,114 @@
+.theme-lum .rr-panel,
+.theme-lum .report-customizer-panel {
+    font-family: var(--font-sans);
+    font-size: var(--type-body);
+    line-height: var(--type-leading-body);
+}
+
+.theme-lum .rr-panel .rr-toolbar > div > p:first-child,
+.theme-lum .rr-panel .rr-toolbar > p:first-child {
+    font-size: var(--type-caption) !important;
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-compact) !important;
+    letter-spacing: .04em;
+}
+
+.theme-lum .rr-panel .rr-report {
+    font-size: var(--type-body);
+    line-height: var(--type-leading-body);
+}
+
+.theme-lum .rr-panel .rr-title {
+    font-size: var(--type-modal);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-heading);
+    letter-spacing: -.02em;
+}
+
+.theme-lum .rr-panel :is(.rr-display-heading, .rr-section > h4, .rr-plot h4),
+.theme-lum .report-customizer-panel legend {
+    font-size: var(--type-section);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-heading);
+}
+
+.theme-lum .rr-panel :is(.rr-titlebar p, .rr-context, .rr-checks, .rr-comment, .rr-resolution, .rr-facts > div) {
+    font-size: var(--type-small);
+    line-height: var(--type-leading-body);
+}
+
+.theme-lum .rr-panel .rr-result {
+    font-size: var(--type-small);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-compact);
+}
+
+/* The shared app table rules use !important. Keep both report tabs on the same roles. */
+.theme-lum .rr-panel .rr-report :is(.rr-table, .rr-readings) :is(th, td) {
+    font-size: var(--type-body) !important;
+    font-weight: var(--type-weight-regular) !important;
+    line-height: var(--type-leading-body) !important;
+    letter-spacing: normal !important;
+}
+
+.theme-lum .rr-panel .rr-report :is(.rr-table, .rr-readings) thead th {
+    font-size: var(--type-small) !important;
+    font-weight: var(--type-weight-strong) !important;
+    line-height: var(--type-leading-compact) !important;
+}
+
+.theme-lum .rr-panel .rr-report .rr-readings tbody th {
+    font-weight: var(--type-weight-medium) !important;
+}
+
+.theme-lum .rr-panel .rr-badge {
+    font-size: var(--type-caption);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-compact);
+}
+
+.theme-lum .rr-panel .rr-footer :is(a, button),
+.theme-lum .rr-panel .rr-summary .rr-open-display,
+.theme-lum .report-customizer-panel footer :is(a, button) {
+    font-family: inherit;
+    font-size: var(--type-small);
+    font-weight: var(--type-weight-medium);
+    line-height: var(--type-leading-compact);
+}
+
+.theme-lum .report-customizer-panel h2 {
+    font-size: var(--type-modal);
+    font-weight: var(--type-weight-strong);
+    line-height: var(--type-leading-heading);
+}
+
+.theme-lum .report-customizer-panel > header span,
+.theme-lum .report-customizer-panel .report-template-choice strong small,
+.theme-lum .report-customizer-panel .report-grid-options small {
+    font-size: var(--type-caption);
+    line-height: var(--type-leading-compact);
+}
+
+.theme-lum .report-customizer-panel :is(.report-template-choice strong + span, .report-custom-fields label, .report-custom-help) {
+    font-size: var(--type-small);
+    line-height: var(--type-leading-body);
+}
+
+.theme-lum .report-customizer-panel .report-custom-fields select {
+    font: inherit;
+}
+
+.theme-lum .report-customizer-panel .report-grid-options strong {
+    font-size: var(--type-body);
+    font-weight: var(--type-weight-strong);
+}
+
+.theme-lum .report-export-status {
+    font-family: var(--font-sans);
+    font-size: var(--type-small);
+    line-height: var(--type-leading-body);
+}
+
 .theme-lum .rr-with-preview {
     --report-accent:#006c9b;
     --report-rule:#dce6ee;
@@ -15,10 +126,10 @@
 }
 .rr-metrics > div {padding:0 18px;min-width:0}
 .rr-metrics > div + div {border-left:1px solid var(--report-rule)}
-.rr-metrics dt {font-size:12px;font-weight:500;line-height:18px;color:var(--report-muted)}
-.rr-metrics dd {font-variant-numeric:tabular-nums;margin:2px 0 0;font-size:22px;line-height:1.16;font-weight:600;letter-spacing:-.02em;color:#112e47}
+.rr-metrics dt {font-size:var(--type-caption);font-weight:var(--type-weight-medium);line-height:var(--type-leading-body);color:var(--report-muted)}
+.rr-metrics dd {font-variant-numeric:tabular-nums;margin:2px 0 0;font-size:var(--type-modal);line-height:var(--type-leading-heading);font-weight:var(--type-weight-strong);letter-spacing:-.02em;color:#112e47}
 .rr-metrics dd.rr-metric-failed {color:#ad1a36}
-.rr-metrics dd small {font-size:14px;letter-spacing:0;font-weight:500}
+.rr-metrics dd small {font-size:var(--type-small);letter-spacing:0;font-weight:var(--type-weight-medium)}
 .rr-switch {
     position:sticky;
     top:0;
@@ -41,46 +152,46 @@
     background:transparent;
     color:var(--report-muted);
     font:inherit;
-    font-size:14px;
-    font-weight:500;
+    font-size:var(--type-small);
+    font-weight:var(--type-weight-medium);
+    line-height:var(--type-leading-compact);
     border-radius:0;
     border:0;
     border-bottom:3px solid transparent;
     cursor:pointer;
 }
 .rr-switch [data-rr-tab]:hover {color:#005378}
-.rr-switch [data-rr-tab][aria-selected=true] {border-bottom-color:#0084ad;color:var(--report-accent);font-weight:600}
-.rr-switch [data-rr-tab] span {font-size:12px;font-variant-numeric:tabular-nums;line-height:18px;color:inherit}
+.rr-switch [data-rr-tab][aria-selected=true] {border-bottom-color:#0084ad;color:var(--report-accent);font-weight:var(--type-weight-strong)}
+.rr-switch [data-rr-tab] span {font-size:var(--type-caption);font-variant-numeric:tabular-nums;line-height:var(--type-leading-compact);color:inherit}
 .rr-panel .rr-switch [data-rr-tab]:focus-visible {outline-offset:-2px;border-radius:4px}
-.rr-source {color:var(--report-muted);font-size:13px;max-width:46%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.rr-source {color:var(--report-muted);font-size:var(--type-small);max-width:46%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .rr-with-preview [data-rr-view]:focus-visible,.rr-reading-wrap:focus-visible {outline:2px solid #0084ad;outline-offset:2px}
 .rr-plots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .rr-plots .rr-plot {border:1px solid var(--report-rule);border-radius:8px;overflow:hidden;background:white;min-width:0}
 .rr-plots .rr-plot header {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;padding:13px 15px 0;gap:4px 12px;overflow-wrap:anywhere}
-.rr-plots .rr-plot h4 {font-weight:600;font-size:15px;line-height:1.4;margin:0;color:#112e47}
-.rr-plot header small,.rr-plot header span {color:var(--report-muted);font-size:12px;font-weight:400;line-height:1.35}
+.rr-plots .rr-plot h4 {margin:0;color:#112e47}
+.rr-plot header small,.rr-plot header span {color:var(--report-muted);font-size:var(--type-caption);font-weight:var(--type-weight-regular);line-height:var(--type-leading-compact)}
 .rr-plot header small {margin-left:5px}
 .rr-plots .rr-plot .rr-graph {border:none;margin:0;padding:6px 10px 8px}
-.rr-plot .rr-ddl-graph text {fill:#546980;font-size:11px;font-variant-numeric:tabular-nums}
+.rr-plot .rr-ddl-graph text {fill:#546980;font-size:var(--type-caption);font-variant-numeric:tabular-nums}
 .rr-plot .rr-ddl-graph .rr-mark:hover {fill:#03466a}
-.rr-plot .rr-ddl-graph .rr-mark:hover text {fill:#03466a;font-weight:600}
+.rr-plot .rr-ddl-graph .rr-mark:hover text {fill:#03466a;font-weight:var(--type-weight-strong)}
 .rr-with-preview:has([data-rr-tab=overview][aria-selected=true]) .rr-source {visibility:hidden}
 .rr-plot .report-chart-canvas {height:clamp(188px,26vh,255px)}
 .rr-plots .rr-wide-plot {grid-column:1/-1}
 .rr-plots .rr-plot:only-child {grid-column:1/-1}
 .rr-plot:only-child .report-chart-canvas {height:clamp(240px,40vh,380px)}
 .rr-reading-wrap {border:1px solid var(--report-rule);border-radius:7px;overflow:auto;max-height:min(460px,calc(100dvh - 230px));min-height:125px}
-.rr-readings {width:100%;border-spacing:0;border-collapse:separate;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+.rr-readings {width:100%;border-spacing:0;border-collapse:separate;font-variant-numeric:tabular-nums}
 .rr-readings caption {position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:hidden}
 .rr-readings :is(td,th) {padding:9px 14px;text-align:right;white-space:nowrap;color:#162d46}
-.rr-readings th {font-weight:600}
 .rr-readings tbody th {text-align:left}
 .rr-readings :is(th,td):first-child {position:sticky;left:0;background:#f4f8fb;text-align:left}
 .rr-readings thead th {background:#f4f8fb;position:sticky;top:0;z-index:1;color:#445f78}
 .rr-readings thead th:first-child {z-index:2}
 .rr-readings tbody :is(td,th) {border-top:1px solid #e4edf3}
 .rr-readings tbody tr:hover :is(td,th) {background:#ecf7fc}
-.rr-reading-note {margin:10px 0 0;color:var(--report-muted);font-size:12px}
+.rr-reading-note {margin:10px 0 0;color:var(--report-muted);font-size:var(--type-caption)}
 @media(max-width:900px) {
     .rr-plots {grid-template-columns:1fr}
     .rr-source {display:none}
@@ -90,12 +201,10 @@
     .rr-with-preview .rr-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}
     .rr-metrics > div {padding:0 12px}
     .rr-metrics > div:nth-child(odd) {border-left:0}
-    .rr-metrics dd {font-size:18px}
     .rr-switch [role=tablist] {gap:12px}
-    .rr-switch [data-rr-tab] {padding:10px 0;font-size:13px}
+    .rr-switch [data-rr-tab] {padding:10px 0}
 }
 @media(max-width:400px) {
     .rr-switch [data-rr-tab] span {display:none}
     .rr-switch [role=tablist] {gap:10px}
-    .rr-switch [data-rr-tab] {font-size:12px}
 }

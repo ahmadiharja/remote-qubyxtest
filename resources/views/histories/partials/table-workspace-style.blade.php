@@ -138,4 +138,45 @@
     .history-heading-actions { gap:8px; }
     .history-heading-actions button { padding-inline:10px; }
 }
+
+/* Align report filters and export controls with the PerfectLum type scale. */
+body.theme-lum #history-table-workspace .history-inline-panel-head h2 {
+    font-size:var(--type-section);
+    font-weight:var(--type-weight-strong);
+    line-height:var(--type-leading-heading);
+}
+body.theme-lum #history-table-workspace .history-filter-section-head h3 {
+    font-size:var(--type-body) !important;
+    font-weight:var(--type-weight-strong);
+}
+body.theme-lum #history-table-workspace :is(.history-filter-option,.history-column-row label) {
+    font-size:var(--type-small);
+    line-height:var(--type-leading-compact);
+}
+body.theme-lum #history-table-workspace :is(
+    .history-filter-badge, .history-filter-display-meta, .history-filter-selection-summary,
+    .history-column-note, #history-columns-status
+),
+body.theme-lum #history-table-workspace .history-table td[data-history-column]::before {
+    font-size:var(--type-caption);
+    line-height:var(--type-leading-compact);
+}
+body.theme-lum .history-heading-actions button,
+body.theme-lum #history-table-workspace :is(
+    .history-tool-control, .history-panel-action, .history-row-actions :is(a,button)
+),
+body.theme-lum .history-export-dialog footer button {
+    font-size:var(--type-small);
+    font-weight:var(--type-weight-medium);
+    line-height:var(--type-leading-compact);
+}
+body.theme-lum .history-export-dialog h2 {
+    font-size:var(--type-modal);
+    font-weight:var(--type-weight-strong);
+    line-height:var(--type-leading-heading);
+}
+body.theme-lum .history-export-dialog p {
+    font-size:var(--type-body);
+    line-height:var(--type-leading-body);
+}
 </style>

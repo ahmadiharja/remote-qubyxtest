@@ -46,6 +46,7 @@
 .pl-entity-detail .pl-task-drawer {
     position:fixed; inset:0 0 0 auto; margin:0; padding:0; width:min(100%,480px); max-width:none; height:100dvh;
     max-height:none; border:0; background:#fff; color:#153149; box-shadow:-8px 0 36px #10293f20;
+    font-family:var(--font-sans); font-size:var(--type-body); line-height:var(--type-leading-body);
 }
 .pl-entity-detail .pl-task-drawer[open] { display:flex; flex-direction:column; animation:pl-task-in .18s ease-out }
 @media (min-width:1024px) {
@@ -55,33 +56,48 @@
 .pl-task-drawer::backdrop { background:rgb(12 36 55 / .3) }
 @keyframes pl-task-in { from { transform:translateX(22px); opacity:.25 } }
 .pl-task-drawer :is(header,footer) { display:flex; justify-content:space-between; align-items:center; padding:22px 24px; gap:12px }
-.pl-task-drawer header h2 { font-size:23px; line-height:1.25; font-weight:650; letter-spacing:-.025em }
-.pl-task-drawer header p { margin-top:4px; font-size:13px; overflow-wrap:anywhere; color:#516b80 }
+/* The drawer sits inside main content, whose generic section rule also matches h2. */
+.pl-task-drawer header h2 {
+    font-size:var(--type-modal)!important;
+    line-height:var(--type-leading-heading);
+    font-weight:var(--type-weight-strong);
+    letter-spacing:-.02em;
+}
+.pl-task-drawer header p { margin-top:4px; font-size:var(--type-small); overflow-wrap:anywhere; color:#516b80 }
 .pl-task-drawer [data-pl-close], .pl-task-drawer footer a {
     display:inline-flex; align-items:center; justify-content:center; min-height:36px; min-width:36px;
-    padding:0 10px; color:#075e95; gap:6px; border-radius:6px; font-weight:600;
+    padding:0 10px; color:#075e95; gap:6px; border-radius:6px;
+    font-size:var(--type-small); font-weight:var(--type-weight-medium); line-height:var(--type-leading-compact);
 }
 .pl-task-drawer [data-pl-close]:hover { background:#ebf4fa }
 .pl-task-drawer footer { border-top:1px solid #d7e4ee; padding:16px 22px }
 .pl-task-drawer footer a { color:white; background:#006ca7; padding:0 16px }
 .pl-task-drawer footer a:hover { background:#005788 }
 .pl-task-filters { display:flex; gap:5px; flex-wrap:wrap; padding:0 24px 16px; border-bottom:1px solid #d7e4ee }
-.pl-task-filters button { font-size:12px; font-weight:550; border-radius:16px; color:#405b71; background:#edf3f7; padding:7px 12px }
+.pl-task-filters button {
+    font-size:var(--type-caption); font-weight:var(--type-weight-medium); line-height:var(--type-leading-compact);
+    border-radius:16px; color:#405b71; background:#edf3f7; padding:7px 12px;
+}
 .pl-task-filters [aria-pressed=true] { color:#fff; background:#006ca7 }
 .pl-task-stream { flex:1; overflow:auto; overscroll-behavior:contain; padding:12px 10px }
 .pl-task-empty { color:#516b80; text-align:center; padding:48px 0 }
 .pl-task-stream li > button {
     display:grid; grid-template-columns:28% minmax(0,1fr) 16px; width:100%; align-items:center; text-align:left;
-    padding:0 12px; border-radius:8px; font-size:13px; color:#516b80;
+    padding:0 12px; border-radius:8px; font-size:var(--type-small); color:#516b80;
 }
 .pl-task-stream li > button:hover { background:#f3f8fb }
-.pl-task-time { align-self:start; padding:17px 16px 8px 0; font-variant-numeric:tabular-nums; font-size:12px }
-.pl-task-time strong { display:block; margin-top:3px; font-weight:550; color:#264761 }
+.pl-task-time {
+    align-self:start; padding:17px 16px 8px 0;
+    font-variant-numeric:tabular-nums; font-size:var(--type-caption); line-height:var(--type-leading-compact);
+}
+.pl-task-time strong { display:block; margin-top:3px; font-weight:var(--type-weight-medium); color:#264761 }
 .pl-task-title { position:relative; display:grid; gap:3px; justify-items:start; padding:16px 8px 16px 23px; overflow-wrap:anywhere }
 .pl-task-title:before { content:""; position:absolute; left:0; top:0; bottom:0; width:1px; background:#c9dce9 }
 .pl-task-title:after { content:""; position:absolute; left:-5px; top:21px; width:11px; height:11px; border-radius:50%; background:white; border:2px solid #1683bb }
-.pl-task-title strong { font-size:14px; color:#0c3049; font-weight:600 }
-.pl-task-title .ld-badge { margin-top:3px }
+.pl-task-title strong { font-size:var(--type-body); color:#0c3049; font-weight:var(--type-weight-strong) }
+.pl-task-title .ld-badge {
+    margin-top:3px; font-size:var(--type-caption); font-weight:var(--type-weight-medium); line-height:var(--type-leading-compact);
+}
 @media (max-width:800px) {
     .pl-entity-detail .pl-folder-tabs a { min-width:88px; font-size:12px; padding:0 14px }
     .theme-lum #desktop-scroll-area:has(.lum-display-workspace.pl-entity-detail) { padding-inline:12px!important }
