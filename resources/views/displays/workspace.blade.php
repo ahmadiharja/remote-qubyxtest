@@ -175,7 +175,7 @@
                     <table class="ld-adaptive" aria-label="{{ __('Display reports') }}">
                         <thead><tr>
                             <th>{{ __('Measurement') }}</th><th>{{ __('GSDF deviation') }}</th><th>{{ __('L max') }}</th>
-                            <th>{{ __('Result') }}</th><th><span class="sr-only">{{ __('Report') }}</span></th>
+                            <th>{{ __('Result') }}</th><th class="ld-report-cell">{{ __('Report') }}</th>
                         </tr></thead>
                         <tbody>
                         @foreach(($tab === 'overview' ? $history->take(4) : $history) as $row)
@@ -187,10 +187,9 @@
                                 <td data-label="{{ __('GSDF deviation') }}">{{ $row['gsdf'] ?? '—' }}</td>
                                 <td data-label="{{ __('L max') }}">{{ $row['lmax'] ?? '—' }}</td>
                                 <td data-label="{{ __('Result') }}">@include('displays.workspace-badge',['badge'=>$row['result']])</td>
-                                <td data-label="{{ __('Report') }}"><div class="ld-actions">
-                                    <a class="ld-link" href="{{ $reportUrl($row['id']) }}">{{ __('View report') }} <i data-lucide="arrow-up-right"></i></a>
-                                    <a class="ld-link" href="{{ url('histories/'.$row['id'].'/preview?download=1') }}" download aria-label="{{ __('Download PDF') }} · {{ $row['name'] }} · {{ $row['at'] }}"><i data-lucide="download"></i> PDF</a>
-                                </div></td>
+                                <td class="ld-report-cell" data-label="{{ __('Report') }}">
+                                    @include('displays.report-row-actions', ['historyId' => $row['id'], 'label' => $row['name'].' · '.$row['at']])
+                                </td>
                             </tr>
                         @endforeach
                         </tbody>

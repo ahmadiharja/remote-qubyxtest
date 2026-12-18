@@ -582,6 +582,8 @@
     const text = @json($historyText);
     const displayPage = @js(route('lum.display.show', ['id' => 'DISPLAY_ID']));
     const historyPreview = @js(url('histories/HISTORY_ID/preview'));
+    const historyUsesReportRowActions = @js(session('platform', 'perfectlum') === 'perfectlum');
+    const historyPdfIcon = @js(view('common.partials.report-pdf-icon')->render());
     @include('histories.partials.filter-script')
 
     const historiesTableState = {
@@ -1022,6 +1024,14 @@
             const id = Number(r.id);
             const label = Perfectlum.escapeHtml(r.name || '-');
             const url = historyPreview.replace('HISTORY_ID', id);
+            if (historyUsesReportRowActions) {
+                const viewLabel = Perfectlum.escapeHtml(@js(__('View report')));
+                const downloadLabel = Perfectlum.escapeHtml(@js(__('Download PDF')));
+                return `<div class="report-row-actions">
+                    <button type="button" class="report-row-view" data-history-summary-open="${id}" data-history-summary-name="${label}" aria-haspopup="dialog" aria-label="${viewLabel} · ${label}">${viewLabel}</button>
+                    <a class="report-row-pdf" href="${url}?download=1" data-report-download download aria-label="${downloadLabel} · ${label}" title="${downloadLabel}">${historyPdfIcon}</a>
+                </div>`;
+            }
             return `<div class="history-row-actions">
                 <button type="button" data-history-summary-open="${id}" data-history-summary-name="${label}" aria-haspopup="dialog" aria-label="View report for ${label}">{{ __('View report') }}</button>
                 <a href="${url}?download=1" data-report-download download aria-label="Download PDF for ${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> PDF</a>
