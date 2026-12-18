@@ -145,6 +145,97 @@ body #task-editor-panel .manual-task-form .manual-client-capability p{margin:6px
 .manual-pattern-dialog footer{padding:12px 20px;border-top:1px solid #d9e2eb;font-size:11px;line-height:1.4;color:#5f6f85}
 .manual-pattern-dialog button:focus-visible{outline:2px solid #00a6f4;outline-offset:2px}
 
+/* Keep the form actions outside the scrolling content, inside the form. */
+body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form {
+    overflow: hidden !important;
+}
+
+body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .task-creation-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .task-creation-layout {
+    flex: 1 1 0 !important;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch !important;
+    overflow: hidden !important;
+    padding-bottom: 0 !important;
+}
+
+body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .schedule-task-main {
+    min-height: 0;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 0 6px 14px 0 !important;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+}
+
+body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .task-creation-summary {
+    position: static !important;
+    max-height: 100%;
+    overflow-y: auto !important;
+    scrollbar-width: thin;
+}
+
+body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .schedule-task-footer {
+    position: static !important;
+    flex: none !important;
+    margin: 0 !important;
+    border-top: 1px solid #dce6ee !important;
+    background: #f6fafc !important;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+}
+
+body[data-surface="mobile"][data-pl-loading-product="perfectlum"] #task-editor-panel[data-manual-group] {
+    height: 86dvh !important;
+}
+
+/* The mobile shell uses a bottom sheet with one scroll region for both sections. */
+body[data-surface="mobile"][data-pl-loading-product="perfectlum"] #task-editor-panel[data-manual-group] > .task-creation-content {
+    overflow: hidden !important;
+    padding: 0 !important;
+}
+
+@media (max-width: 700px), (max-height: 480px) {
+    body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .task-creation-body {
+        overflow-y: auto;
+        scrollbar-width: thin;
+        overscroll-behavior: contain;
+        scroll-padding-block: 8px;
+    }
+
+    body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .task-creation-layout {
+        flex: none !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: auto auto;
+        align-content: start;
+        overflow: visible !important;
+        padding-bottom: 14px !important;
+    }
+
+    body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .schedule-task-main {
+        overflow: visible !important;
+        padding: 0 !important;
+    }
+
+    body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .task-creation-summary {
+        max-width: none !important;
+        max-height: none;
+        overflow: visible !important;
+    }
+
+    body:is(.theme-lum, [data-surface="mobile"][data-pl-loading-product="perfectlum"]) #task-editor-panel .manual-task-form .schedule-task-footer {
+        min-height: 0 !important;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom)) !important;
+    }
+}
+
 @media(min-width:1024px){body[data-compact-desktop] #task-editor-panel[data-manual-group],body[data-compact-desktop] .manual-pattern-dialog{zoom:1.111111111!important}}
 body #task-editor-panel[data-manual-group] .task-creation-header::before,body #task-editor-panel[data-manual-group] .task-creation-header::after,body #task-editor-panel[data-manual-group] .task-creation-summary-hero::before,body #task-editor-panel[data-manual-group] .task-creation-summary-hero::after{display:none!important}
 
