@@ -7,9 +7,12 @@
         </div>
     </div>
     @if($tasks->isNotEmpty())
+        @php($hasReports = $tasks->contains(fn ($task) => !empty($task['historyId'])))
         <div class="ld-scroll">
             <table class="ld-adaptive" aria-label="{{ __('Tasks & schedule') }}">
-                <thead><tr><th>{{ __('Task') }}</th><th>{{ __('Schedule') }}</th><th>{{ __('Status') }}</th><th>{{ __('Last execution') }}</th><th>{{ __('Next run') }}</th><th>{{ __('Measurement') }}</th></tr></thead>
+                <thead><tr><th>{{ __('Task') }}</th><th>{{ __('Schedule') }}</th><th>{{ __('Status') }}</th><th>{{ __('Last execution') }}</th><th>{{ __('Next run') }}</th><th>{{ __('Measurement') }}</th>
+                    @if($hasReports)<th class="ld-report-cell">{{ __('Report') }}</th>@endif
+                </tr></thead>
                 <tbody>
                 @foreach($tasks as $task)
                     <tr>
@@ -33,13 +36,12 @@
                             @else
                                 —
                             @endif
-                            @if($task['historyId'])
-                                <div class="ld-actions">
-                                    <a class="ld-link" href="{{ $reportUrl($task['historyId']) }}">{{ __('View report') }} <i data-lucide="arrow-up-right"></i></a>
-                                    <a class="ld-link" href="{{ url('histories/'.$task['historyId'].'/preview?download=1') }}" download aria-label="{{ __('Download PDF') }} · {{ $task['name'] }}">PDF</a>
-                                </div>
-                            @endif
                         </td>
+                        @if($hasReports)
+                            <td class="ld-report-cell" data-label="{{ __('Report') }}">@if($task['historyId'])
+                                @include('displays.report-row-actions', ['historyId' => $task['historyId'], 'label' => $task['name']])
+                            @endif</td>
+                        @endif
                     </tr>
                 @endforeach
                 </tbody>

@@ -11,6 +11,7 @@
 @import './app-typography.css';
 @import './display-settings-form.css';
 @import './table-pagination.css';
+@import './report-row-actions.css';
 
 @layer components {
     .alert-settings-tabs {
