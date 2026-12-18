@@ -19,7 +19,7 @@
                     @foreach($history as $row)
                         <tr>
                             <td data-label="{{ __('Measurement') }}">
-                                <strong>{{ $row['name'] }}</strong>
+                                <strong class="ld-test-name">{{ $row['name'] }}</strong>
                                 <small>{{ $row['at'] }}@if($row['regulation']) · {{ $row['regulation'] }}@endif</small>
                             </td>
                             <td data-label="{{ __('Display') }}"><a class="ld-link" href="{{ route('lum.display.show', $row['displayId']) }}">{{ $displayNames[$row['displayId']] }}</a></td>

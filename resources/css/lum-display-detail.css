@@ -100,10 +100,21 @@ body.theme-lum #desktop-main-content .lum-display-workspace.pl-entity-detail .ld
 .lum-display-workspace.pl-entity-detail .ld-group > .ld-btn:is(:hover,:focus-visible) { position:relative; z-index:1 }
 .lum-display-workspace.pl-entity-detail .ld-panel { border-radius:10px; box-shadow:none }
 .lum-display-workspace.pl-entity-detail .ld-panel-head { padding:16px 20px 12px; min-height:56px }
-.lum-display-workspace.pl-entity-detail .ld-link { font-size:13px; gap:6px }
+.lum-display-workspace.pl-entity-detail .ld-link { font-size:var(--type-small); gap:6px }
 .lum-display-workspace.pl-entity-detail .ld-link > svg { width:15px; height:15px }
-.lum-display-workspace.pl-entity-detail .ld-test-name { color:var(--ink) }
-.lum-display-workspace.pl-entity-detail .ld-test-name:hover { color:var(--blue) }
+.lum-display-workspace.pl-entity-detail .ld-test-name {
+    color:var(--ink);
+    font-size:var(--type-body);
+    font-weight:var(--type-weight-medium);
+    line-height:var(--type-leading-body);
+    overflow-wrap:anywhere;
+}
+.lum-display-workspace.pl-entity-detail a.ld-test-name:hover { color:var(--blue) }
+.lum-display-workspace.pl-entity-detail .ld-test-name + small {
+    font-size:var(--type-small);
+    line-height:var(--type-leading-compact);
+    font-variant-numeric:tabular-nums;
+}
 .lum-display-workspace.pl-entity-detail .ld-total { font-weight:400 }
 
 /* Display summary is independent of connectivity and individual QA results. */
