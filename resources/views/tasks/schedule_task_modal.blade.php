@@ -1,5 +1,9 @@
 @once
-    <link rel="stylesheet" href="{{ asset('assets/manual-task-panes.css') }}?v={{ file_exists(public_path('assets/manual-task-panes.css')) ? filemtime(public_path('assets/manual-task-panes.css')) : 1 }}">
+    @if(session('platform', 'perfectlum') === 'perfectlum')
+        <link rel="stylesheet" href="{{ Vite::asset('public/assets/manual-task-panes.css') }}">
+    @else
+        <link rel="stylesheet" href="{{ asset('assets/manual-task-panes.css') }}?v={{ @filemtime(public_path('assets/manual-task-panes.css')) ?: 1 }}">
+    @endif
     <div id="task-editor-overlay" class="fixed inset-0 hidden bg-slate-950/40" style="z-index: 2147483600;"></div>
     <div id="task-editor-panel" role="dialog" aria-modal="true" aria-labelledby="task-editor-title" class="task-creation-panel fixed hidden flex-col overflow-hidden bg-white shadow-2xl" style="z-index: 2147483610;">
         <div class="task-creation-header sticky top-0 z-10">

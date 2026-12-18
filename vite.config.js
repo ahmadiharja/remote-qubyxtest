@@ -13,6 +13,7 @@ export default defineConfig({
                 'public/assets/table-workspace.js',
                 'public/assets/table-editorial.js',
                 'public/assets/history-report-actions.js',
+                'public/assets/manual-task-panes.css',
                 'public/assets/modal-navigation.js',
                 'public/assets/workstation-editor.js',
                 'resources/css/lum-settings-drawer.css',
