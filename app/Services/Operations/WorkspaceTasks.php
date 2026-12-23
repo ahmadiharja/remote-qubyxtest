@@ -38,6 +38,7 @@ final class WorkspaceTasks
             $row->fac_id = $facilityId;
             $row->perfectlum = true; // Both callers restrict the parent workstation to PerfectLum.
         }
+        PerfectLumOnceStop::forRequest(request())?->markStopped($rows);
         $owners = $details ? $this->sources->forRows($rows) : [];
         foreach ($rows as $row) $row->fac_timezone = $sourceZone;
         $linked = $details ? PerfectLumRunReport::forTasks($rows, $owners) : [];

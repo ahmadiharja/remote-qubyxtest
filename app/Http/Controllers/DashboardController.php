@@ -2743,6 +2743,7 @@ class DashboardController extends Controller
         }
 
         TaskSyncPresentation::markPerfectLum($rows);
+        \App\Services\Operations\PerfectLumOnceStop::forRequest($request)?->markStopped($rows);
         $origins=$sources->forRows($rows);
         $reports = \App\Services\Operations\PerfectLumRunReport::forTasks($rows, $origins);
         $data = $rows->map(function($r) use($origins,$sources,$reports) {
@@ -2937,6 +2938,7 @@ class DashboardController extends Controller
 
         $canManage = $scope->canWrite();
         TaskSyncPresentation::markPerfectLum($rows);
+        \App\Services\Operations\PerfectLumOnceStop::forRequest($request)?->markStopped($rows);
         $sources = $canManage ? app(\App\Services\Operations\TaskScheduleSource::class)->forRows($rows) : [];
         $mode = app(\App\Services\Operations\FacilityQualityMode::class);
         $policyFacilities = $canManage && $mode->enabled()

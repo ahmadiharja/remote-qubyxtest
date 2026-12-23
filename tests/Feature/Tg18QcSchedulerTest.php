@@ -986,6 +986,146 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>$second->timestamp + 1, 'nextrun'=>0, 'status'=>1]);
     }
 
+    private function compactConformancePilot(): array
+    {
+        $rows = $this->deliverOemOnce([['2026-12-22 17:06','con'], ['2026-12-22 17:11','con'], ['2026-12-22 17:12','con']]);
+        DB::table('workstations')->where('id',111)->update(['app'=>'PerfectLum']);
+        config(['cache.default'=>'array','perfectlum.execution_pilot'=>[
+            'workstations'=>[111],
+            'compact_finish'=>['station'=>111,'display'=>1111,'operator'=>1,'first_task'=>1,'version'=>'4.1.7.b2612210_dev'],
+        ]]);
+        foreach ($rows as $id => $row) unset($rows[$id]['status']);
+        $at = \Carbon\CarbonImmutable::parse('2026-12-22 17:07:45','Europe/Stockholm');
+        Carbon::setTestNow($at->addSeconds(2)->utc());
+        $finish = ['lastrun'=>$at->timestamp+2,'nextrun'=>0]+$rows[1];
+        $report = $this->oemOnceReport($at,'con',7001,3);
+        $report['header']['elements']['Software Version'] = 'PerfectLum 4.1.7.b2612210_dev';
+        $this->sync('HISTORY',[$report]);
+        $this->assertDatabaseHas('native_history_task_links',['history_id'=>1,'task_id'=>null]);
+        $this->assertEmpty($this->sync('CALTASKS',['tasks'=>[$finish]])['tasks'] ?? []);
+        $this->assertDatabaseHas('native_history_task_links',['history_id'=>1,'task_id'=>1]);
+        $this->assertDatabaseHas('tasks',['id'=>1,'status'=>1,'lastrun'=>$at->timestamp+2,'nextrun'=>0]);
+        return [$rows,$at];
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function test_compact_pilot_repairs_proven_stop_on_first_upload_without_rearming_siblings(bool $historyFirst): void
+    {
+        [$rows,$first] = $this->compactConformancePilot();
+        $next = $first->addMinutes(8);
+        Carbon::setTestNow($next->addSeconds(2)->utc());
+        $history = $this->oemOnceReport($next);
+        $history['header']['elements']['Software Version'] = 'PerfectLum 4.1.7.b2612210_dev';
+        if ($historyFirst) $this->sync('HISTORY',[$history]);
+        $batch = ['tasks'=>[
+            ['lastrun'=>$next->timestamp,'nextrun'=>0]+$rows[1],
+            ['lastrun'=>$next->timestamp,'nextrun'=>0]+$rows[3],
+            ['lastrun'=>$next->timestamp+2,'nextrun'=>0]+$rows[2],
+        ]];
+        $stop = collect($this->sync('CALTASKS',$batch)['tasks'] ?? [])->sole();
+        $this->assertSame(7701,$stop['taskId']);
+        $this->assertArrayNotHasKey('serverTaskId',$stop);
+        $this->assertSame(1,$stop['status']);
+        $this->assertSame($first->timestamp+$first->offset+2,$stop['lastrun']);
+        $this->assertSame(0,$stop['nextrun']);
+        $this->assertTrue($stop['disabled']);
+        $this->sync('HISTORY',[$history]);
+        $this->assertEmpty($this->sync('CALTASKS',$batch)['tasks'] ?? []);
+        $this->sync('HISTORY',[$history]);
+        $this->assertEmpty($this->sync('CALTASKS',[])['tasks'] ?? []);
+        $this->assertDatabaseCount('histories',2);
+        $this->assertDatabaseCount('tasks',3);
+        foreach ([1=>$first,2=>$next] as $id=>$at) {
+            $this->assertDatabaseHas('native_history_task_links',['history_id'=>$id,'task_id'=>$id]);
+            $this->assertDatabaseHas('native_task_deliveries',['task_id'=>$id,'last_observed_lastrun'=>$at->timestamp+2]);
+            $this->assertDatabaseHas('tasks',['id'=>$id,'lastrun'=>$at->timestamp+2,'status'=>2-$id,'nextrun'=>0,'sync'=>1]);
+        }
+        $this->assertDatabaseHas('tasks',['id'=>3,'lastrun'=>0,'nextrun'=>$rows[3]['nextrun']]);
+    }
+
+    public function test_compact_pilot_does_not_credit_a_split_sibling_receipt_with_an_unchanged_reminder(): void
+    {
+        [$rows,$first] = $this->compactConformancePilot();
+        $next = $first->addMinutes(8);
+        Carbon::setTestNow($next->addSeconds(2)->utc());
+        $this->assertEmpty($this->sync('CALTASKS',['tasks'=>[['lastrun'=>$next->timestamp]+$rows[3]]])['tasks'] ?? []);
+        $this->assertDatabaseHas('tasks',['id'=>3,'lastrun'=>0,'nextrun'=>$rows[3]['nextrun']]);
+        $this->assertDatabaseHas('native_task_deliveries',['task_id'=>3,'execution_observed_at'=>null]);
+        $this->sync('CALTASKS',['tasks'=>[['lastrun'=>$next->timestamp+2,'nextrun'=>0]+$rows[2]]]);
+        $history = $this->oemOnceReport($next);
+        $history['header']['elements']['Software Version'] = 'PerfectLum 4.1.7.b2612210_dev';
+        $this->sync('HISTORY',[$history]);
+        $this->assertDatabaseHas('native_history_task_links',['history_id'=>2,'task_id'=>2]);
+        $this->assertDatabaseHas('tasks',['id'=>3,'lastrun'=>0,'nextrun'=>$rows[3]['nextrun']]);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['off'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['operator'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['wrong display'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['version'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['old task'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['Olorin'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['Chroma'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['duplicate'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['unlinked'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['ambiguous binding'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['pending edit'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['wrong outcome'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['full echo'])]
+    public function test_compact_pilot_cannot_send_unproven_corrections(string $kind): void
+    {
+        [$rows,$first] = $this->compactConformancePilot();
+        Carbon::setTestNow($first->addMinutes(8)->utc());
+        $echo = ['lastrun'=>now()->timestamp,'nextrun'=>0]+$rows[1];
+        if ($kind==='off') config(['perfectlum.execution_pilot'=>[]]);
+        if ($kind==='operator') config(['perfectlum.execution_pilot.compact_finish.operator'=>2]);
+        if ($kind==='wrong display') config(['perfectlum.execution_pilot.compact_finish.display'=>2111]);
+        if ($kind==='old task') config(['perfectlum.execution_pilot.compact_finish.first_task'=>2]);
+        if ($kind==='version') DB::table('workstation_preferences')->update(['value'=>'4.0']);
+        if ($kind==='Olorin') DB::table('workstations')->update(['app'=>'PerfectLum 4 for Olorin']);
+        if ($kind==='Chroma') DB::table('workstations')->update(['app'=>'PerfectChroma']);
+        if ($kind==='unlinked') DB::table('native_history_task_links')->update(['task_id'=>null]);
+        if ($kind==='ambiguous binding') DB::table('tasks')->where('id',2)->update(['client_id'=>7701]);
+        if ($kind==='wrong outcome') DB::table('histories')->update(['result'=>2]);
+        if ($kind==='pending edit') DB::table('tasks')->where('id',1)->update(['sync'=>0,'starttime'=>'19:00']);
+        if ($kind==='full echo') $echo['status']=0;
+        $incoming = $kind==='duplicate' ? [$echo,$echo] : [$echo];
+        $out = $this->sync('CALTASKS',['tasks'=>$incoming])['tasks'] ?? [];
+        if ($kind==='pending edit') {
+            $this->assertLessThanOrEqual(1,count($out));
+            if ($out) $this->assertSame('19:00',$out[0]['starttime']);
+        } else $this->assertEmpty($out);
+    }
+
+    public function test_compact_pilot_api_shows_stopped_execution_and_keeps_measurement_time_separate(): void
+    {
+        [$rows,$first] = $this->compactConformancePilot();
+        $this->dueTaskFixtures();
+        foreach ([1=>'17:06',2=>'17:11',3=>'17:12'] as $id=>$time) {
+            DB::table('tasks')->where('id',$id)->update(['starttime'=>$time]);
+        }
+        Schema::table('displays',fn (Blueprint $table) => $table->boolean('active')->default(1));
+        Schema::table('users',fn (Blueprint $table) => $table->string('timezone')->default('Europe/Stockholm'));
+        config(['perfectlum.calendar_pilot'=>['operators'=>[1],'workstations'=>[111]]]);
+        $request = $this->request([]);
+        $request->query->replace(['status_scope'=>'all','task_family'=>'caltasks','exclude_calibration'=>'0']);
+        $this->app->instance('request',$request);
+        $controller = new \App\Http\Controllers\DashboardController;
+        $scheduler = collect($controller->api_tasks($request)->getData(true)['data'])->keyBy('id');
+        $this->assertSame('Disabled',$scheduler[1]['enabledLabel']);
+        $this->assertSame('failed',$scheduler[1]['information']['current']['key']);
+        $this->assertSame('Enabled',$scheduler[2]['enabledLabel']);
+        $request->query->replace(['start'=>'2026-12-22','end'=>'2026-12-23']);
+        $events = collect((new \App\Http\Controllers\CalendarController)->events($request))->keyBy('id');
+        $data = $events['history_1']['data'];
+        $this->assertSame('Disabled',$data['disabled']);
+        $this->assertSame('Failed',$data['statusLabel']);
+        $this->assertSame($first->timestamp+2,$data['lastRunTs']);
+        $this->assertSame($first->timestamp,$data['historySummary']['performedAtTs']);
+        $this->assertDatabaseHas('tasks',['id'=>1,'disabled'=>0,'sync'=>1]);
+    }
+
     public function test_oem_once_wire_same_finish_on_an_independent_display_is_not_a_mirror(): void
     {
         DB::table('displays')->insert(['id'=>1112, 'workstation_id'=>111, 'client_id'=>7002]);
