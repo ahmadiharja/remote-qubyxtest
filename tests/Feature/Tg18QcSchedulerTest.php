@@ -1060,6 +1060,45 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertDatabaseHas('tasks',['id'=>3,'lastrun'=>0,'nextrun'=>$rows[3]['nextrun']]);
     }
 
+    public function test_compact_pilot_protects_only_acknowledged_never_run_stops_from_later_clocks(): void
+    {
+        [$rows,$first] = $this->compactConformancePilot();
+        DB::table('tasks')->where('id',3)->update(['disabled'=>1,'nextrun'=>0,'sync'=>0]);
+        $stop = collect($this->sync('CALTASKS',[])['tasks'])->sole();
+        $this->assertTrue($stop['disabled']);
+        $this->assertSame(7703,$stop['taskId']);
+        $ack = ['nextrun'=>0]+$rows[3];
+        $this->assertEmpty($this->sync('CALTASKS',['tasks'=>[$ack]])['tasks'] ?? []);
+        $next = $first->addMinutes(8);
+        Carbon::setTestNow($next->addSeconds(2)->utc());
+        $copy = ['lastrun'=>$next->timestamp]+$ack;
+        $pilot = \App\Services\Operations\PerfectLumOnceStop::forStation(Workstation::findOrFail(111));
+        $task = \App\Models\Task::findOrFail(3);
+        $this->assertTrue($pilot->pendingMirror($task,$copy));
+        foreach ([['displayId'=>7002],['taskId'=>7702],['serverTaskId'=>2],['status'=>0],['nextrun'=>10],
+            ['lastrun'=>'123x'],['disabled'=>false]] as $change) {
+            $this->assertFalse($pilot->pendingMirror($task,$change+$copy));
+        }
+        $receipt = DB::table('native_task_deliveries')->where('task_id',3);
+        $original = (array) $receipt->first();
+        foreach ([['observed_at'=>null],['execution_observed_at'=>now()],['last_observed_lastrun'=>1],
+            ['payload'=>json_encode(['taskId'=>7702]+$stop)],['payload'=>json_encode(['disabled'=>false]+$stop)]] as $change) {
+            $receipt->update($change);
+            $this->assertFalse($pilot->pendingMirror($task,$copy));
+            $receipt->update(array_intersect_key($original,$change));
+        }
+        $this->assertEmpty($this->sync('CALTASKS',['tasks'=>[$copy]])['tasks'] ?? []);
+        $this->sync('CALTASKS',['tasks'=>[['lastrun'=>$next->timestamp+2,'nextrun'=>0]+$rows[2]]]);
+        $report = $this->oemOnceReport($next);
+        $report['header']['elements']['Software Version'] = 'PerfectLum 4.1.7.b2612210_dev';
+        $this->sync('HISTORY',[$report]);
+        $this->sync('CALTASKS',['tasks'=>[$copy]]);
+        $this->assertDatabaseHas('native_history_task_links',['history_id'=>2,'task_id'=>2]);
+        $this->assertDatabaseHas('tasks',['id'=>2,'lastrun'=>$next->timestamp+2]);
+        $this->assertDatabaseHas('tasks',['id'=>3,'disabled'=>1,'lastrun'=>0,'nextrun'=>0,'sync'=>1]);
+        $this->assertDatabaseHas('native_task_deliveries',['task_id'=>3,'execution_observed_at'=>null,'last_observed_lastrun'=>0]);
+    }
+
     #[\PHPUnit\Framework\Attributes\TestWith(['off'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['operator'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['wrong display'])]
