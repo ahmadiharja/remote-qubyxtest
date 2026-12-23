@@ -2,6 +2,7 @@
 
 @php
     $canManageSchedulerDesktop = in_array(($role ?? session('role')), ['super', 'admin'], true);
+    $showCalibrationAction = session('platform', 'perfectlum') === 'perfectlum';
     $selectedDisplayId = (int) request('display_id', 0);
     $schedulerText = [
         'pleaseSelect' => __('Please select'),
@@ -36,6 +37,17 @@
 @endphp
 
 <style>
+    @media (min-width: 701px) {
+        #scheduler-create-shell .scheduler-with-calibration {
+            flex-wrap: wrap;
+        }
+        #scheduler-create-shell .scheduler-with-calibration .task-workflow-form {
+            flex-basis: 510px;
+        }
+        #scheduler-create-shell .scheduler-with-calibration .task-create-steps {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+        }
+    }
     #tasks-grid .gridjs-th {
         vertical-align: middle !important;
         height: 64px !important;
@@ -1308,11 +1320,11 @@
                     <div class="task-workflow-heading-copy">
                         <h2 class="text-lg font-bold tracking-tight text-slate-900">{{ __('Schedule tasks by hierarchy') }}</h2>
                     </div>
-                <div class="task-workflow-controls">
+                <div class="task-workflow-controls{{ $showCalibrationAction ? ' scheduler-with-calibration' : '' }}">
                     <div class="task-workflow-row">
                         @include('scheduler.partials.jobs_toolbar')
                     </div>
-                <form id="scheduler-create-form" class="task-workflow-form" onsubmit="event.preventDefault(); window.create_task(this)">
+                <form id="scheduler-create-form" class="task-workflow-form" onsubmit="event.preventDefault(); this.elements.manual_task_group.value = event.submitter?.value || 'scheduler'; window.create_task(this)">
                     @csrf
                     <input type="hidden" name="manual_task_group" value="scheduler">
                     <div class="task-create-steps grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,1.4fr)_minmax(260px,1.4fr)_minmax(160px,.8fr)]">
@@ -1413,12 +1425,19 @@
                             </div>
                         </div>
 
-                        <div class="flex items-end">
-                            <button type="submit" id="schedule-submit-btn" disabled
+                        <div class="flex items-end gap-2">
+                            <button type="submit" id="schedule-submit-btn" value="scheduler" disabled
                                 class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-sky-500 px-6 text-sm font-semibold text-white shadow-[0_16px_30px_rgba(14,165,233,0.24)] transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-white/80 disabled:shadow-none">
                                 <i data-lucide="plus" class="h-4 w-4"></i>
                                 {{ __('Add Schedule') }}
                             </button>
+                            @if($showCalibrationAction)
+                            <button type="submit" id="schedule-calibration-btn" value="calibration" disabled
+                                class="inline-flex items-center justify-center rounded-lg border border-sky-200 bg-white text-sky-700 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50">
+                                <i data-lucide="plus" class="h-4 w-4"></i>
+                                {{ __('Calibration') }}
+                            </button>
+                            @endif
                         </div>
                     </div>
                 </form>
@@ -2228,9 +2247,14 @@
             alpineData.settingsExpanded = false;
         }
 
+        function setScheduleSubmitDisabled(disabled) {
+            document.querySelectorAll('#scheduler-create-form button[type="submit"]').forEach(button => {
+                button.disabled = disabled;
+            });
+        }
+
         function updateScheduleSubmitState() {
-            const button = document.getElementById('schedule-submit-btn');
-            if (!button) return;
+            if (!document.getElementById('scheduler-create-form')) return;
             const facility = document.getElementById('schedule_facility_field')?.value || '';
             const workgroup = document.getElementById('schedule_workgroups_field')?.value || '';
             const workstation = document.getElementById('schedule_workstations_field')?.value || '';
@@ -2243,7 +2267,7 @@
                 const selectAll = field.querySelector('input[data-select-all="1"]');
                 hasDisplay = selected.length > 0 || (selectAll && selectAll.checked && regular.length > 0);
             }
-            button.disabled = !(facility && workgroup && workstation && hasDisplay);
+            setScheduleSubmitDisabled(!(facility && workgroup && workstation && hasDisplay));
         }
 
         function updateScheduleDisplaysLabel() {
@@ -3197,7 +3221,7 @@
                         const facilitySelect = document.getElementById('schedule_facility_field');
                         const workgroupSelect = document.getElementById('schedule_workgroups_field');
                         const workstationSelect = document.getElementById('schedule_workstations_field');
-                        document.getElementById('schedule-submit-btn').disabled = true;
+                        setScheduleSubmitDisabled(true);
                         document.getElementById('schedule_displays_dropdown').disabled = true;
                         document.getElementById('schedule-displays-options').replaceChildren();
                         document.getElementById('schedule_displays_label').textContent = @json(__('Loading displays...'));

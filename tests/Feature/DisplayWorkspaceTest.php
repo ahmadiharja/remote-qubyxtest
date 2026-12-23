@@ -155,6 +155,31 @@ final class DisplayWorkspaceTest extends TestCase
         }
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['perfectlum', 'caltasks', 'admin', ['scheduler', 'calibration']])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['perfectlum', 'caltasks', 'user', []])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['perfectlum', 'qatasks', 'admin', []])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['perfectchroma', 'caltasks', 'admin', ['scheduler']])]
+    public function test_scheduler_offers_separate_calibration_only_to_perfectlum_task_managers(
+        string $platform, string $family, string $role, array $expected
+    ): void {
+        $this->withoutVite();
+        config(['live_refresh.enabled' => false]);
+        request()->session()->put('platform', $platform);
+        request()->merge(['task_family' => $family]);
+        $html = view('scheduler.index', [
+            'title' => 'Scheduler', 'facilities' => collect(), 'role' => $role, 'user' => User::findOrFail(1),
+        ])->render();
+        $document = new \DOMDocument();
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $groups = [];
+        foreach ($xpath->query('//form[@id="scheduler-create-form"]//button[@type="submit"]') as $button) {
+            $this->assertTrue($button->hasAttribute('disabled'), 'Select a display first.');
+            $groups[] = $button->getAttribute('value');
+        }
+        $this->assertSame($expected, $groups);
+    }
+
     private function assertWorkspaceTabs(string $html, string $active, string $fourth): void
     {
         $document = new \DOMDocument();
