@@ -36,6 +36,7 @@ final class TaskInformationController extends Controller
         $row->perfectlum ??= true;
         $row->delivery_sent_at = $receipt?->last_sent_at;
         $row->delivery_observed_at = $receipt?->observed_at;
+        if (!$qa) \App\Services\Operations\PerfectLumOnceStop::forRequest($request)?->markStopped(collect([$row]));
         if ($qa) { $row->lastrun = $row->lastrundate; $row->nextrun = $row->nextdate; $row->status = $row->taskStatus; }
         $states = $presentation->states($row);
         $tz = $states['timezone'];

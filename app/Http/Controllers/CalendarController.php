@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\TaskSyncPresentation;
+use App\Services\Operations\PerfectLumOnceStop;
 use App\Support\PerfectLumClient;
 
 class CalendarController extends Controller
@@ -557,6 +558,7 @@ class CalendarController extends Controller
                 return $history->display && (int) $history->display->preference('exclude') === 0;
             });
 
+        $finishes = PerfectLumOnceStop::forRequest($request)?->calendarFinishes($historyItems) ?? [];
         foreach ($historyItems as $history) {
             $display = $history->display;
             $displayTimezone = $display->workstation->workgroup->facility->timezone ?: $timezone;
@@ -566,6 +568,8 @@ class CalendarController extends Controller
             }
             if ($history->time < $start || $history->time >= $end) continue;
             $historySummary = $this->buildHistorySummaryPayload($history, $displayTimezone);
+            $finish = $finishes[$history->id] ?? null;
+            $last = $finish ?? (int) $history->time;
             $locationBits = [
                 $display->workstation->workgroup->facility->name,
                 $display->workstation->workgroup->name,
@@ -594,18 +598,20 @@ class CalendarController extends Controller
                     'testpattern' => '',
                     'schtype' => 'Completed',
                     'startdate' => Carbon::createFromTimestampUTC((int) $history->time)->setTimezone($displayTimezone)->format('Y-m-d'),
-                    'lastrun' => $history->time,
+                    'lastrun' => $finish ?? $history->time,
                     'nextrun' => null,
-                    'disabled' => 'Enabled',
+                    'disabled' => $finish ? 'Disabled' : 'Enabled',
                     'status' => $historySummary['resultLabel'],
                     'taskid' => $history->id,
                     'isqa' => 1,
                     'eventKind' => 'completed',
                     'eventKindLabel' => 'Completed Task',
                     'scheduleLabel' => 'Completed',
-                    'lastRunTs' => (int) $history->time,
-                    'lastRunIso' => $this->formatAbsoluteIso((int) $history->time),
-                    'lastRunLabel' => $historySummary['performedAt'],
+                    'lastRunTs' => $last,
+                    'lastRunIso' => $this->formatAbsoluteIso($last),
+                    'lastRunLabel' => $finish
+                        ? Carbon::createFromTimestampUTC($finish)->setTimezone($displayTimezone)->format('d M Y H:i:s')
+                        : $historySummary['performedAt'],
                     'nextRunLabel' => 'Not scheduled',
                     'statusLabel' => $historySummary['resultLabel'],
                     'statusTone' => $historySummary['resultTone'],

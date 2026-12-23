@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\Task;
 use App\Models\ScheduleType;
 use App\Services\OnceExecutionGuard;
+use App\Services\Operations\PerfectLumOnceStop;
 use App\Models\TaskType;
 use App\Models\SettingsName;
 use App\Models\History;
@@ -1590,6 +1591,10 @@ class Synchronize extends Controller
         if ((int) $task->lastrun > $runTimestamp && !$sameReportedExecution) return;
         $scheduleType = (int) ($task->schtype ?? 0);
         $isOneShot = in_array($scheduleType, [ScheduleType::STARTUP, ScheduleType::ONCE], true);
+        // A report may precede its compact Finish. Leave it unassigned until
+        // the bound task's own timestamp is observed, even if only one row is due.
+        if ($guarded && !$link?->task_id && !$sameReportedExecution && $task->type === 'con'
+            && PerfectLumOnceStop::forStation($this->workstation)?->covers($task)) return;
         $taskDueAt = (int) ($task->nextrun ?? 0);
         if ($taskDueAt <= 0) {
             $fallbackDueAt = $this->resolveCalibrationTaskNextRun($display, [
@@ -2832,6 +2837,8 @@ return true;
         }
         $delivery = app(\App\Services\Operations\NativeTaskDelivery::class);
         $delivery->capturePending($this->workstation);
+        $pilot = $this->syncProduct === 'perfectlum' ? PerfectLumOnceStop::forStation($this->workstation) : null;
+        $copies = $pilot?->candidates($this->req_data['tasks'] ?? []) ?? [];
         // Observed 4.1.27 uploads the same positive next run after its local
         // Enable Task checkbox is cleared. Missing activation is not evidence
         // of either state in this build; retain explicit web-owned decisions.
@@ -2883,6 +2890,7 @@ return true;
                 if ($this->syncProduct === 'perfectchroma') {
                     $this->normalizeChromaTaskRuntime($task, $existingTask, $display);
                 }
+                if ($existingTask && $pilot?->pendingMirror($existingTask, $task)) continue;
                 if ($existingTask && $this->syncProduct === 'perfectlum') $task = $this->normalizeCalibrationTaskReceipt($existingTask, $task);
                 $nativeDisabled = $this->syncProduct === 'perfectlum' ? $this->clientCalibrationTaskDisabled($task, $cannotInferActivation) : null;
                 if ($nativeDisabled !== null) $task['disabled'] = $nativeDisabled;
@@ -3120,6 +3128,11 @@ return true;
         $delivery->capturePending($this->workstation);
         foreach ($delivery->pendingPayloads($this->workstation) as $payload) {
             $this->res_data['tasks'][] = $payload;
+        }
+        if ($copies) {
+            foreach ($pilot->corrections($copies, $this->res_data['tasks'] ?? [], $delivery) as $stop) {
+                $this->res_data['tasks'][] = $stop;
+            }
         }
         // Client-originated deletion has already been observed in this request.
         $this->workstation->tasks()->where(['deleted' => 1, 'tasks.sync' => 1])->toBase()->delete();
