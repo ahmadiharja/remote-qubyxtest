@@ -871,6 +871,61 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertDatabaseCount('histories', 1);
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['con', true, 2])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal', true, 2])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['con', false, 20])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal', false, 20])]
+    public function test_oem_once_wire_future_echo_before_finish_and_on_replay_preserves_failed_owner(
+        string $type, bool $separateUpload, int $finishDelay
+    ): void {
+        $receipts = $this->deliverOemOnce([['2026-12-22 17:00', $type], ['2026-12-22 18:15', $type]]);
+        $reported = \Carbon\CarbonImmutable::parse('2026-12-22 17:00:29', 'Europe/Stockholm');
+        $copy = ['lastrun'=>$reported->timestamp] + $receipts[2];
+        $finish = ['lastrun'=>$reported->addSeconds($finishDelay)->timestamp, 'nextrun'=>0] + $receipts[1];
+        $checkPending = function (array $reply) use ($copy) {
+            foreach ($reply['tasks'] ?? [] as $row) {
+                if (($row['taskId'] ?? null) !== $copy['taskId'] && ($row['serverTaskId'] ?? null) !== 2) continue;
+                $this->assertFalse($row['disabled'], 'A pending sibling must never receive a stop, even transiently.');
+                $this->assertSame($copy['nextrun'], $row['nextrun']);
+            }
+            $this->assertDatabaseHas('tasks', ['id'=>2, 'client_id'=>$copy['taskId'], 'lastrun'=>0,
+                'nextrun'=>$copy['nextrun'], 'status'=>0, 'disabled'=>0, 'deleted'=>0]);
+        };
+        if ($separateUpload) {
+            Carbon::setTestNow($reported->utc());
+            $checkPending($this->sync('CALTASKS', ['tasks'=>[$copy]]));
+        }
+        Carbon::setTestNow($reported->addSeconds($finishDelay)->utc());
+        $checkPending($this->sync('CALTASKS', ['tasks'=>$separateUpload ? [$finish] : [$copy, $finish]]));
+        $this->sync('HISTORY', [$this->oemOnceReport($reported, $type, 7001, 3)]);
+        // A delayed calibration report can be linked on the next empty sync.
+        $checkPending($this->sync('CALTASKS', []));
+        $failed = ['id'=>1, 'lastrun'=>$finish['lastrun'], 'nextrun'=>0, 'status'=>1];
+        $this->assertDatabaseHas('tasks', $failed);
+
+        // A later compact retry has no owner row or report to repair a mistaken update.
+        Carbon::setTestNow(now()->addMinutes(5));
+        $checkPending($this->sync('CALTASKS', ['tasks'=>[$copy]]));
+        $this->assertDatabaseHas('tasks', $failed);
+        $this->assertDatabaseCount('histories', 1);
+    }
+
+    public function test_oem_once_wire_explicit_early_stop_is_accepted_while_another_run_is_due(): void
+    {
+        $receipts = $this->deliverOemOnce([['2026-12-22 17:00', 'con'], ['2026-12-22 18:15', 'con']]);
+        Carbon::setTestNow('2026-12-22 16:00:29 UTC');
+        $manual = ['lastrun'=>now()->timestamp, 'nextrun'=>0] + $receipts[2];
+        $this->sync('CALTASKS', ['tasks'=>[$manual]]);
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>$manual['lastrun'], 'nextrun'=>0]);
+        $this->assertDatabaseHas('tasks', ['id'=>1, 'lastrun'=>0, 'nextrun'=>$receipts[1]['nextrun']]);
+
+        Carbon::setTestNow(now()->addMinute());
+        $due = ['lastrun'=>now()->timestamp, 'nextrun'=>0] + $receipts[1];
+        $this->sync('CALTASKS', ['tasks'=>[$due]]);
+        $this->assertDatabaseHas('tasks', ['id'=>1, 'lastrun'=>$due['lastrun'], 'nextrun'=>0]);
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>$manual['lastrun'], 'nextrun'=>0]);
+    }
+
     #[\PHPUnit\Framework\Attributes\TestWith(['cal'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['con'])]
     public function test_oem_once_wire_two_real_finishes_one_minute_apart_survive_replay(string $type): void
