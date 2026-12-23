@@ -701,6 +701,216 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertSame($linkedIds, DB::table('native_history_task_links')->where('task_id', $id)->orderBy('history_id')->pluck('history_id')->all());
     }
 
+    /** Four acknowledged web tasks of the same type on a single OEM display. */
+    private function oemOnceReceipts(string $first = '17:00', string $second = '18:15'): array
+    {
+        return $this->deliverOemOnce([
+            ["2026-12-22 $first", 'con'], ["2026-12-22 $second", 'con'],
+            ['2026-12-22 19:20', 'con'], ['2026-12-23 16:57', 'con'],
+        ]);
+    }
+
+    private function deliverOemOnce(array $plan): array
+    {
+        Schema::table('workstations', fn (Blueprint $t) => $t->string('app')->default('PerfectLum 4 for Olorin'));
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value'=>'4.1.7.b2612210_dev']);
+        DB::table('task_types')->insert(['key'=>'cal', 'title'=>'Calibration', 'client_id'=>0, 'ord'=>0, 'status'=>1]);
+        DB::table('task_types')->insert(['key'=>'con', 'title'=>'Calibration Conformance', 'client_id'=>1, 'ord'=>1, 'status'=>1]);
+        DB::table('facilities')->where('id', 1)->update(['timezone'=>'Europe/Stockholm']);
+        Carbon::setTestNow('2026-12-22 15:55:00 UTC');
+        foreach ($plan as $i => [$start, $type]) {
+            $due = Carbon::parse($start, 'Europe/Stockholm');
+            DB::table('tasks')->insert([
+                'id'=>$i + 1, 'display_id'=>$plan[$i][2] ?? 1111, 'user_id'=>1, 'type'=>$type, 'schtype'=>1,
+                'startdate'=>$due->toDateString(), 'starttime'=>$due->toTimeString(), 'nextrun'=>$due->timestamp,
+                'created_at'=>now(), 'updated_at'=>now(),
+            ]);
+        }
+        $receipts = [];
+        foreach ($this->sync('CALTASKS', [])['tasks'] as $wire) {
+            $id = $wire['serverTaskId'];
+            $receipts[$id] = ['displayId'=>$wire['displayId'], 'serverTaskId'=>$id, 'taskId'=>7700 + $id,
+                'status'=>0, 'lastrun'=>0, 'nextrun'=>$wire['nextrun']];
+        }
+        $this->assertCount(count($plan), $receipts);
+        $this->sync('CALTASKS', ['tasks'=>array_values($receipts)]);
+        $this->assertSame(count($plan), DB::table('tasks')->where('sync', 1)->count());
+        return $receipts;
+    }
+
+    private function oemOnceReport(\Carbon\CarbonImmutable $reported, string $type = 'con', int $screen = 7001, int $result = 2): array
+    {
+        return ['displayid'=>$screen, 'type'=>$type === 'con' ? 3 : 2,
+            'name'=>($type === 'con' ? 'Calibration Conformance' : 'Calibration').' (DICOM + CIE D65)',
+            'time'=>$reported->timestamp + $reported->offset, 'result'=>$result, 'isdisabled'=>0,
+            'header'=>['elements'=>['Software Version'=>'PerfectLum 4 for Olorin 4.1.7.b2612210_dev',
+                'Date Report Created'=>$reported->format('Y.m.d H:i')]]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 'future'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 'future'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 'zero'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 'zero'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 'clean'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 'clean'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 'future', '17:00', '17:01'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 'future', '17:00', '17:01'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 'clean', '17:00', '17:01'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 'clean', '17:00', '17:01'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 'future', '17:03', '17:04'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 'future', '17:03', '17:04'])]
+    public function test_oem_once_wire_report_and_replay_only_finish_one_task(
+        bool $historyFirst, string $siblings, string $first = '17:00', string $second = '18:15'
+    ): void {
+        $this->replayOemOnceBatch($this->oemOnceReceipts($first, $second), $historyFirst, $siblings);
+    }
+
+    // The older wire protocol has no persistent delivery or history-link ledger.
+    // Keep these additional attribution checks separate from the shared wire tests.
+    #[\PHPUnit\Framework\Attributes\DataProvider('manualRunSyncOrder')]
+    public function test_oem_once_ledger_links_only_the_finished_task(bool $historyFirst): void
+    {
+        $receipts = $this->oemOnceReceipts();
+        $this->assertSame(4, DB::table('native_task_deliveries')->whereNotNull('observed_at')->count());
+        $this->replayOemOnceBatch($receipts, $historyFirst, 'future');
+        $link = DB::table('native_history_task_links')->sole();
+        $this->assertSame(DB::table('histories')->sole()->id, $link->history_id);
+        $this->assertSame(1, (int) $link->task_id);
+        $this->assertSame(0, DB::table('native_task_deliveries')->whereIn('task_id', [2, 3, 4])
+            ->whereNotNull('execution_observed_at')->count());
+    }
+
+    private function replayOemOnceBatch(array $receipts, bool $historyFirst, string $siblings): void
+    {
+        $reported = \Carbon\CarbonImmutable::parse('2026-12-22 17:02:29', 'Europe/Stockholm');
+        $finished = $reported->addSeconds(2);
+        Carbon::setTestNow($finished->utc());
+        $history = $this->oemOnceReport($reported);
+        $rows = $receipts;
+        $rows[1]['lastrun'] = $finished->timestamp;
+        $rows[1]['nextrun'] = 0;
+        // Simulate the report timestamp spreading across other tasks on the display.
+        foreach ([2, 3, 4] as $id) {
+            if ($siblings !== 'clean') $rows[$id]['lastrun'] = $reported->timestamp;
+            if ($siblings === 'zero') $rows[$id]['nextrun'] = 0;
+        }
+        if ($historyFirst) $this->sync('HISTORY', [$history]);
+        $historyId = null;
+        // The due row can arrive last. A retry can reorder the same compact rows.
+        foreach ([array_reverse($rows), array_values($rows)] as $batch) {
+            $reply = $this->sync('CALTASKS', ['tasks'=>$batch]);
+            foreach ($reply['tasks'] ?? [] as $payload) {
+                $id = (int) ($payload['serverTaskId'] ?? ($payload['taskId'] - 7700));
+                if ($id === 1) continue;
+                $this->assertFalse($payload['disabled'], 'One execution must never stop another pending task.');
+                $this->assertSame($receipts[$id]['nextrun'], $payload['nextrun']);
+            }
+            // Also repeat HISTORY on its own, without another CALTASKS update to repair the state.
+            $this->sync('HISTORY', [$history]);
+            $this->sync('HISTORY', [$history]);
+            $this->assertDatabaseCount('tasks', 4);
+            foreach ([2, 3, 4] as $id) {
+                $this->assertDatabaseHas('tasks', ['id'=>$id, 'client_id'=>$receipts[$id]['taskId'],
+                    'disabled'=>0, 'deleted'=>0, 'status'=>0, 'lastrun'=>0, 'nextrun'=>$receipts[$id]['nextrun']]);
+            }
+            $this->assertDatabaseHas('tasks', ['id'=>1, 'lastrun'=>$finished->timestamp, 'nextrun'=>0, 'status'=>0]);
+            $report = DB::table('histories')->sole();
+            $historyId ??= $report->id;
+            $this->assertSame($historyId, $report->id);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function test_oem_once_wire_explicit_early_finish_without_sibling_echo_is_accepted(bool $keptNext): void
+    {
+        $receipts = $this->oemOnceReceipts();
+        Carbon::setTestNow(now()->addMinute());
+        $early = ['lastrun'=>now()->timestamp, 'nextrun'=>$keptNext ? $receipts[2]['nextrun'] : 0] + $receipts[2];
+        $reply = $this->sync('CALTASKS', ['tasks'=>[$early]]);
+        if ($keptNext) {
+            $stop = collect($reply['tasks'])->sole();
+            $this->assertSame($early['taskId'], $stop['taskId']);
+            $this->assertTrue($stop['disabled']);
+            $this->assertSame(0, $stop['nextrun']);
+        }
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>$early['lastrun'], 'nextrun'=>0]);
+        foreach ([1, 3, 4] as $id) {
+            $this->assertDatabaseHas('tasks', ['id'=>$id, 'lastrun'=>0, 'nextrun'=>$receipts[$id]['nextrun']]);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['con', false, false])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['con', true, false])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['con', false, true])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['con', true, true])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal', false, false])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal', true, false])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal', false, true])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal', true, true])]
+    public function test_oem_once_wire_mixed_pair_uses_the_actual_finish(
+        string $owner, bool $historyFirst, bool $zeroNext
+    ): void {
+        $receipts = $this->deliverOemOnce([
+            ['2026-12-22 17:00', $owner], ['2026-12-22 17:01', $owner === 'con' ? 'cal' : 'con'],
+        ]);
+        $at = \Carbon\CarbonImmutable::parse('2026-12-22 17:02:29', 'Europe/Stockholm');
+        Carbon::setTestNow($at->addSeconds(2)->utc());
+        $report = $this->oemOnceReport($at, $owner);
+        $copy = ['lastrun'=>$at->timestamp, 'nextrun'=>$zeroNext ? 0 : $receipts[2]['nextrun']] + $receipts[2];
+        $finish = ['lastrun'=>now()->timestamp, 'nextrun'=>0] + $receipts[1];
+        if ($historyFirst) $this->sync('HISTORY', [$report]);
+        $reply = $this->sync('CALTASKS', ['tasks'=>[$copy, $finish]]);
+        if (!$historyFirst) $this->sync('HISTORY', [$report]);
+        $this->sync('HISTORY', [$report]);
+        foreach ($reply['tasks'] ?? [] as $row) {
+            if (($row['taskId'] ?? null) === $copy['taskId']) $this->assertFalse($row['disabled']);
+        }
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>0, 'nextrun'=>$receipts[2]['nextrun'], 'disabled'=>0]);
+        $this->assertDatabaseHas('tasks', ['id'=>1, 'lastrun'=>$finish['lastrun'], 'nextrun'=>0]);
+        $this->assertDatabaseCount('histories', 1);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['cal'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['con'])]
+    public function test_oem_once_wire_two_real_finishes_one_minute_apart_survive_replay(string $type): void
+    {
+        $receipts = $this->deliverOemOnce([['2026-12-22 17:00', $type], ['2026-12-22 17:01', $type]]);
+        $at = \Carbon\CarbonImmutable::parse('2026-12-22 17:00:29', 'Europe/Stockholm');
+        $first = $this->oemOnceReport($at, $type);
+        $second = $this->oemOnceReport($at->addMinute(), $type, 7001, 3);
+        Carbon::setTestNow($at->addSeconds(2)->utc());
+        $firstFinish = ['lastrun'=>now()->timestamp, 'nextrun'=>0] + $receipts[1];
+        $this->sync('CALTASKS', ['tasks'=>[$firstFinish, ['lastrun'=>$at->timestamp] + $receipts[2]]]);
+        $this->sync('HISTORY', [$first]);
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>0, 'nextrun'=>$receipts[2]['nextrun']]);
+
+        Carbon::setTestNow(now()->addMinute());
+        $secondFinish = ['lastrun'=>now()->timestamp, 'nextrun'=>0, 'status'=>1] + $receipts[2];
+        $this->sync('CALTASKS', ['tasks'=>[$firstFinish, $secondFinish]]);
+        $this->sync('HISTORY', [$second]);
+        $this->sync('HISTORY', [$first]);
+        $this->assertDatabaseCount('histories', 2);
+        $this->assertDatabaseHas('tasks', ['id'=>1, 'lastrun'=>$firstFinish['lastrun'], 'nextrun'=>0, 'status'=>0]);
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>$secondFinish['lastrun'], 'nextrun'=>0, 'status'=>1]);
+    }
+
+    public function test_oem_once_wire_same_finish_on_an_independent_display_is_not_a_mirror(): void
+    {
+        DB::table('displays')->insert(['id'=>1112, 'workstation_id'=>111, 'client_id'=>7002]);
+        $receipts = $this->deliverOemOnce([['2026-12-22 17:00', 'con'], ['2026-12-22 17:00', 'con', 1112]]);
+        $at = \Carbon\CarbonImmutable::parse('2026-12-22 17:00:29', 'Europe/Stockholm');
+        Carbon::setTestNow($at->addSeconds(2)->utc());
+        $finish = ['lastrun'=>now()->timestamp, 'nextrun'=>0];
+        $this->sync('CALTASKS', ['tasks'=>[$finish + $receipts[1], $finish + $receipts[2]]]);
+        $this->sync('HISTORY', [$this->oemOnceReport($at), $this->oemOnceReport($at, 'con', 7002, 3)]);
+        $this->assertDatabaseCount('histories', 2);
+        foreach ([1=>1111, 2=>1112] as $id => $display) {
+            $this->assertDatabaseHas('tasks', ['id'=>$id, 'display_id'=>$display, 'status'=>$id - 1,
+                'lastrun'=>$finish['lastrun'], 'nextrun'=>0]);
+        }
+    }
+
     private function deliverOnceConformance(string $start, int $clientId): array
     {
         $fields = $this->manualTaskFormFields(['manual_task_group'=>'calibration']);
