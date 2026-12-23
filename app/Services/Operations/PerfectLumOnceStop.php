@@ -64,12 +64,36 @@ final class PerfectLumOnceStop
      * Its unchanged reminder is not proof of execution while another row is due. */
     public function pendingMirror(Task $task, array $row): bool
     {
-        if (!$this->covers($task) || !$task->sync || $task->disabled || $task->deleted || $task->deleted_at
-            || $task->lastrun || !$task->nextrun || !$task->client_id || count($row) !== 5
-            || (int) ($row['serverTaskId'] ?? 0) !== (int) $task->id
+        if (!$this->covers($task) || !$task->sync || $task->deleted || $task->deleted_at
+            || $task->lastrun || !$task->client_id || count($row) !== 5) return false;
+        foreach (['serverTaskId','taskId','displayId','lastrun','nextrun'] as $key) {
+            if ((!is_int($row[$key] ?? null) && !is_string($row[$key] ?? null))
+                || !preg_match('/^(0|[1-9][0-9]{0,10})$/D',(string) $row[$key])) return false;
+        }
+        if ((int) $row['serverTaskId'] !== (int) $task->id
             || (int) ($row['taskId'] ?? 0) !== (int) $task->client_id
             || (int) ($row['nextrun'] ?? 0) !== (int) $task->nextrun
-            || (int) ($row['lastrun'] ?? 0) <= 0) return false;
+            || (int) $row['lastrun'] <= 0 || (int) $row['displayId'] <= 0
+            || (int) $row['displayId'] !== (int) $task->display?->client_id
+            || (int) $task->display->workstation_id !== (int) $this->station->id) return false;
+
+        // A retired Once can inherit the screen clock days after its stop was
+        // acknowledged. Only ignore the compact clock, never a report or edit.
+        if ($task->disabled) {
+            if (!$task->activation_known || (int) $task->nextrun !== 0
+                || DB::table('native_history_task_links')->where('task_id',$task->id)->exists()) return false;
+            $receipt = DB::table('native_task_deliveries')->where('task_id',$task->id)
+                ->where('display_id',$task->display_id)->where('workstation_id',$this->station->id)
+                ->where('deleted',0)->whereNotNull('last_sent_at')->whereNotNull('observed_at')
+                ->whereNull('execution_observed_at')->where('last_observed_lastrun',0)->value('payload');
+            $stop = json_decode($receipt ?? '',true);
+            return ($stop['disabled'] ?? null) === true && ($stop['deleted'] ?? null) === 0
+                && ($stop['lastrun'] ?? null) === 0 && ($stop['nextrun'] ?? null) === 0
+                && ($stop['type'] ?? null) === 'con' && (int) ($stop['schtype'] ?? 0) === ScheduleType::ONCE
+                && (int) ($stop['displayId'] ?? 0) === (int) $row['displayId']
+                && ($stop['taskId'] ?? null) === (int) $task->client_id && !isset($stop['serverTaskId']);
+        }
+        if (!$task->nextrun) return false;
 
         return DB::table('tasks')->where('display_id',$task->display_id)->where('id','!=',$task->id)
             ->where('user_id',$this->scope['operator'])->where('id','>=',$this->scope['first_task'])
