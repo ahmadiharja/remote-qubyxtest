@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\CalendarController;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +67,136 @@ class PerfectLumCalendarTest extends TestCase
         $this->app->instance('request', $request);
 
         return collect((new CalendarController)->events($request))->keyBy('id');
+    }
+
+    private function enableCalendarPilot(string $timezone = 'Asia/Jakarta'): void
+    {
+        config(['perfectlum.calendar_pilot' => ['operators' => [1], 'workstations' => [1, 2]]]);
+        DB::table('workstations')->where('id', 1)->update(['app' => 'PerfectLum']);
+        DB::table('users')->where('id', 1)->update(['timezone' => $timezone]);
+        DB::table('facilities')->where('id', 1)->update(['timezone' => $timezone]);
+        foreach ([1, 2] as $id) {
+            DB::table('display_preferences')->insert(['display_id' => $id, 'name' => 'exclude', 'value' => '0']);
+        }
+    }
+
+    private function addMeasurement(int $id, CarbonImmutable $at, bool $wallClock = true, int $display = 1): void
+    {
+        DB::table('histories')->insert([
+            'id' => $id, 'display_id' => $display, 'name' => 'Calibration Conformance', 'type' => 3, 'result' => 3,
+            'time' => $at->timestamp + ($wallClock ? $at->offset : 0),
+            'header' => json_encode(['elements' => [
+                'Date Report Created' => $at->format('Y.m.d H:i'), 'Software Version' => 'PerfectLum 4.0 (2275)',
+            ]], JSON_THROW_ON_ERROR),
+        ]);
+    }
+
+    private function calendarDay(CarbonImmutable $start): array
+    {
+        // FullCalendar sends offsets. A local day need not be 24 hours long.
+        $request = Request::create('/calendar/events', 'GET', [
+            'start' => $start->toIso8601String(), 'end' => $start->addDay()->toIso8601String(),
+        ]);
+        $request->setLaravelSession($this->app['session.store']);
+        $request->session()->put(['id' => 1, 'role' => 'admin', 'platform' => 'perfectlum']);
+        $this->app->instance('request', $request);
+        return (new CalendarController)->events($request);
+    }
+
+    private function assertMeasurementTime(array $event, CarbonImmutable $at): void
+    {
+        $data = $event['data'];
+        $summary = $data['historySummary'];
+        foreach ([$event['start'], $data['lastRunIso'], $summary['performedAtIso']] as $iso) {
+            $this->assertMatchesRegularExpression('/(?:Z|[+-]\d\d:\d\d)$/', $iso);
+            $this->assertSame($at->timestamp, CarbonImmutable::parse($iso)->timestamp);
+        }
+        $this->assertSame($at->timestamp, $data['lastRunTs']);
+        $this->assertSame($at->timestamp, (int) $data['lastrun']);
+        $this->assertSame($at->timestamp, $summary['performedAtTs']);
+        $this->assertSame($at->format('Y-m-d'), $data['startdate']);
+        $this->assertSame($at->format('d M Y H:i'), $data['lastRunLabel']);
+        $this->assertSame($data['lastRunLabel'], $summary['performedAt']);
+        $this->assertSame('Failed', $data['statusLabel']);
+    }
+
+    public function test_calendar_pilot_jakarta_evening_and_utc_reports_appear_once_without_rewriting_them(): void
+    {
+        $this->enableCalendarPilot();
+        $at = CarbonImmutable::parse('2026-12-23 17:07:45', 'Asia/Jakarta');
+        $this->addMeasurement(1, $at);
+        $this->addMeasurement(2, $at->addMinutes(5), false);
+        $before = DB::table('histories')->orderBy('id')->get()->toJson();
+
+        $events = $this->calendarDay($at->startOfDay());
+        $this->assertCount(2, $events);
+        $byId = array_column($events, null, 'id');
+        $this->assertMeasurementTime($byId['history_1'], $at);
+        $this->assertMeasurementTime($byId['history_2'], $at->addMinutes(5));
+        $this->assertSame([], $this->calendarDay($at->startOfDay()->addDay()));
+        $this->assertSame($before, DB::table('histories')->orderBy('id')->get()->toJson());
+    }
+
+    public function test_calendar_pilot_negative_offset_uses_the_offset_at_each_reading_and_excludes_next_midnight(): void
+    {
+        $this->enableCalendarPilot('America/New_York');
+        $start = CarbonImmutable::parse('2026-03-08 00:00:00', 'America/New_York');
+        $end = $start->addDay();
+        $this->addMeasurement(1, $start);
+        $this->addMeasurement(2, $end->subSecond());
+        $this->addMeasurement(3, $end);
+
+        $this->assertSame([], $this->calendarDay($start->subDay()));
+        $events = $this->calendarDay($start);
+        $this->assertCount(2, $events);
+        $byId = array_column($events, null, 'id');
+        $this->assertMeasurementTime($byId['history_1'], $start);
+        $this->assertMeasurementTime($byId['history_2'], $end->subSecond());
+        $this->assertSame(['history_3'], array_column($this->calendarDay($end), 'id'));
+    }
+
+    public function test_calendar_pilot_direct_history_uses_the_same_time_and_does_not_change_the_saved_report(): void
+    {
+        $this->enableCalendarPilot();
+        if (!Schema::hasTable('history_sync_resolutions')) {
+            Schema::create('history_sync_resolutions', fn (Blueprint $t) => $t->integer('history_id'));
+        }
+        $at = CarbonImmutable::parse('2026-12-23 17:07:45', 'Asia/Jakarta');
+        $this->addMeasurement(1, $at);
+        $request = Request::create('/histories/1', 'GET');
+        $request->setLaravelSession($this->app['session.store']);
+        $request->session()->put(['id' => 1, 'role' => 'admin', 'platform' => 'perfectlum']);
+        $this->app->instance('request', $request);
+        $view = fn () => (new \App\Http\Controllers\HistoriesController)->view_histories($request, 1)->getData()['item'];
+        $this->assertSame('23/12/2026 17:07', $view()->getTimeDisplay());
+        $this->assertSame($at->timestamp, (int) $view()->time);
+        $request->session()->put('platform', 'perfectchroma');
+        $this->assertSame($at->timestamp + $at->offset, (int) $view()->time);
+        $this->assertSame($at->timestamp + $at->offset, (int) DB::table('histories')->value('time'));
+    }
+
+    public function test_calendar_pilot_excludes_other_operators_stations_chroma_and_olorin(): void
+    {
+        $this->enableCalendarPilot();
+        $at = CarbonImmutable::parse('2026-12-23 17:07:45', 'Asia/Jakarta');
+        $this->addMeasurement(1, $at);
+        $this->addMeasurement(2, $at->addMinute(), true, 2);
+        $days = fn () => [$this->calendarDay($at->startOfDay()), $this->calendarDay($at->startOfDay()->addDay())];
+        $pilot = config('perfectlum.calendar_pilot');
+        config(['perfectlum.calendar_pilot' => []]);
+        $before = $days();
+        $this->assertSame([], $before[0]);
+        $this->assertCount(2, $before[1]);
+        config(['perfectlum.calendar_pilot' => ['operators' => [99], 'workstations' => [1, 2]]]);
+        $this->assertSame($before, $days());
+        config(['perfectlum.calendar_pilot' => ['operators' => [1], 'workstations' => [2]]]);
+        $this->assertSame($before, $days());
+        config(['perfectlum.calendar_pilot' => $pilot]);
+        [$today, $tomorrow] = $days();
+        $this->assertSame(['history_1'], array_column($today, 'id'));
+        $this->assertSame([$before[1][1]], $tomorrow, 'A pilot report must not change adjacent Chroma events.');
+        DB::table('workstations')->where('id', 1)->update(['app' => 'PerfectLum 4 for Olorin']);
+        $this->assertSame($before, $days());
     }
 
     public function test_calendar_separates_the_pending_measurement_from_prior_results_and_future_dates(): void

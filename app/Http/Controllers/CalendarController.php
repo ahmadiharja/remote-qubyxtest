@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Task;
 use App\Models\QATask;
 use App\Models\History;
+use App\Services\PerfectLumCalendarClock;
 use App\Models\ScheduleType;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -312,6 +313,7 @@ class CalendarController extends Controller
 
         $res = [];
         $historySummaryCache = [];
+        $clock = PerfectLumCalendarClock::forRequest($request);
         if ($role!='super') {
             //$tasksNextrun = auth()->user()->facility->tasks()->whereBetween('nextrun', [$start, $end])->whereNotIn('schtype', [2])->get();
             $tasksNextrun = $user->facility->tasks()
@@ -538,8 +540,8 @@ class CalendarController extends Controller
             ->has('display')
             ->whereIn('display_id', clone $displayIds)
             ->where('disabled', 0)->whereNull('deleted_at')
-            ->where('time', '>=', $start)->where('time', '<', $end)
             ->whereIn('result', [2, 3, 4, 5]);
+        $clock->constrain($historyQuery, $start, $end, legacyInclusiveEnd: false);
 
         if ($role != 'super') {
             $historyQuery->whereHas('display.workstation.workgroup.facility', function ($query) use ($user) {
@@ -558,6 +560,11 @@ class CalendarController extends Controller
         foreach ($historyItems as $history) {
             $display = $history->display;
             $displayTimezone = $display->workstation->workgroup->facility->timezone ?: $timezone;
+            $pilot = $clock->applies($display->workstation);
+            if ($pilot) {
+                $history = $clock->forDisplay($history, $displayTimezone);
+            }
+            if ($history->time < $start || $history->time >= $end) continue;
             $historySummary = $this->buildHistorySummaryPayload($history, $displayTimezone);
             $locationBits = [
                 $display->workstation->workgroup->facility->name,

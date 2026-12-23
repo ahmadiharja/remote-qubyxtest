@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 use App\Support\ViewerClock;
+use App\Services\PerfectLumCalendarClock;
 use App\Services\Operations\ScopeAccess;
 use App\Services\Operations\ScopeSelection;
 
@@ -103,6 +104,7 @@ class HistoriesController extends Controller
     public function view_histories(Request $request, $id)
     {
         $item = $this->resolveAuthorizedHistory($request, $id);
+        $item = PerfectLumCalendarClock::forRequest($request)->directReport($item);
         $graph = $request->input('graph');
         if ($graph) {
             $graph = json_decode($graph, true);
