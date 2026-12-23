@@ -14,7 +14,11 @@ final class OnceExecutionGuard
 
     public static function finishWindow(string $type): int
     {
-        return in_array($type, ['cal', 'awl'], true) ? 120 : self::FINISH_DELAY;
+        return match ($type) {
+            'cal', 'awl' => 120,
+            'con' => 30,
+            default => self::FINISH_DELAY,
+        };
     }
 
     public static function reportType(array $history): ?string
@@ -43,11 +47,15 @@ final class OnceExecutionGuard
             ->whereIn('t.type', self::TYPES)->where('t.schtype', ScheduleType::ONCE)
             ->get(['t.id','t.type','t.client_id','t.lastrun','t.nextrun','t.disabled',
                 't.startdate','t.starttime','d.client_id as screen']);
-        $keys = $finished = $sameTime = $stops = $pending = [];
+        $keys = $finished = $sameTime = $stops = $pending = $firstDue = [];
         foreach ($known as $task) {
             $prefix = $task->screen.':';
             $keys[$prefix.'s'.$task->id] = $task;
             if ($task->client_id) $keys[$prefix.'c'.$task->client_id] = $task;
+            if (!$task->disabled && $task->nextrun > 0) {
+                $group = $prefix.$task->type;
+                $firstDue[$group] = min($firstDue[$group] ?? PHP_INT_MAX, (int) $task->nextrun);
+            }
             if (!$task->nextrun && $task->lastrun && !$task->disabled) {
                 $finished[$task->screen][$task->lastrun][$task->id] = true;
             }
@@ -80,8 +88,14 @@ final class OnceExecutionGuard
             $uniqueStop = count($stop) === 1 && isset($stop[$task->id]);
             // A report is commonly saved a few seconds before Finish. A later
             // task-specific stop or a previously stored Finish owns that run.
-            $copy = $duplicate && !$uniqueStop;
-            for ($offset = 0; !$copy && $offset <= self::FINISH_DELAY; $offset++) {
+            // A sibling can be uploaded alone before the actual Finish. If its
+            // next run is still in the future and another schedule was due,
+            // the display timestamp alone cannot identify an early execution.
+            $otherDue = ($firstDue[$screen.':'.$task->type] ?? PHP_INT_MAX) <= $at;
+            $copy = !$uniqueStop && ($duplicate || ($otherDue && $at < $task->nextrun
+                && (int) ($batch[$i]['nextrun'] ?? 0) === (int) $task->nextrun));
+            $window = $uniqueStop ? self::FINISH_DELAY : self::finishWindow($task->type);
+            for ($offset = 0; !$copy && $offset <= $window; $offset++) {
                 $other = $finished[$screen][$at + $offset] ?? [];
                 if (!$uniqueStop || $offset > 0) $other += $stops[$screen][$at + $offset] ?? [];
                 unset($other[$task->id]);

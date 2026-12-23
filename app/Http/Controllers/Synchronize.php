@@ -1701,8 +1701,10 @@ class Synchronize extends Controller
         // only a completed Once calibration, after all reports have been stored;
         // ambiguous reports or competing completion receipts remain unassigned.
         $policyWindow = $this->policyCompletionWindow($task);
-        $window = $policyWindow ?: (in_array($task->type, ['cal', 'awl'], true)
-            && (int) $task->schtype === ScheduleType::ONCE && (int) $task->nextrun === 0 ? 120 : 10);
+        $onceFinished = (int) $task->schtype === ScheduleType::ONCE && (int) $task->nextrun === 0;
+        $window = $policyWindow ?: ($onceFinished && ($task->type !== 'con'
+            || ($this->syncProduct === 'perfectlum' && $task->client_id && \App\Support\PerfectLumClient::matches($this->workstation->app)))
+            ? OnceExecutionGuard::finishWindow((string) $task->type) : OnceExecutionGuard::FINISH_DELAY);
         $timezone = $display->workstation?->workgroup?->facility?->timezone ?: 'UTC';
         $wallCompletedAt = $completedAt + Carbon::createFromTimestampUTC($completedAt)->setTimezone($timezone)->offset;
         $reports = History::query()->join('native_history_task_links as l', 'l.history_id', '=', 'histories.id')
