@@ -19,6 +19,7 @@ use App\Mail\AlertEmail;
 use App\Models\User;
 use App\Models\Task;
 use App\Models\ScheduleType;
+use App\Services\OnceExecutionGuard;
 use App\Models\TaskType;
 use App\Models\SettingsName;
 use App\Models\History;
@@ -1441,12 +1442,9 @@ class Synchronize extends Controller
 
     private function resolveHistoryTaskTypeKeys(array $history): array
     {
-        // PerfectLum's numeric conformance types are unambiguous. A title such
-        // as "Calibration Conformance" also contains the calibration task name.
-        if (!$this->chromaSyncPilot && strcasecmp(trim((string) $this->workstation?->app), 'PerfectLum') === 0) {
-            $key = match ((string) ($history['type'] ?? '')) {
-                '3' => 'con', '11' => 'vwl', default => null,
-            };
+        if ($this->syncProduct === 'perfectlum' && !$this->chromaSyncPilot
+            && \App\Support\PerfectLumClient::matches($this->workstation?->app)) {
+            $key = OnceExecutionGuard::reportType($history);
             if ($key !== null) return [$key];
         }
 
@@ -1555,6 +1553,17 @@ class Synchronize extends Controller
         // An existing unassigned report may only be reconciled by this specific
         // confirmed completion. Replaying old history cannot consume a new task.
         if ($link && !$link->task_id && $reportedCompletions->count() !== 1) return;
+        // Without a scheduler receipt, a measurement cannot identify which
+        // of several due Once tasks ran. Wait for the bound native Finish.
+        $guarded = $this->syncProduct === 'perfectlum'
+            && \App\Support\PerfectLumClient::matches($this->workstation->app)
+            && array_intersect($taskTypeKeys, OnceExecutionGuard::TYPES);
+        if ($guarded && !$link?->task_id && $reportedCompletions->isEmpty()) {
+            $due = (clone $eligibleTasks)->where('schtype', ScheduleType::ONCE)
+                ->where('nextrun', '>', 0)->where('nextrun', '<=', $runTimestamp)
+                ->limit(2)->pluck('id');
+            if ($due->count() > 1) return;
+        }
         $task = $link?->task_id ? Task::where('display_id', $display->id)->where('deleted', 0)->find($link->task_id)
             : ($reportedCompletions->first() ?: (clone $eligibleTasks)
             ->where(function ($query) use ($runTimestamp) {
@@ -1595,6 +1604,8 @@ class Synchronize extends Controller
         // Do not close or rewrite one-shot tasks that are still scheduled in the future.
         // History rows can include older runs of the same task type and must not consume
         // newly scheduled future runs.
+        if ($guarded && $scheduleType === ScheduleType::ONCE && !$sameReportedExecution
+            && ($taskDueAt <= 0 || $runTimestamp < $taskDueAt)) return;
         if ($isOneShot && $taskDueAt > 0 && $runTimestamp < ($taskDueAt - 300)
             && !($sameReportedExecution && $this->policyCompletionWindow($task) > 0)) {
             $this->logger->info('DEBUG: HISTORY_TASK_SYNC_SKIPPED_FUTURE_ONESHOT ' . json_encode([
@@ -1648,20 +1659,22 @@ class Synchronize extends Controller
         ])));
     }
 
-    // PerfectLum 4.0 may upload HISTORY before the scheduler reports Finish.
+    // Native clients may upload HISTORY before the scheduler reports Finish.
     // Refine only a provisional report timestamp, never an observed execution.
-    private function firstConformanceFinish(Task $task, array $echo): bool
+    private function firstMeasurementFinish(Task $task, array $echo): bool
     {
         $finish = (int) ($echo['lastrun'] ?? 0);
         $reportTime = (int) $task->lastrun;
-        if ($task->type !== 'con' || !$task->user_id || $task->deleted || $task->disabled
+        $reportType = match ($task->type) { 'cal' => 2, 'con' => 3, 'awl' => 10, 'vwl' => 11, default => null };
+        if (!$reportType || !$task->user_id || $task->deleted || $task->disabled
             || (int) $task->client_id < 1 || !ctype_digit((string) ($echo['taskId'] ?? ''))
             || (int) $echo['taskId'] !== (int) $task->client_id || !ctype_digit((string) ($echo['lastrun'] ?? ''))
             || !empty($echo['disabled'])
             || !in_array($echo['nextrun'] ?? null, [0, '0'], true) || !empty($echo['deleted'])
-            || $finish <= $reportTime || $finish > $reportTime + 10 || $finish > now()->timestamp + 300
+            || $finish <= $reportTime || $finish > $reportTime + OnceExecutionGuard::finishWindow($task->type) || $finish > now()->timestamp + 300
             || !\App\Support\PerfectLumClient::matches($this->workstation->app)
-            || $this->workstation->preference('appversion') !== '4.0') return false;
+            || ($this->workstation->preference('appversion') !== '4.0'
+                && strcasecmp(trim((string) $this->workstation->app), 'PerfectLum 4 for Olorin') !== 0)) return false;
 
         foreach (['type', 'schtype', 'startdate', 'starttime', 'testpattern'] as $field) {
             if (array_key_exists($field, $echo)
@@ -1673,7 +1686,7 @@ class Synchronize extends Controller
             ->where('d.task_id', $task->id)->where('d.workstation_id', $this->workstation->id)
             ->where('d.display_id', $task->display_id)->where('d.deleted', 0)
             ->whereNull('d.execution_observed_at')->where('d.last_observed_lastrun', 0)
-            ->where('h.display_id', $task->display_id)->where('h.type', 3)
+            ->where('h.display_id', $task->display_id)->where('h.type', $reportType)
             ->where('h.disabled', 0)->whereIn('h.result', [2, 3])->first(['h.*']);
         $zone = $this->workstation->workgroup?->facility?->timezone ?: 'UTC';
         return $report && \App\Support\ViewerClock::historyTimestamp($report, $zone) === $reportTime;
@@ -2823,8 +2836,11 @@ return true;
         $cannotInferActivation = $this->syncProduct === 'perfectlum'
             && $this->workstation->preference('appversion') === '4.1.27.b2610270_feature_auto-update';
         if (isset($this->req_data['tasks'])) {
-            foreach ($this->req_data['tasks'] as $task) {
-
+            $batch = $this->req_data['tasks'];
+            if ($this->syncProduct === 'perfectlum' && \App\Support\PerfectLumClient::matches($this->workstation->app)) {
+                $batch = OnceExecutionGuard::filter($this->workstation, $batch);
+            }
+            foreach ($batch as $task) {
                 $display = $this->getDisplay($task['displayId']);
                 if (!$display) continue;
 
@@ -2892,7 +2908,7 @@ return true;
                     && (int) $existingTask->nextrun === 0 && (int) $existingTask->lastrun > 0
                     && (($this->syncProduct === 'perfectlum' && (int) $existingTask->sync === 1)
                         || DB::table('native_history_task_links')->where('task_id', $existingTask->id)->exists())) {
-                    if (!$isServerTask || $this->syncProduct !== 'perfectlum' || !$this->firstConformanceFinish($existingTask, $task)) {
+                    if (!$isServerTask || $this->syncProduct !== 'perfectlum' || !$this->firstMeasurementFinish($existingTask, $task)) {
                         $task['lastrun'] = (int) $existingTask->lastrun;
                     }
                     unset($task['status']);
