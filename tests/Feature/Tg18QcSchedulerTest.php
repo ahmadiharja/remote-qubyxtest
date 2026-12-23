@@ -950,6 +950,42 @@ class Tg18QcSchedulerTest extends TestCase
         $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>$secondFinish['lastrun'], 'nextrun'=>0, 'status'=>1]);
     }
 
+    public function test_oem_once_wire_perfectlum_report_recheck_cannot_move_an_earlier_failed_finish(): void
+    {
+        // The Windows client sends CALTASKS before HISTORY, with no status field.
+        $receipts = $this->deliverOemOnce([['2026-12-22 17:06', 'con'], ['2026-12-22 17:11', 'con']]);
+        DB::table('workstations')->where('id', 111)->update(['app'=>'PerfectLum']);
+        DB::table('workstation_preferences')->where('name', 'appversion')->update(['value'=>'4.0']);
+        unset($receipts[1]['status'], $receipts[2]['status']);
+        $first = \Carbon\CarbonImmutable::parse('2026-12-22 17:07:45', 'Europe/Stockholm');
+        $second = $first->addMinutes(5)->addSeconds(2);
+        $a = $this->oemOnceReport($first, 'con', 7001, 3);
+        $b = $this->oemOnceReport($second, 'con', 7001, 3);
+        $a['header']['elements']['Software Version'] = $b['header']['elements']['Software Version'] = 'PerfectLum 4.0 (2275)';
+
+        Carbon::setTestNow($first->addSeconds(2)->utc());
+        $this->sync('CALTASKS', ['tasks'=>[
+            ['lastrun'=>$first->timestamp + 2, 'nextrun'=>0] + $receipts[1],
+            ['lastrun'=>$first->timestamp] + $receipts[2],
+        ]]);
+        $this->sync('HISTORY', [$a]);
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>0, 'nextrun'=>$receipts[2]['nextrun']]);
+
+        // The same-display/type recheck copies the second report time onto the first task.
+        Carbon::setTestNow($second->addSecond()->utc());
+        $repeat = [
+            ['lastrun'=>$second->timestamp, 'nextrun'=>0] + $receipts[1],
+            ['lastrun'=>$second->timestamp + 1, 'nextrun'=>0] + $receipts[2],
+        ];
+        $this->sync('CALTASKS', ['tasks'=>$repeat]);
+        $this->sync('HISTORY', [$b]);
+        $this->sync('CALTASKS', ['tasks'=>$repeat]);
+        $this->sync('HISTORY', [$b]);
+        $this->assertDatabaseCount('histories', 2);
+        $this->assertDatabaseHas('tasks', ['id'=>1, 'lastrun'=>$first->timestamp + 2, 'nextrun'=>0, 'status'=>1]);
+        $this->assertDatabaseHas('tasks', ['id'=>2, 'lastrun'=>$second->timestamp + 1, 'nextrun'=>0, 'status'=>1]);
+    }
+
     public function test_oem_once_wire_same_finish_on_an_independent_display_is_not_a_mirror(): void
     {
         DB::table('displays')->insert(['id'=>1112, 'workstation_id'=>111, 'client_id'=>7002]);
